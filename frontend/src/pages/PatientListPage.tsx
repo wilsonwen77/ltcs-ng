@@ -19,6 +19,7 @@ export default function PatientListPage() {
   const { t } = useTranslation();
   const [cases, setCases] = useState<PatientCase[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [source, setSource] = useState<'live' | 'mock'>('mock');
   const [q, setQ] = useState('');
 
@@ -26,12 +27,21 @@ export default function PatientListPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    listCases(subsystem).then((rows) => {
-      if (!alive) return;
-      setCases(rows);
-      setSource(lastSource);
-      setLoading(false);
-    });
+    setLoadError(false);
+    listCases(subsystem)
+      .then((rows) => {
+        if (!alive) return;
+        setCases(rows);
+        setSource(lastSource);
+        setLoading(false);
+      })
+      // 🔴 F3 fail-closed：PROD 401/503 失敗必須停 loading＋顯錯，不得永久轉圈、不退 mock。
+      .catch(() => {
+        if (!alive) return;
+        setCases([]);
+        setLoadError(true);
+        setLoading(false);
+      });
     return () => {
       alive = false;
     };
@@ -73,6 +83,8 @@ export default function PatientListPage() {
 
       {loading ? (
         <p className="muted">{t('common.loading')}</p>
+      ) : loadError ? (
+        <p className="muted" role="alert">{t('cases.errLoad')}</p>
       ) : filtered.length === 0 ? (
         <p className="muted">{t('cases.empty')}</p>
       ) : (

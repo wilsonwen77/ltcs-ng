@@ -121,10 +121,11 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     }
   });
   it.each([
+    ['布林 false（F2 真 fail-open 正解）', { carePlanId: 'cp-1', created: false }],
     ['字串 yes', { carePlanId: 'cp-1', created: 'yes' }],
     ['缺漏', { carePlanId: 'cp-1' }],
     ['數字 1', { carePlanId: 'cp-1', created: 1 }],
-  ])('2xx 但 created %s（非布林）→ 拋錯（fail-closed 拒模糊回應）', async (_l, body) => {
+  ])('2xx 但 created %s（非 true）→ 拋錯（fail-closed：未確認建立不算成功）', async (_l, body) => {
     stubFetch({ ok: true, status: 201, json: async () => body });
     await expect(submitCarePlan('pat-1', validForm())).rejects.toThrow();
   });
@@ -134,7 +135,7 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     await expect(submitCarePlan('pat-1', tampered)).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
-  it('成功 → body 只含 opaque roster id/非空目標；created 嚴格；credentials/Idempotency-Key', async () => {
+  it('成功 → body 只含 opaque roster id/非空目標；created===true 嚴格；不送 Idempotency-Key（F1 非冪等）', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
     const r = await submitCarePlan('pat-1', validForm({ goals: [{ key: 'g1', text: '目標A' }, { key: 'g2', text: '' }] }));
     expect(r.carePlanId).toBe('cp-1');
@@ -142,7 +143,8 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     const [url, opts] = fn.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
     expect(String(url)).toContain('/careplan/case'); // 整合 task3：原子聚合端點
     expect(opts.credentials).toBe('include');
-    expect(opts.headers['Idempotency-Key']).toMatch(/^cp-[0-9a-f]{32,}$/); // 內容導向鍵(SHA-256/128-bit)
+    // 🔴 F1：後端非冪等 → 前端不得送 Idempotency-Key（移除假去重假設）
+    expect(opts.headers['Idempotency-Key']).toBeUndefined();
     const body = JSON.parse(String(opts.body));
     expect(body.caseId).toBe('pat-1');
     expect(body.goals).toEqual(['目標A']); // 空目標被濾除
@@ -157,25 +159,8 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     expect(body.ifNoneExist).toBeUndefined();
   });
 
-  it('冪等鍵內容導向（Codex R2 Major）：同內容同鍵、內容變換鍵', async () => {
-    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
-    await submitCarePlan('pat-1', validForm());
-    await submitCarePlan('pat-1', validForm()); // 相同內容
-    await submitCarePlan('pat-1', validForm({ title: '不同標題' })); // 內容改變
-    await submitCarePlan('pat-2', validForm()); // caseId 改變
-    const key = (i: number) => (fn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
-    expect(key(0)).toBe(key(1)); // 同內容→同鍵（後端去重）
-    expect(key(2)).not.toBe(key(0)); // 內容變→換鍵
-    expect(key(3)).not.toBe(key(0)); // caseId 變→換鍵
-  });
-
-  it('冪等鍵抗碰撞回歸（Codex R3 Major：舊 32-bit FNV 於此碰撞）', async () => {
-    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
-    await submitCarePlan('pat-1', validForm({ title: 'Thj361x' }));
-    await submitCarePlan('pat-1', validForm({ title: 'T18qodpy' }));
-    const key = (i: number) => (fn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
-    expect(key(0)).not.toBe(key(1)); // 不同標題必須不同鍵（舊 FNV 會相同）
-  });
+  // F1（Stage4）：後端 /careplan/case 為非冪等，前端移除 Idempotency-Key 與「內容去重」假設；
+  //   原「同內容同鍵／抗碰撞」冪等鍵測試隨機制移除而刪除（語意不再成立）。
 });
 
 describe('CarePlanPage 畫面/去敏/導回', () => {
@@ -224,7 +209,7 @@ describe('CarePlanPage 畫面/去敏/導回', () => {
     fireEvent.click(screen.getByRole('button', { name: '移除活動 1' }));
     expect(screen.queryByLabelText('活動 1')).toBeNull();
   });
-  it('頁面層：填妥送出失敗(503) 不導頁沿用冪等鍵；成功導回詳情', async () => {
+  it('頁面層：填妥送出失敗(503) 不導頁、不洩技術訊息；成功導回詳情', async () => {
     let resp: { ok: boolean; status: number; json: () => Promise<unknown> } = { ok: false, status: 503, json: async () => ({}) };
     const fetchFn = vi.fn(() => Promise.resolve(resp));
     vi.stubGlobal('fetch', fetchFn);
@@ -236,17 +221,31 @@ describe('CarePlanPage 畫面/去敏/導回', () => {
         fireEvent.submit(screen.getByLabelText('照護計畫表單'));
       });
     };
-    const keyOf = (i: number) => (fetchFn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
     await submit(); // 503
-    // 🔴 不洩技術訊息：畫面不得出現後端狀態碼/錯誤碼（整合 task3 錯誤路徑→通用錯誤）
+    // 🔴 不洩技術訊息：畫面不得出現後端狀態碼/錯誤碼（錯誤路徑→通用錯誤）
     expect(document.body.textContent ?? '').not.toContain('503');
     expect(document.body.textContent ?? '').not.toMatch(/BUNDLE_SHAPE_REJECTED|CROSS_PATIENT|careplan 5/);
-    await submit(); // 重試
     expect(screen.queryByTestId('detail')).toBeNull(); // 失敗不導頁
-    expect(keyOf(0)).toBe(keyOf(1)); // 失敗沿用同鍵
+    // F1：非冪等，前端不送 Idempotency-Key（每次請求 headers 皆無此鍵）
+    for (const call of fetchFn.mock.calls) {
+      expect((call[1] as { headers: Record<string, string> }).headers['Idempotency-Key']).toBeUndefined();
+    }
     resp = { ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-9' }) };
     await submit();
     expect(await screen.findByTestId('detail')).toBeTruthy(); // 成功導回詳情
+  });
+
+  it('🔴 F2 真 fail-open 正解：2xx 但 created:false → 頁面顯失敗、不導頁（不假成功）', async () => {
+    const fetchFn = vi.fn(() => Promise.resolve({ ok: true, status: 201, json: async () => ({ created: false, carePlanId: 'cp-1' }) }));
+    vi.stubGlobal('fetch', fetchFn);
+    renderAt('/cases/pat-1/careplan');
+    fireEvent.change(screen.getByLabelText('計畫標題'), { target: { value: '居家復能計畫' } });
+    fireEvent.change(screen.getByLabelText('目標 1'), { target: { value: '可自行進食' } });
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText('照護計畫表單'));
+    });
+    expect(screen.queryByTestId('detail')).toBeNull(); // created:false 不得當成功導頁
+    expect(document.body.textContent ?? '').not.toContain('cp-1'); // 不洩回應內部識別
   });
 });
 

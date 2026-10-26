@@ -10,10 +10,12 @@ import { DISPLAY_MASK_NAMES } from '../config';
 //    id-space 分離（Codex Major）：
 //      - isServerAssignedId：資源回應 id（Observation/CarePlan/Schedule）＝server 字符集（英數起首＋英數/連字號），不假設純數字。
 //      - isOpaquePatientId：病患個案 id＝pat-<英數>（seed）、純數字（HAPI）、或 UUID 外形。
-//    兩者皆有長度上限，防異常長 id 進路由／查詢 URL。與 intake/assessment/careplan 等共用同一判定。
-const SERVER_ASSIGNED_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
+//    兩者皆有長度上限（總長 ≤64，對齊 FHIR id 上限），防異常長 id 進路由／查詢 URL。與 intake/assessment/careplan 等共用同一判定。
+// F4（Stage4）：isServerAssignedId 對齊 FHIR id 字元集 [A-Za-z0-9-.]{1,64}（含 . 與起首 -，避免誤拒後端合法資源 id）；
+//    PATIENT_ID 的 pat- 前綴＋後綴總長收斂 ≤64（pat- 佔 4 → 後綴 ≤60），避免超過 FHIR id 上限。
+const SERVER_ASSIGNED_ID = /^[A-Za-z0-9\-.]{1,64}$/;
 const PATIENT_ID =
-  /^(?:pat-[A-Za-z0-9]{1,63}|\d{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
+  /^(?:pat-[A-Za-z0-9]{1,60}|\d{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
 /** 資源回應 id 守衛（語法層）：server 字符集（英數起首＋英數/連字號、長度上限），非病患專屬；語意由後端把關。 */
 export function isServerAssignedId(id: unknown): id is string {
   return typeof id === 'string' && SERVER_ASSIGNED_ID.test(id);

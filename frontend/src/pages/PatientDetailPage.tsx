@@ -14,6 +14,7 @@ export default function PatientDetailPage() {
   const { t } = useTranslation();
   const [c, setC] = useState<PatientCase | undefined>();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [source, setSource] = useState<'live' | 'mock'>('mock');
 
   // storage:A：資料靠 httpOnly cookie；🔴 去敏：id 非 opaque（可能是真名，如直接貼 /cases/王大明）
@@ -21,17 +22,26 @@ export default function PatientDetailPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setLoadError(false);
     if (!isOpaquePatientId(id)) {
       setC(undefined);
       setLoading(false);
       return;
     }
-    getCase(id).then((row) => {
-      if (!alive) return;
-      setC(row);
-      setSource(lastSource);
-      setLoading(false);
-    });
+    getCase(id)
+      .then((row) => {
+        if (!alive) return;
+        setC(row);
+        setSource(lastSource);
+        setLoading(false);
+      })
+      // 🔴 F3 fail-closed：PROD 401/503 失敗必須停 loading＋顯錯，不得永久轉圈、不退 mock。
+      .catch(() => {
+        if (!alive) return;
+        setC(undefined);
+        setLoadError(true);
+        setLoading(false);
+      });
     return () => {
       alive = false;
     };
@@ -40,6 +50,15 @@ export default function PatientDetailPage() {
   // 🔴 去敏：route id 非 opaque（可能是真名）→ replace 導回清單，將真名從 URL 清除。
   if (!isOpaquePatientId(id)) return <Navigate to="/cases" replace />;
   if (loading) return <p className="muted">{t('common.loading')}</p>;
+  if (loadError)
+    return (
+      <div className="detail-page">
+        <p className="muted" role="alert">{t('cases.errLoad')}</p>
+        <button className="btn-text" onClick={() => navigate('/cases')}>
+          {t('common.back')}
+        </button>
+      </div>
+    );
   if (!c)
     return (
       <div className="detail-page">

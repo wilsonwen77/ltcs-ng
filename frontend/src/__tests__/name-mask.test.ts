@@ -42,18 +42,18 @@ describe('isOpaquePatientId 去敏（整合 task 1，分層裁定：語法層防
   });
 });
 
-describe('isServerAssignedId id-space 分離（Codex Major：資源回應 id 守衛，語法層、不假設純數字）', () => {
-  // 資源回應 id＝server 字符集（英數起首＋英數/連字號），含 asm-1/cp-1 這類非純數字資源 id。
-  it.each(['asm-1', 'cp-1', '12345', '7', 'abc123', '550e8400-e29b-41d4-a716-446655440000'])(
-    '合法資源 id %s → true（語法層）',
+describe('isServerAssignedId id-space 分離（Codex Major；F4 對齊 FHIR id 字元集 [A-Za-z0-9-.]{1,64}）', () => {
+  // 資源回應 id＝FHIR id 字元集（英數/連字號/點，起首 - 與 . 皆 FHIR 合法）；含 asm-1/cp-1 這類非純數字資源 id。
+  it.each(['asm-1', 'cp-1', '12345', '7', 'abc123', 'a.b', '-lead', '550e8400-e29b-41d4-a716-446655440000', '1'.repeat(64)])(
+    '合法 FHIR 資源 id %s → true（語法層）',
     async (id) => {
       const { isServerAssignedId } = await loadFhir();
       expect(isServerAssignedId(id)).toBe(true);
     },
   );
-  // 語法違規：CJK / 注入(/、.、..) / 底線 / 空白 / 起首連字號 / 空字串 / 溢位 一律擋。
-  it.each(['王大明', 'a/b', 'a.b', '..', 'a_b', '-lead', ' ', '', `${'1'.repeat(65)}`])(
-    '含 CJK / 注入 / 底線 / 起首連字號 / 溢位 %s → false（fail-closed）',
+  // 語法違規（非 FHIR id 字元集）：CJK / 斜線 / 底線 / 空白 / 空字串 / 溢位(>64) 一律擋。
+  it.each(['王大明', 'a/b', 'a_b', ' ', '', `${'1'.repeat(65)}`])(
+    '含 CJK / 斜線 / 底線 / 空白 / 溢位 %s → false（fail-closed）',
     async (id) => {
       const { isServerAssignedId } = await loadFhir();
       expect(isServerAssignedId(id)).toBe(false);

@@ -87,6 +87,7 @@ export const zhHant = {
     ageUnit: '{{age}} 歲',
     bedPrefix: '床 {{bed}}',
     notFound: '找不到此個案。',
+    errLoad: '個案資料載入失敗，請稍後再試。',
     backToListAria: '回個案清單',
     assess: '開案後評估',
     carePlan: '照護計畫',

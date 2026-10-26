@@ -38,7 +38,7 @@ const CASES = [
     // 整合 task1 去敏（分層）：把病患 id 語法守衛鬆成 catch-all → CJK/注入字元放行 → name-mask fail-closed deny 測試須擊殺。
     name: '病患 id 語法守衛（PATIENT_ID 正則）',
     file: FHIR,
-    orig: 'pat-[A-Za-z0-9]{1,63}',
+    orig: 'pat-[A-Za-z0-9]{1,60}',
     mutated: '[^]*',
     killSuite: 'name-mask.test.ts',
     // 精確綁定 deny it.each 標題（只有 deny 測試含「fail-closed）」；describe 的「注入」字樣不算，避免誤算擊殺）。
