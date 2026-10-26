@@ -3,20 +3,21 @@
 import type { PatientCase, Observation, Subsystem } from '../types';
 import { DISPLAY_MASK_NAMES } from '../config';
 
-// 🔴 去敏鐵規（整合 task 1，控制中樞分層裁定 2026-10-26）：前端守衛只做「語法層」——以 server-id 字符集白名單
-//    防 URL 注入／路徑穿越；anchored 字符集即白名單，天然擋 CJK、斜線、「?」「.」「..」、空白、控制字元、底線、超長 id。
+// 🔴 去敏鐵規（整合 task 1 分層裁定＋Stage4 F4）：前端守衛只做「語法層」——以 anchored 字符集白名單防 URL 注入／路徑穿越。
 //    「id 不得是真名」屬「語意層」，由後端 opaque token 鑄造＋patient-compartment（非本人一律 403）保證；
 //    前端不以正則辨識名字——pat-A1（合法 seed id）與 pat-AliceWang 語法上無法乾淨區分，硬分必誤傷合法 id 或漏網（打地鼠）。
-//    id-space 分離（Codex Major）：
-//      - isServerAssignedId：資源回應 id（Observation/CarePlan/Schedule）＝server 字符集（英數起首＋英數/連字號），不假設純數字。
-//      - isOpaquePatientId：病患個案 id＝pat-<英數>（seed）、純數字（HAPI）、或 UUID 外形。
-//    兩者皆有長度上限（總長 ≤64，對齊 FHIR id 上限），防異常長 id 進路由／查詢 URL。與 intake/assessment/careplan 等共用同一判定。
-// F4（Stage4）：isServerAssignedId 對齊 FHIR id 字元集 [A-Za-z0-9-.]{1,64}（含 . 與起首 -，避免誤拒後端合法資源 id）；
-//    PATIENT_ID 的 pat- 前綴＋後綴總長收斂 ≤64（pat- 佔 4 → 後綴 ≤60），避免超過 FHIR id 上限。
+//    id-space 分離（Codex Major）＋各自字元集：
+//      - isOpaquePatientId：病患個案 id＝pat-<英數>（seed，{1,60}）、純數字（HAPI）、或 UUID 外形；
+//        pat- 分支不含 . /「斜線」/底線/CJK → 病患 id 不會把點號/路徑字元帶進查詢 URL。
+//      - isServerAssignedId：資源回應 id（Observation/CarePlan/Schedule）＝FHIR id 字元集 [A-Za-z0-9-.]{1,64}
+//        （含 . 與起首 -，FHIR R4 合法；避免誤拒後端合法資源 id）；不假設純數字。
+//    兩者總長 ≤64（對齊 FHIR id 上限；PATIENT_ID 的 pat- 佔 4 → 後綴 ≤60），防異常長 id。
+//    ⚠️ 殘留（Stage4 delta）：資源回應 id 目前僅作「驗證」用、未拼入資源路徑；若未來放入 URL path，
+//       '.'/'..' 經 encodeURIComponent 仍為 '.'/'..'，須另行路徑穿越防護（不可僅靠本字元集）。
 const SERVER_ASSIGNED_ID = /^[A-Za-z0-9\-.]{1,64}$/;
 const PATIENT_ID =
   /^(?:pat-[A-Za-z0-9]{1,60}|\d{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
-/** 資源回應 id 守衛（語法層）：server 字符集（英數起首＋英數/連字號、長度上限），非病患專屬；語意由後端把關。 */
+/** 資源回應 id 守衛（語法層）：FHIR id 字元集 [A-Za-z0-9-.]{1,64}，非病患專屬；語意由後端把關。 */
 export function isServerAssignedId(id: unknown): id is string {
   return typeof id === 'string' && SERVER_ASSIGNED_ID.test(id);
 }

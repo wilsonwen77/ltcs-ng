@@ -10,6 +10,7 @@ import { isOpaquePatientId } from '../api/fhir';
 import { CARE_TEAM_ROSTER, isRosterMember, isOpaqueRosterId } from '../data/careTeamRoster';
 import CarePlanPage from '../pages/CarePlanPage';
 import i18n from '../i18n';
+import { zhHant } from '../i18n/locales/zh-Hant';
 // (B) 照顧計畫檢視模組（同域、合併於本檔避免 sibling 測試檔）
 import { toCarePlanView, fetchCarePlanView } from '../api/carePlanView';
 import { CARE_PLAN_VIEW_MOCK } from '../data/carePlanViewMock';
@@ -235,16 +236,21 @@ describe('CarePlanPage 畫面/去敏/導回', () => {
     expect(await screen.findByTestId('detail')).toBeTruthy(); // 成功導回詳情
   });
 
-  it('🔴 F2 真 fail-open 正解：2xx 但 created:false → 頁面顯失敗、不導頁（不假成功）', async () => {
+  it('🔴 F2 真 fail-open 正解：2xx 但 created:false → 顯通用錯誤、表單值保留、未 reset、不導頁', async () => {
     const fetchFn = vi.fn(() => Promise.resolve({ ok: true, status: 201, json: async () => ({ created: false, carePlanId: 'cp-1' }) }));
     vi.stubGlobal('fetch', fetchFn);
     renderAt('/cases/pat-1/careplan');
-    fireEvent.change(screen.getByLabelText('計畫標題'), { target: { value: '居家復能計畫' } });
+    const titleInput = screen.getByLabelText('計畫標題') as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: '居家復能計畫' } });
     fireEvent.change(screen.getByLabelText('目標 1'), { target: { value: '可自行進食' } });
     await act(async () => {
       fireEvent.submit(screen.getByLabelText('照護計畫表單'));
     });
     expect(screen.queryByTestId('detail')).toBeNull(); // created:false 不得當成功導頁
+    // 🔴 顯示通用錯誤（擋「日後刪 setErr 仍假綠」）
+    expect(screen.getByText(zhHant.careplan.errGeneric)).toBeTruthy();
+    // 🔴 表單值保留、未 reset（擋「錯誤時誤呼叫 cp.reset()」）
+    expect((screen.getByLabelText('計畫標題') as HTMLInputElement).value).toBe('居家復能計畫');
     expect(document.body.textContent ?? '').not.toContain('cp-1'); // 不洩回應內部識別
   });
 });

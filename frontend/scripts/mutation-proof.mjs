@@ -44,6 +44,15 @@ const CASES = [
     // 精確綁定 deny it.each 標題（只有 deny 測試含「fail-closed）」；describe 的「注入」字樣不算，避免誤算擊殺）。
     killTitle: /false（fail-closed）/,
   },
+  {
+    // F4 邊界：放寬 pat- 後綴長度上限 → pat-<61 位> 溢位值被放行 → name-mask 溢位 deny 測試須擊殺（證明 {1,60} 承重）。
+    name: '病患 id 長度上限（PATIENT_ID pat- 後綴 {1,60}）',
+    file: FHIR,
+    orig: 'pat-[A-Za-z0-9]{1,60}',
+    mutated: 'pat-[A-Za-z0-9]{1,200}',
+    killSuite: 'name-mask.test.ts',
+    killTitle: /false（fail-closed）/,
+  },
 ];
 
 /** 跑 vitest 並取結構化 JSON 報告。回傳 {ran, status, report}。 */

@@ -38,7 +38,7 @@ export default function CarePlanPage() {
     if (!isValid) return;
     setBusy(true);
     try {
-      await submitCarePlan(id!, form); // 冪等鍵由內容推導（api 內部）
+      await submitCarePlan(id!, form); // 後端 /careplan/case 原子建立；非冪等（F1，不送 Idempotency-Key）
       cp.reset();
       navigate(`/cases/${encodeURIComponent(id!)}`);
     } catch {

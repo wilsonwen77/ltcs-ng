@@ -19,8 +19,8 @@ afterEach(() => {
 describe('isOpaquePatientId 去敏（整合 task 1，分層裁定：語法層防注入，不辨識真名）', () => {
   // 合法 server-id 字符集：pat-<英數>(seed，含 pat-A1/pat-1a) / 純數字(HAPI) / UUID 外形。
   // 注意：pat-AliceWang 這種「看似名字的合法字符集 id」語法上也合法 → 交後端 opaque+compartment 把關，不在前端擋。
-  it.each(['pat-001', 'pat-1', 'pat-A1', 'pat-B1', 'pat-1a', 'pat-AliceWang', '12345', '7', '550e8400-e29b-41d4-a716-446655440000'])(
-    '合法 server 字符集 id %s → true（語法層）',
+  it.each(['pat-001', 'pat-1', 'pat-A1', 'pat-B1', 'pat-1a', 'pat-AliceWang', '12345', '7', `pat-${'a'.repeat(60)}`, '550e8400-e29b-41d4-a716-446655440000'])(
+    '合法 server 字符集 id %s → true（語法層；pat- 後綴 60＝總長 64 邊界）',
     async (id) => {
       const { isOpaquePatientId } = await loadFhir();
       expect(isOpaquePatientId(id)).toBe(true);
@@ -30,8 +30,8 @@ describe('isOpaquePatientId 去敏（整合 task 1，分層裁定：語法層防
   it.each([
     'Alice_Wang', 'abc_123', 'Alice Smith', 'x'.repeat(128),
     '王大明', 'a/b', 'a?b', '.', '..', 'a.b', '', '   ', 'pat-', 'pat_1', 'pat-王大明',
-    'pat-a/b', `pat-${'1'.repeat(64)}`, 'g1a2b3c4-x', '550e8400e29b41d4a716446655440000',
-  ])('含 CJK / 注入字元 / 底線 / 溢位 / 畸形 %s → false（fail-closed）', async (id) => {
+    'pat-a/b', `pat-${'a'.repeat(61)}`, `pat-${'1'.repeat(64)}`, 'g1a2b3c4-x', '550e8400e29b41d4a716446655440000',
+  ])('含 CJK / 注入字元 / 底線 / 溢位(pat- 後綴 61>60) / 畸形 %s → false（fail-closed）', async (id) => {
     const { isOpaquePatientId } = await loadFhir();
     expect(isOpaquePatientId(id)).toBe(false);
   });
@@ -44,8 +44,8 @@ describe('isOpaquePatientId 去敏（整合 task 1，分層裁定：語法層防
 
 describe('isServerAssignedId id-space 分離（Codex Major；F4 對齊 FHIR id 字元集 [A-Za-z0-9-.]{1,64}）', () => {
   // 資源回應 id＝FHIR id 字元集（英數/連字號/點，起首 - 與 . 皆 FHIR 合法）；含 asm-1/cp-1 這類非純數字資源 id。
-  it.each(['asm-1', 'cp-1', '12345', '7', 'abc123', 'a.b', '-lead', '550e8400-e29b-41d4-a716-446655440000', '1'.repeat(64)])(
-    '合法 FHIR 資源 id %s → true（語法層）',
+  it.each(['asm-1', 'cp-1', '12345', '7', 'abc123', 'a.b', '.', '..', '-lead', '550e8400-e29b-41d4-a716-446655440000', '1'.repeat(64)])(
+    '合法 FHIR 資源 id %s → true（語法層；. 與 .. 於 FHIR id 合法）',
     async (id) => {
       const { isServerAssignedId } = await loadFhir();
       expect(isServerAssignedId(id)).toBe(true);

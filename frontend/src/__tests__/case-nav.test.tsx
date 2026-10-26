@@ -134,3 +134,35 @@ describe('個案詳情 route 去敏（真名 id → 導回清單、不查詢）'
     expect(screen.queryByText('王大明')).toBeNull();
   });
 });
+
+describe('F3 讀路徑錯誤態（Stage4：PROD 失敗不永久 loading、顯錯、fail-closed 不退 mock）', () => {
+  it('listCases reject → 停 loading＋顯 errLoad、無清單、無 mock 來源標籤', async () => {
+    probeMock.mockResolvedValue({ status: 'unauthenticated' });
+    listMock.mockRejectedValue(new Error('PROD 503')); // 模擬 PROD fail-closed 拋錯
+    renderList();
+    const alert = await screen.findByRole('alert'); // cases.errLoad（role=alert）
+    expect(alert.textContent ?? '').toContain('載入失敗');
+    expect(screen.queryByText('載入中…')).toBeNull(); // 停 loading
+    expect(screen.queryByRole('list')).toBeNull(); // 無個案清單
+    expect(screen.queryByText(/示範資料/)).toBeNull(); // 錯誤態不顯 mock 來源標籤
+  });
+
+  it('getCase reject → 停 loading＋顯 errLoad，不渲染個案', async () => {
+    probeMock.mockResolvedValue({ status: 'unauthenticated' });
+    getCaseMock.mockRejectedValue(new Error('PROD 401'));
+    render(
+      <MemoryRouter initialEntries={['/cases/pat-1']}>
+        <AppProvider>
+          <Routes>
+            <Route path="/cases/:id" element={<PatientDetailPage />} />
+            <Route path="/cases" element={<div data-testid="list">list</div>} />
+          </Routes>
+        </AppProvider>
+      </MemoryRouter>,
+    );
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent ?? '').toContain('載入失敗');
+    expect(screen.queryByText('載入中…')).toBeNull(); // 停 loading
+    expect(getCaseMock).toHaveBeenCalledWith('pat-1'); // 有以 opaque id 查詢（但失敗）
+  });
+});

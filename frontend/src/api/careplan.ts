@@ -6,7 +6,8 @@
 //    caseId opaque 守衛＋encode 由頁層/守衛負責；carePlanId 回應以 isServerAssignedId 驗；
 //    人員只送合法 roster opaque id（擋真名/非法 id 進 body）；錯誤訊息不回傳技術細節（頁層顯通用錯誤）。
 // ⚠️ F1：後端此端點為「非冪等」——每次 POST 都新建、不做內容去重；故前端不送 Idempotency-Key、不做去重假設。
-//    失敗重試僅限 !ok（未建立）之情形；成功後不重送，避免重複建立。
+//    ⚠️ 殘留（Stage4 delta）：!ok 不等於「後端未建立」——503/網路中斷可能發生在後端已建立之後，
+//       此時重送會建立第二份。前端無法單憑 !ok 判定；重送前應由使用者確認（UX 待補），屬非冪等端點固有風險。
 import { API_BASE, FORCE_MOCK } from '../config';
 import { isOpaquePatientId, isServerAssignedId } from './fhir';
 import { isCarePlanValid } from '../state/useCarePlanForm';

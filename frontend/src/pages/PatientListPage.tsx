@@ -66,9 +66,12 @@ export default function PatientListPage() {
     <div className="list-page">
       <div className="list-head">
         <h1>{t('cases.listTitleWithSub', { sub: subLabel })}</h1>
-        <span className={`source-pill ${source}`}>
-          {source === 'mock' ? t('cases.sourceMock') : t('cases.sourceLive')}
-        </span>
+        {/* 🔴 錯誤態不顯來源標籤：避免 PROD 失敗時誤標「示範資料」（Codex Minor）。 */}
+        {!loadError && (
+          <span className={`source-pill ${source}`}>
+            {source === 'mock' ? t('cases.sourceMock') : t('cases.sourceLive')}
+          </span>
+        )}
       </div>
 
       <label className="search">
