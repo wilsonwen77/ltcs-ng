@@ -27,4 +27,4 @@
 
 ## 關聯 commit
 - B1 三修碼＋Minor1 測試：`210b070`（控制中樞定版）。
-- Major1 測試（Provenance.target 活證 +30 行）：commit 在 210b070 之上（控制中樞裁 A 以明確單檔路徑接管，hash 待補）。
+- Major1 測試（Provenance.target 活證 +30 行）：`32180a9`（控制中樞裁 A 以明確單檔路徑接管，在 210b070 之上；驗證 staged 僅此檔、p0b Stage2 在製檔保全未碰）。
