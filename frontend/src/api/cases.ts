@@ -4,7 +4,7 @@
 // 僅 DEV 在後端未起時自動用本機 mock（lastSource=mock），供前端單獨可跑。
 import { API_BASE, FORCE_MOCK, NO_FALLBACK } from '../config';
 import type { PatientCase, Subsystem } from '../types';
-import { bundleEntries, patientToDomain } from './fhir';
+import { bundleEntries, patientToDomain, isOpaquePatientId } from './fhir';
 import mockCases from '../mock/cases.json';
 
 const MOCK: PatientCase[] = mockCases as PatientCase[];
@@ -46,14 +46,18 @@ export async function listCases(subsystem: Subsystem | undefined): Promise<Patie
 }
 
 export async function getCase(id: string): Promise<PatientCase | undefined> {
+  // 🔴 去敏縱深（整合 task 2）：個案 id 進 FHIR URL 前必過 opaque 語法守衛（與 health/assessment/careplan 讀路徑一致）；
+  //    非 opaque 一律拒（fail-closed），不以真名/路徑字元查詢。頁層雖已擋，api 層再守一道防繞過。
+  if (!isOpaquePatientId(id)) throw new Error('getCase: non-opaque patient id rejected');
   if (FORCE_MOCK) {
     lastSource = 'mock';
     return MOCK.find((c) => c.id === id);
   }
   try {
+    const q = encodeURIComponent(id);
     const [patient, obsBundle] = await Promise.all([
-      fhirFetch(`/fhir/Patient/${id}`),
-      fhirFetch(`/fhir/Observation?subject=Patient/${id}&_sort=-date`),
+      fhirFetch(`/fhir/Patient/${q}`),
+      fhirFetch(`/fhir/Observation?subject=Patient/${q}&_sort=-date`),
     ]);
     lastSource = 'live';
     const observations = bundleEntries(obsBundle, 'Observation') as Parameters<

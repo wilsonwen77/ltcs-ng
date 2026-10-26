@@ -181,8 +181,16 @@ describe('M3 FHIR 時間：effective 四型讀取＋真時間升冪（經 fetch 
         { resource: { resourceType: 'Observation', status: 'final', code: { coding: [{ code: 'T', display: '體溫' }] }, effectiveTiming: { event: ['2026-04-01T08:00:00Z'] }, valueQuantity: { value: 37.2, unit: 'Cel' } } },
       ],
     };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => bundle }));
+    const spy = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => bundle });
+    vi.stubGlobal('fetch', spy);
     const s = await fetchHealthReport('pat-1');
+    // 整合 task2：驗 live 請求形狀（encoded subject + category=diagnostic + _sort + credentials/Accept）
+    const [url, opts] = spy.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+    expect(String(url)).toContain('/fhir/Observation?subject=Patient/pat-1');
+    expect(String(url)).toContain('category=diagnostic');
+    expect(String(url)).toContain('_sort=date');
+    expect(opts.credentials).toBe('include');
+    expect(String(opts.headers.Accept)).toContain('fhir+json');
     expect(s.length).toBe(1);
     // 四型 effective（dateTime/instant/Period.start/Timing.event[0]）皆被讀取、時間升冪
     expect(s[0].points.map((p) => p.value)).toEqual([36.5, 36.8, 37.0, 37.2]);

@@ -406,6 +406,34 @@ describe('🔴 fetchAssessmentResults 去敏守衛（非 opaque 零查詢）', (
   });
 });
 
+describe('🟢 fetchAssessmentResults live 請求形狀＋回應解析（整合 task2 接真讀路徑）', () => {
+  it('組正確 /fhir/Observation 查詢(encoded subject + _sort + _count)、credentials/Accept，回應 Bundle→toResults', async () => {
+    const bundle = {
+      resourceType: 'Bundle',
+      entry: [
+        { resource: { resourceType: 'Observation', code: { coding: [{ system: ASSESSMENT_SYSTEM, code: BARTHEL_CODE }] }, effectiveDateTime: '2026-01-01', valueQuantity: { value: 80, unit: 'score' } } },
+        { resource: { resourceType: 'Observation', code: { coding: [{ system: ASSESSMENT_SYSTEM, code: CMS_CODE }] }, effectiveDateTime: '2026-01-01', valueCodeableConcept: { coding: [{ system: CMS_LEVEL_SYSTEM, code: CMS_LEVEL_MAP[0].code }] } } },
+      ],
+    };
+    const spy = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => bundle });
+    vi.stubGlobal('fetch', spy);
+    try {
+      const r = await fetchAssessmentResults('pat-1');
+      const [url, opts] = spy.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+      expect(String(url)).toContain('/fhir/Observation?subject=Patient/pat-1'); // encoded opaque subject
+      expect(String(url)).toContain('_sort=date');
+      expect(String(url)).toContain('_count=200');
+      expect(opts.credentials).toBe('include'); // httpOnly cookie
+      expect(String(opts.headers.Accept)).toContain('fhir+json');
+      expect(r.barthel?.points[0].value).toBe(80); // 回應解析：Barthel 趨勢
+      expect(r.cms).toHaveLength(1); // 回應解析：CMS 等級歷史（已知碼）
+      expect(r.cms[0].code).toBe(CMS_LEVEL_MAP[0].code);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 function renderResults(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>

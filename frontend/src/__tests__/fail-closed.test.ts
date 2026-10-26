@@ -73,6 +73,39 @@ describe('PROD fail-closed：禁退 mock（Gate#11 核心）', () => {
   });
 });
 
+describe('🔴 整合 task2：getCase 去敏縱深（api 層 opaque 守衛＋encode）', () => {
+  it.each(['王大明', 'a/b', 'a?x', 'Alice Wang'])('非 opaque「%s」→ getCase 拋錯且零查詢（api 層防繞過）', async (id) => {
+    const { cases } = await loadModules({ PROD: false });
+    const spy = vi.fn();
+    vi.stubGlobal('fetch', spy);
+    await expect(cases.getCase(id)).rejects.toThrow();
+    expect(spy).not.toHaveBeenCalled(); // 守衛在發查詢前擋下，真名不進 URL
+  });
+
+  it('live：opaque id → 2 GET(/fhir/Patient 與 /fhir/Observation，encoded+credentials+Accept)、回應解析＋姓名遮罩', async () => {
+    const { cases } = await loadModules({ PROD: false });
+    const fn = vi.fn().mockImplementation((url: string) => {
+      const body = String(url).includes('/fhir/Patient/')
+        ? { resourceType: 'Patient', id: 'pat-1', name: [{ text: '王大明' }], gender: 'male', birthDate: '1950-01-01' }
+        : { resourceType: 'Bundle', entry: [] };
+      return Promise.resolve({ ok: true, status: 200, json: async () => body });
+    });
+    vi.stubGlobal('fetch', fn);
+    const c = await cases.getCase('pat-1');
+    expect(fn).toHaveBeenCalledTimes(2);
+    const urls = fn.mock.calls.map((a) => String(a[0]));
+    expect(urls.some((u) => u.includes('/fhir/Patient/pat-1'))).toBe(true);
+    expect(urls.some((u) => u.includes('/fhir/Observation?subject=Patient/pat-1'))).toBe(true);
+    for (const call of fn.mock.calls) {
+      const opts = call[1] as RequestInit & { headers: Record<string, string> };
+      expect(opts.credentials).toBe('include');
+      expect(String(opts.headers.Accept)).toContain('fhir+json');
+    }
+    expect(cases.lastSource).toBe('live');
+    expect(c?.displayName).toBe('王○○'); // 去敏：真名遮罩，不渲染原值
+  });
+});
+
 describe('PROD 忽略 VITE_USE_MOCK（旁路被擋）', () => {
   it('PROD + VITE_USE_MOCK=true → 仍 fail-closed，後端失敗照樣拋錯', async () => {
     const { config, cases } = await loadModules({ PROD: true, VITE_USE_MOCK: 'true' });
