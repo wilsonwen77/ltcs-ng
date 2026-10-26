@@ -119,6 +119,10 @@ public final class PatientCompartmentGuard {
         String s = literal.trim();
         int q = s.indexOf('?');
         if (q >= 0) s = s.substring(0, q);
+        // 共用深掃：本人版本參照誤殺修正（Codex delta Minor，裁 A）。FHIR 版本特定參照 Patient/<id>/_history/<vid>
+        // 指向同一資源，應視同 Patient/<id>。只安全去除**結尾單一** /_history/<vid> 段（[^/]+，不跨段）；
+        // dot-segment(Patient/a/../b)不含 _history → 不受影響、仍 fail-closed。他病人版本參照去版本後 id 仍為他人→比對照擋。
+        s = s.replaceFirst("/_history/[^/]+$", "");
         if (!s.startsWith("Patient/")) return null;
         String id = s.substring("Patient/".length());
         if (!id.matches("[A-Za-z0-9-]{1,64}")) return null;   // dot-segment/%編碼/斜線 → 不符 → null

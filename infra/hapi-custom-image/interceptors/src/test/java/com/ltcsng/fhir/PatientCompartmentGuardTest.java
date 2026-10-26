@@ -231,4 +231,39 @@ class PatientCompartmentGuardTest {
             "{\"resourceType\":\"AuditEvent\"," +
             "\"entity\":[{\"what\":{\"reference\":\"Patient/pat-A1\"}}]}"));
     }
+
+    // ═════════ 共用深掃：本人版本參照誤殺修正（Codex delta Minor、裁 A）═════════
+
+    // 一般 compartment 主深掃：subject 為本人**版本參照** Patient/pat-A1/_history/1 → 去版本段後＝本人 → 通過。
+    @Test
+    void reverse_subjectSelfVersionedRef_pass() {
+        assertDoesNotThrow(() -> run(
+            "{\"resourceType\":\"Observation\",\"status\":\"final\",\"code\":{\"text\":\"x\"}," +
+            "\"subject\":{\"reference\":\"Patient/pat-A1/_history/1\"}}"));
+    }
+
+    // 他病人版本參照 → 去版本段後 id 仍為他人 → 照擋（CROSS_PATIENT），版本修正未放寬安全。
+    @Test
+    void block_subjectForeignVersionedRef() {
+        ForbiddenOperationException ex = assertThrows(ForbiddenOperationException.class, () -> run(
+            "{\"resourceType\":\"Observation\",\"status\":\"final\",\"code\":{\"text\":\"x\"}," +
+            "\"subject\":{\"reference\":\"Patient/pat-OTHER/_history/3\"}}"));
+        assertTrue(ex.getMessage().contains(PatientCompartmentGuard.CODE_CROSS_PATIENT));
+    }
+
+    // AuditEvent.entity.what 本人版本參照 → 通過（同根共用修正生效）。
+    @Test
+    void reverse_auditEventEntitySelfVersionedRef_pass() {
+        assertDoesNotThrow(() -> run(
+            "{\"resourceType\":\"AuditEvent\"," +
+            "\"entity\":[{\"what\":{\"reference\":\"Patient/pat-A1/_history/2\"}}]}"));
+    }
+
+    // AuditEvent.entity.what 他病人版本參照 → 仍擋。
+    @Test
+    void block_auditEventEntityForeignVersionedRef() {
+        assertThrows(ForbiddenOperationException.class, () -> run(
+            "{\"resourceType\":\"AuditEvent\"," +
+            "\"entity\":[{\"what\":{\"reference\":\"Patient/pat-OTHER/_history/1\"}}]}"));
+    }
 }
