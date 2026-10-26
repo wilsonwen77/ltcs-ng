@@ -173,4 +173,34 @@ class PatientCompartmentGuardTest {
             "\"contained\":[{\"resourceType\":\"Patient\",\"id\":\"pat-A1\"," +
             "\"name\":[{\"family\":\"本人\"}]}]}"));
     }
+
+    // ═════════ Stage1 Major1／NEW VECTOR：Provenance.target 歸屬（非 Patient 他人資源亦擋）═════════
+
+    // target 含**非 Patient** 他人資源(Observation/other)→無法靜態證明屬本人→fail-closed CROSS_PATIENT。
+    @Test
+    void block_provenanceTargetForeignNonPatientResource() {
+        ForbiddenOperationException ex = assertThrows(ForbiddenOperationException.class, () -> run(
+            "{\"resourceType\":\"Provenance\"," +
+            "\"target\":[{\"reference\":\"Patient/pat-A1\"},{\"reference\":\"Observation/obs-OTHER\"}]," +
+            "\"agent\":[{\"who\":{\"reference\":\"Practitioner/prac-1\"}}]}"));
+        assertTrue(ex.getMessage().contains(PatientCompartmentGuard.CODE_CROSS_PATIENT));
+    }
+
+    // target 指他病人 Patient→擋。
+    @Test
+    void block_provenanceTargetForeignPatient() {
+        assertThrows(ForbiddenOperationException.class, () -> run(
+            "{\"resourceType\":\"Provenance\"," +
+            "\"target\":[{\"reference\":\"Patient/pat-OTHER\"}]," +
+            "\"agent\":[{\"who\":{\"reference\":\"Practitioner/prac-1\"}}]}"));
+    }
+
+    // 反向不誤殺：target 僅本人、agent 為 Practitioner(非 Patient，使用者歸屬屬 Major2 殘留)→通過。
+    @Test
+    void reverse_provenanceTargetSelfOnly_pass() {
+        assertDoesNotThrow(() -> run(
+            "{\"resourceType\":\"Provenance\"," +
+            "\"target\":[{\"reference\":\"Patient/pat-A1\"}]," +
+            "\"agent\":[{\"who\":{\"reference\":\"Practitioner/prac-1\"}}]}"));
+    }
 }
