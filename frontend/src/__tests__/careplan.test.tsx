@@ -99,6 +99,27 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     stubFetch({ ok: true, status: 201, json: async () => ({ carePlanId: '王大明' }) });
     await expect(submitCarePlan('pat-1', validForm())).rejects.toThrow();
   });
+  it('後端 403（BUNDLE_SHAPE_REJECTED / CROSS_PATIENT）→ 拋錯、fail-closed（不假成功）', async () => {
+    for (const code of ['BUNDLE_SHAPE_REJECTED', 'CROSS_PATIENT']) {
+      const fn = stubFetch({ ok: false, status: 403, json: async () => ({ code }) });
+      await expect(submitCarePlan('pat-1', validForm())).rejects.toThrow();
+      expect(fn).toHaveBeenCalled(); // 有打後端、但 !ok → 拋錯
+    }
+  });
+  it('mock-first：DEV FORCE_MOCK=true → 模擬原子建立成功、不打後端', async () => {
+    vi.resetModules();
+    vi.doMock('../config', () => ({ API_BASE: '/api', FORCE_MOCK: true, NO_FALLBACK: false, DISPLAY_MASK_NAMES: true, MOCK_MODE: 'true' }));
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({}) });
+    try {
+      const mod = await import('../api/careplan');
+      const r = await mod.submitCarePlan('pat-1', validForm());
+      expect(r.created).toBe(true);
+      expect(fn).not.toHaveBeenCalled(); // mock-first：不打後端
+    } finally {
+      vi.doUnmock('../config');
+      vi.resetModules();
+    }
+  });
   it.each([
     ['字串 yes', { carePlanId: 'cp-1', created: 'yes' }],
     ['缺漏', { carePlanId: 'cp-1' }],
@@ -119,7 +140,7 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     expect(r.carePlanId).toBe('cp-1');
     expect(r.created).toBe(true);
     const [url, opts] = fn.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
-    expect(String(url)).toContain('/careplan');
+    expect(String(url)).toContain('/careplan/case'); // 整合 task3：原子聚合端點
     expect(opts.credentials).toBe('include');
     expect(opts.headers['Idempotency-Key']).toMatch(/^cp-[0-9a-f]{32,}$/); // 內容導向鍵(SHA-256/128-bit)
     const body = JSON.parse(String(opts.body));
@@ -129,6 +150,11 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     expect(body.teamIds).toEqual(['prac-22b9']);
     // 全身 body 不含真名字樣
     expect(JSON.stringify(body)).not.toContain('王');
+    // 🔴 只新建：送聚合輸入、不前端自組 Bundle、不送 client resource.id/conditional
+    expect(JSON.stringify(body)).not.toContain('resourceType');
+    expect(JSON.stringify(body)).not.toContain('entry');
+    expect(body.id).toBeUndefined();
+    expect(body.ifNoneExist).toBeUndefined();
   });
 
   it('冪等鍵內容導向（Codex R2 Major）：同內容同鍵、內容變換鍵', async () => {
@@ -212,6 +238,9 @@ describe('CarePlanPage 畫面/去敏/導回', () => {
     };
     const keyOf = (i: number) => (fetchFn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
     await submit(); // 503
+    // 🔴 不洩技術訊息：畫面不得出現後端狀態碼/錯誤碼（整合 task3 錯誤路徑→通用錯誤）
+    expect(document.body.textContent ?? '').not.toContain('503');
+    expect(document.body.textContent ?? '').not.toMatch(/BUNDLE_SHAPE_REJECTED|CROSS_PATIENT|careplan 5/);
     await submit(); // 重試
     expect(screen.queryByTestId('detail')).toBeNull(); // 失敗不導頁
     expect(keyOf(0)).toBe(keyOf(1)); // 失敗沿用同鍵

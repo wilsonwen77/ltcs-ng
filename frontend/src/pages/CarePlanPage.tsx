@@ -41,8 +41,9 @@ export default function CarePlanPage() {
       await submitCarePlan(id!, form); // 冪等鍵由內容推導（api 內部）
       cp.reset();
       navigate(`/cases/${encodeURIComponent(id!)}`);
-    } catch (e2) {
-      setErr((e2 as Error).message || t('careplan.errGeneric'));
+    } catch {
+      // 🔴 不洩技術訊息：後端 403 BUNDLE_SHAPE_REJECTED/CROSS_PATIENT、503 等一律顯示通用錯誤（fail-closed）。
+      setErr(t('careplan.errGeneric'));
     } finally {
       setBusy(false);
     }

@@ -1,12 +1,12 @@
-// Batch4 照護計畫送出：POST /careplan（綁個案）。
-// ⚠️ 照護計畫後端契約未定（worker-b）；本實作建到規劃介面、fail-closed，契約定後局部對齊。
-// 🔴 Gate#11 fail-closed：失敗一律拋錯、不假成功；caseId/carePlanId opaque 守衛；
-//    人員只送合法 roster opaque id（擋真名/非法 id 進 body）。
-// ⚠️ 依賴：純 ASCII 羅馬拼音真名當 id 字元層無法與 opaque 區分（同 intake/assessment）；
-//    最終須後端契約鎖 id 格式(如 UUID)——列依賴，待 worker-b。
+// 照護計畫送出（整合 task3，對齊後端原子端點）：POST /careplan/case。
+// 送「聚合輸入」（caseId/title/goals[]/tasks[{text,assigneeId}]/teamIds），由後端組 transaction Bundle
+// 原子建 CarePlan+Goal+Task+CareTeam；前端不自組 Bundle、不送 client resource.id/conditional（後端只新建）。
+// 🔴 mock-first＋Gate#11 fail-closed：DEV 明示 mock 模擬成功；PROD(FORCE_MOCK=false) 一律真 fetch、失敗拋錯不假成功。
+//    caseId opaque 守衛＋encode 由頁層/守衛負責；carePlanId 回應以 isServerAssignedId 驗；
+//    人員只送合法 roster opaque id（擋真名/非法 id 進 body）；錯誤訊息不回傳技術細節（頁層顯通用錯誤）。
 // 🔑 冪等鍵（Codex R2 Major）：由「caseId＋正規化送出內容」推導——相同內容重試沿用同鍵(後端去重)，
 //    內容/個案變動即換新鍵，避免不同 payload 誤用同鍵。
-import { API_BASE } from '../config';
+import { API_BASE, FORCE_MOCK } from '../config';
 import { isOpaquePatientId, isServerAssignedId } from './fhir';
 import { isCarePlanValid } from '../state/useCarePlanForm';
 import type { CarePlanForm } from '../state/useCarePlanForm';
@@ -72,8 +72,10 @@ export async function submitCarePlan(caseId: string, form: CarePlanForm): Promis
   if (!isOpaquePatientId(caseId)) throw new Error('careplan: 綁定個案 id 非合法識別碼');
   if (!isCarePlanValid(form)) throw new Error('careplan: 表單未通過驗證');
   const body = toBody(caseId, form);
+  // mock-first：DEV 明示 mock 時模擬後端原子建立成功（不打後端）。PROD 恆 FORCE_MOCK=false → 走下方真 fetch fail-closed。
+  if (FORCE_MOCK) return { created: true, carePlanId: 'cp-mock-0001' };
   const idempotencyKey = await contentIdempotencyKey(body); // 內容導向：同內容同鍵、內容變換鍵
-  const res = await fetch(`${API_BASE}/careplan`, {
+  const res = await fetch(`${API_BASE}/careplan/case`, {
     method: 'POST',
     credentials: 'include',
     headers: {
