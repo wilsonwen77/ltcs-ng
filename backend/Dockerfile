@@ -15,6 +15,11 @@ WORKDIR /app
 COPY tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY src ./src
 RUN npm run build
+# 🔴 prod 打包活證(M3)：型別表(fhir-type-table.json)必須由 nest-cli assets 實際打進 dist，
+#   否則當場 fail 整個 docker build——不靠 runtime fail-closed 兜底，避免產出「啟動才拒」的半殘映像。
+#   若此步失敗＝assets 設定失效或來源缺檔，須修 nest-cli.json / src 後重建。
+RUN test -f dist/deid/fhir-type-table.json \
+  || (echo "[build] FATAL: dist/deid/fhir-type-table.json missing -- M3 type table not packaged into dist; fix nest-cli.json assets or src/deid source" >&2; exit 1)
 
 # --- test：含 devDeps + 原始碼 + 測試，可在 compose 網路內跑整合測試 ---
 # Lane-I：`docker build --target test` + 於網內 `REQUIRE_HAPI=1 npm test`

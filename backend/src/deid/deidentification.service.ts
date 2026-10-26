@@ -62,9 +62,18 @@ export class DeidentificationService {
    */
   private readonly refPathClass = new Map<string, 'staff' | 'patient'>();
 
+  /**
+   * 讀型別表原始內容（抽成 seam）：正式路徑＝從打包進 dist 的 `fhir-type-table.json` 讀取。
+   * 抽成 protected 方法僅為可測性——讓 fail-closed 測試能以子類覆寫模擬「缺表/壞表」，
+   * 直接驗真正的 catch/fail-closed 邏輯，而不需 mock fs（fs.readFileSync 屬性不可重定義）。
+   */
+  protected readTypeTableRaw(): string {
+    return readFileSync(join(__dirname, 'fhir-type-table.json'), 'utf8');
+  }
+
   private loadTypeTable(): void {
     try {
-      const raw = readFileSync(join(__dirname, 'fhir-type-table.json'), 'utf8');
+      const raw = this.readTypeTableRaw();
       const flat = (JSON.parse(raw) as { flat?: Array<Record<string, unknown>> }).flat ?? [];
       // 🔴 同一 resourceType|path 可被「多個 profile」各自約束(如 LtcsAppointment vs LtcsTransport 的
       // participant.actor)。de-id 僅知 resourceType、不知實例符合哪 profile → 取 targetBaseType「聯集」
