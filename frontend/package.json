@@ -1,0 +1,34 @@
+{
+  "name": "ltcs-ng-frontend",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "LTCS-NG P0 PoC frontend — React + TS + Vite (個案管理縱向切片)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:mutation-proof": "node scripts/mutation-proof.mjs"
+  },
+  "dependencies": {
+    "i18next": "23.16.8",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-i18next": "15.1.4",
+    "react-router-dom": "6.30.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/react": "16.1.0",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "jsdom": "25.0.1",
+    "typescript": "5.6.3",
+    "vite": "5.4.11",
+    "vitest": "2.1.9"
+  }
+}

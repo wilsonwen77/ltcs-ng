@@ -1,0 +1,122 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsTransport",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsTransport",
+  "version": "0.1.0",
+  "name": "LtcsTransport",
+  "title": "LTCS-NG 交通車接送（日照）",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Appointment",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Appointment",
+  "derivation": "constraint",
+  "description": "日照交通車接送行程；以 Appointment 承載。vehicle(車輛 Location)與 care-setting 必填(應為 daycare)，以 extension 表示交通車差異、非另造資源。 子系統特定 profile（非三子系統共用）。baseDefinition=R4 Appointment；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Appointment",
+        "path": "Appointment",
+        "short": "交通車接送（日照）",
+        "definition": "日照交通車接送行程；以 Appointment 承載。vehicle(車輛 Location)與 care-setting 必填(應為 daycare)，以 extension 表示交通車差異、非另造資源。"
+      },
+      {
+        "id": "Appointment.extension",
+        "path": "Appointment.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Appointment.extension:care-setting",
+        "path": "Appointment.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Appointment.extension:care-setting.value[x]",
+        "path": "Appointment.extension.value[x]",
+        "fixedCode": "daycare"
+      },
+      {
+        "id": "Appointment.extension:vehicle",
+        "path": "Appointment.extension",
+        "sliceName": "vehicle",
+        "short": "交通車（日照接送車輛，以 Location 表示）",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-vehicle"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Appointment.extension:tenant",
+        "path": "Appointment.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Appointment.status",
+        "path": "Appointment.status",
+        "short": "狀態",
+        "min": 1,
+        "max": "1",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/LtcsAppointmentStatus"
+        }
+      },
+      {
+        "id": "Appointment.participant.actor",
+        "path": "Appointment.participant.actor",
+        "short": "參與者(個案/地點)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsLocation"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

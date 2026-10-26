@@ -1,0 +1,111 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsAssessmentPhysicalFitness",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsAssessmentPhysicalFitness",
+  "version": "0.1.0",
+  "name": "LtcsAssessmentPhysicalFitness",
+  "title": "LTCS-NG 體適能檢測表",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Observation",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Observation",
+  "derivation": "constraint",
+  "description": "體適能檢測表評估結果；code 固定 AssessmentType#physical-fitness、subject→個案。value[x] 型別因量表而異(本批不硬限)。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Observation；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Observation",
+        "path": "Observation",
+        "short": "體適能檢測表",
+        "definition": "體適能檢測表評估結果；code 固定 AssessmentType#physical-fitness、subject→個案。value[x] 型別因量表而異(本批不硬限)。"
+      },
+      {
+        "id": "Observation.extension",
+        "path": "Observation.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Observation.extension:care-setting",
+        "path": "Observation.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Observation.extension:tenant",
+        "path": "Observation.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Observation.status",
+        "path": "Observation.status",
+        "short": "狀態",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Observation.code",
+        "path": "Observation.code",
+        "short": "評估表類別=physical-fitness",
+        "min": 1,
+        "max": "1",
+        "patternCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://fhir.ltcs-ng.tw/CodeSystem/AssessmentType",
+              "code": "physical-fitness"
+            }
+          ]
+        }
+      },
+      {
+        "id": "Observation.subject",
+        "path": "Observation.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

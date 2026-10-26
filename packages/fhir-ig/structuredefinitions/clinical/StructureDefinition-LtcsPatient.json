@@ -1,0 +1,182 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsPatient",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient",
+  "version": "0.1.0",
+  "name": "LtcsPatient",
+  "title": "LTCS-NG 個案/住民",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Patient",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Patient",
+  "derivation": "constraint",
+  "description": "三子系統共用個案主檔；careSetting 區分居家/日照/住民；照顧管理等級(cms-level→CMSLevel) 與 失能等級(disability-level→DisabilityLevel) 為兩個不同概念各自以 extension 承載。gender 維持 R4 administrative-gender。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Patient；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Patient",
+        "path": "Patient",
+        "short": "個案/住民",
+        "definition": "三子系統共用個案主檔；careSetting 區分居家/日照/住民；照顧管理等級(cms-level→CMSLevel) 與 失能等級(disability-level→DisabilityLevel) 為兩個不同概念各自以 extension 承載。gender 維持 R4 administrative-gender。"
+      },
+      {
+        "id": "Patient.extension",
+        "path": "Patient.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Patient.extension:care-setting",
+        "path": "Patient.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.extension:cms-level",
+        "path": "Patient.extension",
+        "sliceName": "cms-level",
+        "short": "CMS 照顧管理等級",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-cms-level"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.extension:disability-level",
+        "path": "Patient.extension",
+        "sliceName": "disability-level",
+        "short": "失能等級",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-disability-level"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.extension:residence-status",
+        "path": "Patient.extension",
+        "sliceName": "residence-status",
+        "short": "居住狀況",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-residence-status"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.extension:service-type",
+        "path": "Patient.extension",
+        "sliceName": "service-type",
+        "short": "服務型態",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-service-type"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.extension:welfare-status",
+        "path": "Patient.extension",
+        "sliceName": "welfare-status",
+        "short": "福利身份",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-welfare-status"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.extension:language",
+        "path": "Patient.extension",
+        "sliceName": "language",
+        "short": "常用語言",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-language"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.extension:tenant",
+        "path": "Patient.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Patient.identifier",
+        "path": "Patient.identifier",
+        "short": "個案代碼",
+        "min": 1
+      },
+      {
+        "id": "Patient.name",
+        "path": "Patient.name",
+        "short": "姓名",
+        "min": 1
+      }
+    ]
+  }
+}

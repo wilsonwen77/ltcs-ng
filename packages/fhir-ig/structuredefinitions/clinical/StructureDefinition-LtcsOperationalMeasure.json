@@ -1,0 +1,97 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsOperationalMeasure",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsOperationalMeasure",
+  "version": "0.1.0",
+  "name": "LtcsOperationalMeasure",
+  "title": "LTCS-NG 營運統計指標定義",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Measure",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Measure",
+  "derivation": "constraint",
+  "description": "營運/統計報表指標定義(服務量/訪視量/督導業績/出勤排班/個案異動/超額/疫苗統計)；name=指標機器名、status(R4 publication-status)、topic 綁 OperationalIndicator(extensible)。指標碼 vendor PoC(內容雜湊)，官方碼=殘留不捏造；公式/分子分母=殘留。純統計(人次/量/件數)，**不含金額/給付、不涉申報/請款/薪資**。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Measure；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Measure",
+        "path": "Measure",
+        "short": "營運統計指標定義",
+        "definition": "營運/統計報表指標定義(服務量/訪視量/督導業績/出勤排班/個案異動/超額/疫苗統計)；name=指標機器名、status(R4 publication-status)、topic 綁 OperationalIndicator(extensible)。指標碼 vendor PoC(內容雜湊)，官方碼=殘留不捏造；公式/分子分母=殘留。純統計(人次/量/件數)，**不含金額/給付、不涉申報/請款/薪資**。"
+      },
+      {
+        "id": "Measure.extension",
+        "path": "Measure.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Measure.extension:care-setting",
+        "path": "Measure.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Measure.extension:tenant",
+        "path": "Measure.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Measure.name",
+        "path": "Measure.name",
+        "short": "指標機器名",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Measure.status",
+        "path": "Measure.status",
+        "short": "狀態(R4 publication-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Measure.topic",
+        "path": "Measure.topic",
+        "short": "指標類別(OperationalIndicator)",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/OperationalIndicator"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsCoverage",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsCoverage",
+  "version": "0.1.0",
+  "name": "LtcsCoverage",
+  "title": "LTCS-NG 給付身分",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Coverage",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Coverage",
+  "derivation": "constraint",
+  "description": "個案給付/補助身分；beneficiary 指向個案，payor 指向付款機構。 三子系統(居家/日照/住民)共用同一 profile（僅租戶隔離 extension，無子系統差異欄位）。baseDefinition=R4 Coverage；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Coverage",
+        "path": "Coverage",
+        "short": "給付身分",
+        "definition": "個案給付/補助身分；beneficiary 指向個案，payor 指向付款機構。"
+      },
+      {
+        "id": "Coverage.extension",
+        "path": "Coverage.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Coverage.extension:tenant",
+        "path": "Coverage.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Coverage.status",
+        "path": "Coverage.status",
+        "short": "狀態",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Coverage.beneficiary",
+        "path": "Coverage.beneficiary",
+        "short": "受益個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Coverage.payor",
+        "path": "Coverage.payor",
+        "short": "付款方",
+        "min": 1,
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsOrganization"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

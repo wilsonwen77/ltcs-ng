@@ -1,0 +1,73 @@
+# 📇 長照 ltcs-ng — 文件登記與治理通知中樞（唯一索引）
+
+> 建立：2026-10-26 台北 ｜ 維護：控制中樞（主控）｜ 北極星：好用便利真實服務
+> **這是全專案文件的唯一真相來源索引，也是治理變更的通知中樞。**
+
+---
+
+## 🎯 本檔三用途（Wilson 2026-10-26 定）
+
+**用途一 · 紀錄（記下來，不紊亂）**
+把規格書、日誌、狀態、工作法的**正式路徑鎖成唯一清單**；一角色一正式檔，新增同類文件前先查本檔。搭配各檔自己的變更紀律（SPEC-BASELINE 記 `supersededBy`、PROGRESS 更新日誌 append-only、WORKFLOW-11 版本紀錄），達成可追溯、不出現兩份同角色文件。
+
+**用途二 · 發通知給其他 Session，統一遵守（對齊，不各做各的）**
+多條 lane 各自獨立運作、彼此不會自動看到別人讀到的新規矩，全域政策與開著的 Session 也不會熱載入；若不主動通知就會「有人用舊規矩、有人用新規矩」＝方向分岔、返工。故當工作法、規格書、路徑或政策有變動，**控制中樞負責一次廣播**給全部 lane，要求回頭讀最新版後**於下一次接工或安全交接點對齊（不中斷正在跑的工作）**。本檔同時是**唯一索引＋廣播紀錄**：各 lane 接新工時必先讀本檔與 WORKFLOW-11，不得沿用舊政策。程序見下方「§變更廣播程序」。`D:/life/CHANGE-BROADCAST-PROTOCOL.md` 是離線／跨機可攜模板，不是本專案第二份活躍規則。
+
+**用途三 · 憲法主層修改的通知（上游變了，專案要知道並對齊）**
+「憲法主層」＝全域政策核心（`C:/Users/Administrator/.claude/HIGHEST-CONSTITUTION.md` 與全域 `CLAUDE.md`／`TASK-RULE-MAP.md`）。它只由 **Wilson 拍板（L 級）**；獲 Wilson 明示授權的治理施工者依 QF-20 完成備份、diff、結構驗證、政策編譯與收據。一旦變動，**不會自動熱載入到進行中的 Session**，故須在本檔「§憲法主層變更通知」登記一筆，並由控制中樞廣播給各 lane、在安全交接點對齊。機制見下方。
+
+---
+
+## 一、規格書（定義「要做什麼」；方向對齊基準）
+
+| 角色 | 正式路徑 | 性質與紀律 |
+|---|---|---|
+| 核心目的／北極星 | `D:/life/ltcs-ng/PROJECT-NORTHSTAR.md` | 好用便利真實服務；拍板 2026-10-22 |
+| 聯合開發規格基線 | `D:/life/ltcs-ng/SPEC-BASELINE.md` | **活檔**：每輪有規格/決策變動即更新並記 `supersededBy`（Wilson 2026-10-22）。非凍結。 |
+| 模組對照表 | `D:/life/ltcs-ng/docs/MODULE-MATRIX.md` | 哪個模組對哪些 FHIR 資源；產出 2026-10-23 |
+
+## 二、日誌與進度（自動記錄「做了什麼」）
+
+| 角色 | 正式路徑 | 性質 |
+|---|---|---|
+| 進度板＋更新日誌 | `D:/life/ltcs-ng/docs/PROGRESS.md` | 控制中樞單一寫者；`## 更新日誌（每輪一行）`＝做工日誌（append-only，每輪收尾加一行）。 |
+| 即時工作狀態板 | `D:/life/ltcs-ng/STATUS.md` | 手機可開；六條 lane 現況；每次派工/完成/暫停刷新時間戳。 |
+| 全域工作法（11 條正文） | `C:/Users/Administrator/.claude/skills/qf-development-standard/references/standard.md` §0 | **唯一全域正式版**；所有專案共用。 |
+| `ltcs-ng` 工作法補充 | `D:/life/ltcs-ng/docs/WORKFLOW-11.md` | **唯一專案 overlay**；只放三份規格錨點、並行上限、落地位置與領域紅線；PROGRESS 只放摘要＋指標。 |
+
+## 三、治理與授權（不可當業務任務）
+
+| 角色 | 正式路徑 |
+|---|---|
+| 憲法主層（全域） | `C:/Users/Administrator/.claude/HIGHEST-CONSTITUTION.md`、全域 `CLAUDE.md`、`TASK-RULE-MAP.md` |
+| 專案授權意圖 | `D:/life/ltcs-ng/.claude/intent/ACTIVE.md` |
+| 連續 program-envelope | `D:/life/ltcs-ng/.claude/intent/PROGRAM-CONTINUOUS-20261023.md` |
+| 專案 adapter（Codex/Claude 入口） | `D:/life/ltcs-ng/AGENTS.md`（`CLAUDE.md` 僅 `@AGENTS.md`） |
+
+---
+
+## §變更廣播程序（用途二）
+
+1. 控制中樞更新正式檔（規格書／WORKFLOW-11／本登記）並在對應檔記變更。
+2. 在下方「§通知紀錄」加一行：日期、改了什麼、影響哪些 lane。
+3. 用 SendMessage 廣播各 lane：「政策/規格已更新，請讀 DOC-REGISTRY＋WORKFLOW-11 最新版後再續工」。
+4. 各 lane 於**下一次接工或安全交接點**確認已讀、對齊；不中斷正在跑的工作。
+
+## §憲法主層變更通知（用途三）
+
+1. 憲法主層只由 Wilson 拍板（L 級）；施工依 QF-20 授權與驗證程序。控制中樞偵知變更後，在「§通知紀錄」登記：版本/hash、變更摘要、對專案的影響。
+2. 既有 Session **不熱載入**；控制中樞廣播並要求各 lane 在安全交接點重載對齊（不重啟進行中工作）。
+3. 若變更牴觸專案現行做法，控制中樞先停相關施工、回報 Wilson 裁定，再續。
+
+## §通知紀錄（append-only）
+- 2026-10-26 建立本中樞；工作法落 WORKFLOW-11、修 PROGRESS 舊政策矛盾、路徑統一登記。待：AGENTS.md 指標（L 閘，待 Wilson 授權）。
+- 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026`：Wilson 授權把 11 條與變更廣播升為全域＋各專案統一工作法；kernel=`qf-v8.1.0`，SHA-256=`0957ca1b58b6840eebef2ccfbd9d7ba9fc89e6c2ccb6e8e99906e6b7544bf884`。本專案 `AGENTS.md` 已接 `DOC-REGISTRY.md`＋`WORKFLOW-11.md`；各 lane 在下一次接工／安全交接點重載，不中斷現行工作。
+- 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026` R2：依非作者審查消除審查深度、QF-17 自動修補、Session 重試與 PROGRESS 舊三時機殘響；kernel 仍為 `qf-v8.1.0`，新 SHA-256=`f8675d1a229d96c5d0b1dbeefe605b1b6508b1b2f232f7758998e41460252767`。前一行 hash 保留作歷史，不再代表現行內容。
+
+---
+
+## 四、紀律（防版本紊亂）
+1. **一角色一正式檔**（見上表），不得另存第二份同角色文件。
+2. **要新增同類文件先查本檔**；真要新增須在此登記並標關係（取代＝記 supersededBy／補充＝記連結）。
+3. **規格變動即更新 SPEC-BASELINE 並記 supersededBy**；日誌只在 PROGRESS 更新日誌 append，不改歷史行。
+4. **主系統 MD（AGENTS.md）保持精簡**：放本檔與專案 overlay 指標，以及確實必須常駐的專案執行規則；共享清單正文只存本檔一份。

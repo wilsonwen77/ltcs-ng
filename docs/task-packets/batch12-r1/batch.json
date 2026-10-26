@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "qf-cross-session-batch.v1",
+  "packetFiles": [
+    "packet-g.json",
+    "packet-b.json",
+    "packet-f.json"
+  ]
+}

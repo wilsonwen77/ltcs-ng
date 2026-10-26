@@ -1,0 +1,155 @@
+{
+  "$comment": "LTCS-NG P0 PoC — Conformance 基線鎖定檔 (Codex P0 必補 #1)。此檔凍結 FHIR IG 套件版本與完整 integrity (sha256-of-tgz)，作為 CapabilityStatement/SearchParameter/遷移契約與 profile 驗證的單一事實來源。變更須更新 lockRevision 並記 changeLog/supersededBy。",
+  "lockfileVersion": 1,
+  "lockRevision": 3,
+  "generatedAt": "2026-10-22T10:00:00+08:00",
+  "revisedAt": "2026-10-23T03:30:00+08:00",
+  "project": "ltcs-ng",
+  "stage": "P0-PoC",
+  "fhirVersion": "4.0.1",
+  "fhirVersionName": "R4",
+  "registry": "https://packages.fhir.org",
+  "resolutionPolicy": "conformance 裁剪閉包 (conformance-pruned closure)：由各 .tgz 內 package/package.json 的 dependencies 遞迴解析相依，同套件多版本需求取最高版 (highest-wins)，遞迴至 hl7.fhir.r4.core(無相依) 終止；但 example-only 套件 (如 hl7.fhir.r4.examples) 刻意排除——profile/StructureDefinition 驗證不需範例實例，理由見 dependencyResolution.excluded[]。故本閉包為『profile 驗證所需的裁剪閉包』，非含 examples 的完整閉包。",
+  "packages": [
+    {
+      "name": "hl7.fhir.r4.core",
+      "version": "4.0.1",
+      "role": "base-spec",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.fhir.r4.core/4.0.1",
+      "sha256": "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
+      "sizeBytes": 12815597,
+      "status": "locked",
+      "requiredBy": ["root", "tw.gov.mohw.twcore", "tw.iii.ltc", "hl7.fhir.uv.sdc", "hl7.fhir.uv.extensions.r4", "hl7.fhir.uv.ips", "fhir.dicom", "hl7.terminology.r4"],
+      "dependencies": {}
+    },
+    {
+      "name": "hl7.terminology.r4",
+      "version": "7.4.0",
+      "role": "terminology",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.terminology.r4/7.4.0",
+      "sha256": "1dc558c204f5ee1f2b96ab9a8cd83d0811475b08a4e06a7c2bcea55d1ab116ed",
+      "sizeBytes": 4880564,
+      "status": "locked",
+      "requiredBy": ["tw.iii.ltc@7.4.0", "hl7.fhir.uv.extensions.r4@7.1.0", "tw.gov.mohw.twcore@7.0.0", "hl7.fhir.uv.ips@5.0.0"],
+      "resolvedFrom": "highest-wins：請求版本 {7.4.0, 7.1.0, 7.0.0, 5.0.0} → 鎖定 7.4.0（tw.iii.ltc 直接相依）。",
+      "dependencies": { "hl7.fhir.r4.core": "4.0.1" },
+      "notes": "原 lock 完全漏列此套件（Lane-G 稽核問題2）；2026-10-23 補入並以 tw.iii.ltc 直接相依 7.4.0 為準。"
+    },
+    {
+      "name": "tw.gov.mohw.twcore",
+      "version": "1.0.0",
+      "role": "national-base-profile",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/tw.gov.mohw.twcore/1.0.0",
+      "sha256": "a9ea37f16ea163b2c584ce7d423a5095587a1c027d0d4e4a5cdb0e7445e4932d",
+      "sizeBytes": 2860537,
+      "status": "locked",
+      "requiredBy": ["tw.iii.ltc", "root"],
+      "dependencies": { "hl7.fhir.r4.core": "4.0.1", "hl7.terminology.r4": "7.0.0", "hl7.fhir.uv.extensions.r4": "5.2.0", "hl7.fhir.uv.ips": "1.1.0", "hl7.fhir.uv.sdc": "3.0.0" },
+      "notes": "衛福部 TW Core。SPEC-BASELINE 關鍵決策 2。SDC/ips 由本套件拉入（非 tw.iii.ltc）。"
+    },
+    {
+      "name": "tw.iii.ltc",
+      "version": "1.1.0",
+      "role": "domain-ig-long-term-care",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/tw.iii.ltc/1.1.0",
+      "localTarball": "infra/ig-packages/tw.iii.ltc.tgz",
+      "integritySource": "local-tarball（公開 registry 404，sha256 由本機 tarball 計算）",
+      "sha256": "6c6598da7610412821a5f3e9608322865d62d0a3b5e41571483aad021049b842",
+      "sizeBytes": 5730311,
+      "status": "locked-local-tarball",
+      "registryProbe2026-10-22": "https://packages.fhir.org/tw.iii.ltc/1.1.0 回 HTTP 404",
+      "requiredBy": ["root"],
+      "dependencies": { "hl7.fhir.r4.core": "4.0.1", "hl7.terminology.r4": "7.4.0", "hl7.fhir.uv.extensions.r4": "5.3.0", "tw.gov.mohw.twcore": "1.0.0" },
+      "notes": "資策會 TW 長照 IG（package.json author=經濟部產業發展署, notForPublication=true）。公開 registry 回 404，須以本機 tarball 載入；integrity 已由本機 tarball 之真 sha256 鎖定。"
+    },
+    {
+      "name": "hl7.fhir.uv.extensions.r4",
+      "version": "5.3.0",
+      "role": "cross-version-extensions",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.fhir.uv.extensions.r4/5.3.0",
+      "sha256": "dfbc3ac95df91ed845cc6b60920d2875f679361fa0e16f227cee93c4a9ab2104",
+      "sizeBytes": 811403,
+      "status": "locked",
+      "requiredBy": ["tw.iii.ltc@5.3.0", "tw.gov.mohw.twcore@5.2.0"],
+      "resolvedFrom": "highest-wins：請求版本 {5.3.0, 5.2.0} → 鎖定 5.3.0（tw.iii.ltc 直接相依）。",
+      "dependencies": { "hl7.fhir.r4.core": "4.0.1", "hl7.terminology.r4": "7.1.0" },
+      "notes": "HL7 跨版本 Extensions 套件 (R4 變體)。原 lock 誤填 5.1.0（Lane-G 稽核問題2）；2026-10-23 校正為 5.3.0。"
+    },
+    {
+      "name": "hl7.fhir.uv.sdc",
+      "version": "3.0.0",
+      "role": "structured-data-capture",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.fhir.uv.sdc/3.0.0",
+      "sha256": "be5c3f0a7f82e072b40739e05fb68f3e58e44c9bd040cd901b1b55c62f23dca2",
+      "sizeBytes": 798211,
+      "status": "locked",
+      "requiredBy": ["tw.gov.mohw.twcore"],
+      "dependencies": { "hl7.fhir.r4.core": "4.0.1", "hl7.fhir.r4.examples": "4.0.1" },
+      "notes": "SDC 用於 Questionnaire/QuestionnaireResponse 評估表單。2026-10-23 查證：由 tw.gov.mohw.twcore 相依拉入（tw.iii.ltc 本身不相依 SDC）；版本 3.0.0 與 twcore 請求一致，確認無誤。相依 hl7.fhir.r4.examples 為範例包、非 profile 驗證所需，見 dependencyResolution.excluded。"
+    },
+    {
+      "name": "hl7.fhir.uv.ips",
+      "version": "1.1.0",
+      "role": "intl-patient-summary",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.fhir.uv.ips/1.1.0",
+      "sha256": "403c4141101810e924f2928287985084819d8a5cc3a62e2b3840a557129840ef",
+      "sizeBytes": 1065103,
+      "status": "locked",
+      "requiredBy": ["tw.gov.mohw.twcore"],
+      "dependencies": { "hl7.fhir.r4.core": "4.0.1", "hl7.terminology.r4": "5.0.0", "fhir.dicom": "2022.4.20221006" },
+      "notes": "國際病人摘要 IPS。2026-10-23 新發現：原 lock 完全漏列，為 tw.gov.mohw.twcore 的遞移相依，載入 twcore profile 需此套件。"
+    },
+    {
+      "name": "fhir.dicom",
+      "version": "2022.4.20221006",
+      "role": "dicom-terminology",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/fhir.dicom/2022.4.20221006",
+      "sha256": "117a6137c7f08220a92aadaec23f10e603730fc13b583d46011a777a1f23e7ed",
+      "sizeBytes": 614304,
+      "status": "locked",
+      "requiredBy": ["hl7.fhir.uv.ips"],
+      "dependencies": { "hl7.fhir.r4.core": "4.0.1" },
+      "notes": "DICOM 術語套件。2026-10-23 新發現：hl7.fhir.uv.ips 的遞移相依；相依閉包於此終止（僅依賴 r4.core）。"
+    }
+  ],
+  "dependencyResolution": {
+    "conflictsResolvedHighestWins": {
+      "hl7.terminology.r4": { "requested": ["7.4.0", "7.1.0", "7.0.0", "5.0.0"], "locked": "7.4.0" },
+      "hl7.fhir.uv.extensions.r4": { "requested": ["5.3.0", "5.2.0"], "locked": "5.3.0" }
+    },
+    "excluded": [
+      { "name": "hl7.fhir.r4.examples", "version": "4.0.1", "requestedBy": "hl7.fhir.uv.sdc", "reason": "範例實例包（example instances），非 StructureDefinition/profile 驗證所需；FHIR validator 載 conformance 資源不需 examples。如需跑官方範例測試再另行納入。" }
+    ],
+    "method": "遞迴解析各 .tgz 之 package/package.json dependencies，實測於 2026-10-23。"
+  },
+  "integrity": {
+    "method": "sha256-of-package-tgz",
+    "status": "locked",
+    "verified": true,
+    "verifiedAt": "2026-10-23T03:20:00+08:00",
+    "verifiedBy": "Lane-I（infra）實測：7 套件由 https://packages.fhir.org 下載後 sha256sum；tw.iii.ltc 由本機 tarball(infra/ig-packages/tw.iii.ltc.tgz) 計算。全 8 套件 sha256 已填、verified=true。Codex 非作者複審(2026-10-23)以 python 重算 8/8、逐包 shaOK:true 獨立確認 PASS。",
+    "howToReverify": "對每套件執行 sha256sum <pkg>.tgz 並比對本檔 sha256 欄；tw.iii.ltc 比對本機 tarball。"
+  },
+  "changeLog": [
+    { "lockRevision": 1, "at": "2026-10-22T10:00:00+08:00", "note": "初版：5 套件 version-pin，sha256 全 TODO、verified=false。" },
+    { "lockRevision": 2, "at": "2026-10-23T03:20:00+08:00", "by": "Lane-I", "note": "Lane-G 稽核修正：(1) 填入全部真 sha256+verified=true；(2) extensions.r4 5.1.0→5.3.0；(3) 補 hl7.terminology.r4 7.4.0；(4) 遞移相依補 hl7.fhir.uv.ips 1.1.0 與 fhir.dicom；(5) 確認 SDC 3.0.0 由 twcore 拉入（非 tw.iii.ltc）；(6) 記錄版本衝突 highest-wins 解析與 examples 排除理由。" },
+    { "lockRevision": 3, "at": "2026-10-23T03:30:00+08:00", "by": "Lane-I", "note": "Codex 非作者複審退修（純用詞修正）：Codex 實證 sha256 8/8 PASS；惟 resolutionPolicy 原寫『完整遞移相依閉包/full transitive closure』與 excluded[] 排除 hl7.fhir.r4.examples 矛盾。改為『conformance 裁剪閉包 (conformance-pruned closure)』、明示 example-only 套件刻意排除。examples 維持排除（20MB、profile 驗證不需）；套件清單與 sha256 不變。" }
+  ],
+  "supersededBy": null
+}

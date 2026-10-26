@@ -1,0 +1,103 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsCareTeam",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsCareTeam",
+  "version": "0.1.0",
+  "name": "LtcsCareTeam",
+  "title": "LTCS-NG 照護團隊",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "CareTeam",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/CareTeam",
+  "derivation": "constraint",
+  "description": "照護團隊成員(Practitioner/PractitionerRole)。CareTeam.status 維持 R4 care-team-status。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 CareTeam；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "CareTeam",
+        "path": "CareTeam",
+        "short": "照護團隊",
+        "definition": "照護團隊成員(Practitioner/PractitionerRole)。CareTeam.status 維持 R4 care-team-status。"
+      },
+      {
+        "id": "CareTeam.extension",
+        "path": "CareTeam.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "CareTeam.extension:care-setting",
+        "path": "CareTeam.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CareTeam.extension:tenant",
+        "path": "CareTeam.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CareTeam.subject",
+        "path": "CareTeam.subject",
+        "short": "個案",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CareTeam.participant.member",
+        "path": "CareTeam.participant.member",
+        "short": "成員(每筆 participant 一位；多成員用多筆 participant)",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitioner",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitionerRole"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

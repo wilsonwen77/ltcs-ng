@@ -1,0 +1,61 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-InventoryItem-reorderLevel",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/InventoryItem-reorderLevel",
+  "version": "0.1.0",
+  "name": "InventoryItemReorderLevel",
+  "title": "LTCS-NG InventoryItem.reorderLevel extension",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "context": [
+    {
+      "type": "element",
+      "expression": "Basic"
+    }
+  ],
+  "description": "⚠️ VENDOR CUSTOM / 非標準。再訂購點（InventoryItem.reorderLevel）。Basic+extension 承載欄位。",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "再訂購點"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://fhir.ltcs-ng.tw/StructureDefinition/InventoryItem-reorderLevel"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "decimal"
+          }
+        ]
+      }
+    ]
+  }
+}

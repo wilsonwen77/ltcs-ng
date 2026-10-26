@@ -1,0 +1,150 @@
+# LTCS-NG 模組開發藍圖（MODULE-MATRIX）
+
+> 🔒 **本檔鎖定位置**：`D:\life\ltcs-ng\docs\MODULE-MATRIX.md` ｜ 寫入者：Lane-G（獨佔；不碰他人檔、不改既有檔）
+> 📌 類型：**規劃/研究**（非施工，不建 manifest）｜ 產出日期：2026-10-23 台北
+> 📚 依據（實測來源）：`D:\life\LTCS-inventory\parsed\all_modules.json`（238 模組）、`06_全系統模組地圖.md`、`10_規範文件_FHIR對齊.md`、`11_系統規劃書_FHIR-first.md`、`infra\ig-packages.lock.json`（lockRev3，8 包）、`SPEC-BASELINE.md`、`docs\PROGRESS.md`
+> ⚠️ 本藍圖為**可施工性評估與排序**，非凍結施工意圖；每批真正施工前須依 QF-04 凍結該批 INTENT-SPEC。
+
+## 0. 盤點事實（【實測】`all_modules.json` len=238）
+
+| 子系統 | 模組數 | 主要功能群（code 前綴） |
+|---|---|---|
+| HomeCare 居家 | 88 | 儀錶板01／個案02／空班排班03／人員角色04／統計報表請款05／評鑑06／申報上傳07／薪資08／機構設定代碼09·1A／打卡其他16 |
+| DayCare 日照 | 75 | 儀錶板11／個案12／空班排班13／**交通車14**／人員角色15／統計報表16／薪資17／申報上傳18／機構設定代碼1A |
+| LiveCare 住民 | 75 | 儀錶板21／個案22／交班23／**房間床位24**／人員伙食倉儲藥品25／**評估量表報表26·28**／機構設定代碼2A |
+| **合計** | **238** | 跨子系統高度重複（個案/排班/人員/報表/申報/薪資/設定）→ 可共用同一 FHIR canonical 模型 |
+
+**關鍵洞察**：三子系統 80% 功能同構（個案、人員、排班、服務紀錄、請款、薪資、設定），差異在領域特性（日照=交通車；住民=床位/伙食/評估量表 36 個）。→ **藍圖以「功能域」而非「子系統」分批**，一次建的 FHIR 資源三子系統共用，大幅降重工。
+
+## 1. 相依分批（Dependency Batches）
+
+> 原則：先建 master/foundation，後建 transaction，最後 aggregation。每批「上游就緒才可開工」。風險等級＝QF-02 S/M/L。
+
+### Batch 0 — 地基（多數已完成，跨 lane）
+| 項目 | 對應 FHIR | 相依 | 驗收標準 | 風險 | 狀態 |
+|---|---|---|---|---|---|
+| Conformance 基線 + IG | lockRev3 8 包 + 30 CS/VS + 6 Basic profile | — | 結構 smoke-test 綠、Codex 複審通過 | L | ✅ Lane-G 完成（結構層）；🔴 官方 validator 待 java |
+| 多租戶隔離 | HAPI partition + token.tenant | — | 跨租戶越權被擋 | L | ✅ 其他 lane（真 HAPI 綠） |
+| SMART/授權 | SMART v2 scope + fail-closed | — | 病人範圍 403、寫入端 tenant 強制 | L | 🟡 進行中（他 lane） |
+
+### Batch 1 — 主檔/代碼基礎（foundation masters）
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 機構基本資料/系統設定（09·1A·2A） | Organization、Location（機構/房間/床位實體層） | Batch 0 | 建租戶機構樹、Location 階層；read/search 綠 | M |
+| 代碼表（29 碼表／09 服務項目·國例假日·片語） | **30 CodeSystem + 30 ValueSet**（Lane-G 已產） | Batch 0 | $lookup/$validate-code/$expand 綠 | S ✅已產 |
+| 人員/角色/督導（04·15·25） | Practitioner、PractitionerRole、Organization（督導關係） | 機構 | 建員工+角色+督導所屬關係；證照三類硬擋 | M |
+
+### Batch 2 — 個案/住民主檔
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 個案管理/開案（02·12·22）、住民入住 | Patient、RelatedPerson（家屬）、EpisodeOfCare（開案）、Coverage（給付身分） | Batch 1 | 個案建檔+開案+CMS 等級；跨租戶不可見 | M |
+| 床位指派（24） | **BedAssignment（Basic profile，Lane-G 已產）** + Encounter + Location | Patient、Location | 住民↔床位狀態機；床位狀態 ValueSet 綁定 | M |
+
+### Batch 3 — 評估量表（36 個，住民最重）
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| ADL/IADL/SPMSQ/MMSE/壓損/跌倒…（26·28，36 模組） | Questionnaire + QuestionnaireResponse（SDC 3.0.0）、Observation（分數） | Patient | 每量表一份 Questionnaire；填答→分數→CMS 連動 | M（量多、S/M 批次） |
+
+### Batch 4 — 照護計畫
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 照護計畫/個別化支持計畫（ISP F01-F06）、照顧目標 | CarePlan、Goal、**Task**（backend b4 實作以 Task 取代 ServiceRequest，2026-10-26 對齊）、CareTeam | Patient、評估 | 計畫←評估連動、目標達成追蹤 | M |
+
+### Batch 5 — 排班/派工/交通/交班
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 排班/空班/自動延展（03·13）、派工 | Schedule、Slot、Appointment、**StaffingRuleVersion（Basic，Lane-G 已產）** | 個案、人員 | 排班衝突檢查、人力比規則版本套用 | M |
+| 交通車（14，日照） | Encounter + Location + Appointment（交通段） | 排班 | 交通車排班+預設當日個案 | M |
+| 交班/事務交班（23，住民） | Communication、Task | 人員、個案 | 交班紀錄留痕 | S |
+
+### Batch 6 — 服務紀錄/生理測量/伙食藥品
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 服務紀錄單/活動紀錄/每日紀錄（05·16·26） | Procedure、Observation、DocumentReference | 排班、照護計畫 | 服務執行留痕、可列印紙本 | M |
+| 生理測量/身高體重（05·16·26） | Observation（vital-signs profile） | 個案 | 測量值+趨勢 | S |
+| 菜單/伙食/倉儲/藥品（25，住民） | **InventoryItem（Basic，Lane-G 已產）**、NutritionOrder、MedicationStatement | 機構 | 庫存量、菜單、給藥（⚠️eMAR 非閉環） | M |
+
+### Batch 7 — 請款/申報/政府上傳（🔴 高風險）
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 請款單與收據/異動總表（05·16） | Claim、Invoice、ChargeItem | 服務紀錄 | 金額計算、收據產出 | **L（金流）** |
+| 服務申報/刪除/支審上傳/各縣市上傳（07·18·28） | Task（申報動作）+ Bundle + 政府介接 | 請款、服務紀錄 | 申報檔格式、逾時重送、支審回饋 | **L（對外介接+法規）** |
+
+### Batch 8 — 薪資/意外通報/品質上傳（🔴 高風險）
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 員工薪資/A碼清冊/抽成/加班（08·17） | **PayrollRun（Basic，Lane-G 已產）**（⚠️計算邏輯不由定義驗證） | 人員、服務紀錄 | 薪資批次狀態機；計算正確性另測 | **L（金流）** |
+| 意外事件/通報義務 | **Incident + NotificationObligation（Basic，Lane-G 已產）** | 個案、人員 | 事件→法定通報期限→告警升級（durable scheduler） | **L（生命安全+法規）** |
+| 品質提升資料上傳（28，住民 F01-F18） | Task + DocumentReference + 政府介接 | 評估、計畫 | 品質指標上傳 | **L（對外）** |
+
+### Batch 9 — 統計/報表/儀錶板/評鑑（aggregation，多數唯讀）
+| 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
+|---|---|---|---|---|
+| 各式統計表/儀錶板（01·11·21·05·16·26） | Measure、MeasureReport、$everything、分析副本（讀寫分離） | 全部交易資料 | 指標計算、報表匯出、分析延遲可控 | M（讀多） |
+| 評鑑作業（06·19） | Measure + DocumentReference | 全部 | 評鑑指標彙整 | M |
+| 打卡/操作記錄/疫苗統計（16） | Observation + AuditEvent | 人員 | 打卡留痕、稽核軌跡 | S |
+
+## 2. 每日可推進量估算（【估算】，附假設與理由）
+
+> ⚠️ 全為**估算非實測**；LTCS-NG 尚無每模組實作節拍的歷史量測。待前 2-3 批實作後以實績回歸校正。
+
+**假設**：
+- 工作法＝切割模組，Cursor 建 M/L 碼於 worktree、Claude 控制+審、Codex 異質複審（WORK-MODES）。
+- 同構模組一次建 FHIR 資源三子系統共用 → 以「功能域」計，非 238 個別計（實際約 **40-50 個功能域**）。
+- 並行假設：Batch 內「不碰同檔」的域可並行（單一寫入者 QF-05）；跨 Batch 須序列（相依）。
+- 每功能域含：FHIR profile/SearchParameter + BFF 端點 + 前端 CRUD + 對抗測試 + Codex 複審一輪。
+
+**估算節拍**：
+| 風險 | 單一功能域估時 | 理由 |
+|---|---|---|
+| S | 0.3-0.5 日 | 讀多、無金流/法規、模式可複用 |
+| M | 1-2 日 | CRUD+狀態機+測試+一輪複審 |
+| L | 3-5 日 | 金流/法規/對外，需擴凍結意圖+完整 manifest+異質審+紅線確認 |
+
+**粗估總量**：40-50 功能域 → S≈12、M≈25、L≈8（金流/申報/薪資/通報/品質上傳）。
+- 序列關鍵路徑（Batch 0→9，含 L）：**估約 10-14 週**（單線）。
+- 2-3 域並行（同 Batch 內無檔衝突）：**估約 6-9 週**，省約 35-40%（估算，待實績校正）。
+- 瓶頸＝Batch 7/8 的 L 級（金流+對外+法規），不可壓縮、須 Wilson 紅線逐案確認。
+
+## 3. TW LTC IG 綁定具體步驟（【實測】lockRev3 已鎖 8 包）
+
+**已鎖定（`infra/ig-packages.lock.json` lockRev3，integrity.verified=true）**：
+`hl7.fhir.r4.core#4.0.1`、`hl7.terminology.r4#7.4.0`、`tw.gov.mohw.twcore#1.0.0`、`tw.iii.ltc#1.1.0`、`hl7.fhir.uv.extensions.r4#5.3.0`、`hl7.fhir.uv.sdc#3.0.0`、`hl7.fhir.uv.ips#1.1.0`、`fhir.dicom`。
+
+**套用步驟**：
+1. **載入 IG 到 HAPI**（`infra/load-ig.md` 方法 A/C）：7 包 registry 直載、`tw.iii.ltc#1.1.0` 必走本機 tarball（公開 registry 回 404；本機 tarball sha256=`6c6598da…842` 已實測）。屬 L 級 infra 設定變更，需備份+重啟+重驗。
+2. **臨床資源綁 profile**：Patient/Observation/CarePlan/Questionnaire 等綁 `tw.gov.mohw.twcore` + `tw.iii.ltc` 的 StructureDefinition；評估量表綁 SDC。
+3. **自家非臨床資源**：已採 **Basic+extension**（Wilson 2026-10-23 定案）——6 Basic profile + 53 Extension（Lane-G 已產），不綁 TW LTC IG（TW IG 無對應）。
+4. **代碼對映**：在地碼（Lane-G 的 30 CS/VS）→ 政府碼以 ConceptMap 對映（規範文件 §4）；CMS/服務碼/給付碼最終綁 TW LTC IG 官方 ValueSet。
+5. **驗證**：載 IG 後跑**官方 `validator_cli.jar`**（需 java）對臨床資源做 profile+terminology 驗證＝完整 conformance 層（目前 Lane-G 只做結構 smoke-test，官方層列殘留待 Lane-I 容器 java image）。
+6. **conformance 基線對齊**：每次 lock 變更，Lane-G 的 `conformance-baseline.json` 須回來對齊（lockRev 鏡射+dependsOn 交叉驗證）。
+
+## 4. 需擴凍結意圖才可施工的模組（QF-04，🔴）
+
+> 以下屬 L 級（金流/法規/對外/生命安全/schema），**每案施工前須擴 INTENT-SPEC（goal/acceptance/non-goals/stop/risk/owner/exact targets）並經 Wilson 紅線確認**，不可用一般 M 流程直接開工：
+
+| 模組域 | 紅線性質 | 擴意圖重點 |
+|---|---|---|
+| 請款單/收據/ChargeItem（Batch 7） | 金流 | 金額計算正確性、不可竄改、收據法遵 |
+| 服務申報/支審/各縣市上傳（Batch 7） | 對外介接+法規 | 政府介接契約、逾時重送冪等、申報檔格式凍結 |
+| 員工薪資/抽成/加班（Batch 8） | 金流 | 計算邏輯另立契約（Basic 定義不驗計算）、個資 |
+| 意外事件/通報義務（Batch 8） | 生命安全+法規 | durable scheduler+outbox+告警升級、法定期限不可漏 |
+| 品質提升上傳 F01-F18（Batch 8） | 對外 | 品質指標定義、上傳格式 |
+| 多租戶/授權/schema 任何變更（跨 Batch） | 安全+schema | 越權攻防、遷移契約 |
+| 載 IG + 改 HAPI compose（Batch 0 延伸） | infra L | 備份+重啟+重驗、不影響同機容器 |
+
+其餘 S/M 模組（主檔、個案、排班、服務紀錄、統計報表）走一般 QF M 流程（凍結該批 scoped intent + 批次測試 + 一輪複審）即可。
+
+## 5. 可施工性評估（結論）
+
+- **🟢 可立即施工**：Batch 1-2（主檔/代碼/人員/個案）——地基已備、FHIR 映射清楚、風險 S/M、Lane-G 代碼表+Location/Basic 已產。
+- **🟡 條件就緒**：Batch 3-6（評估/計畫/排班/服務紀錄）——須 Batch 1-2 先成，SDC 量表工多但同構可批次。
+- **🔴 須先擴凍結意圖+紅線**：Batch 7-8（請款/申報/薪資/通報/品質上傳）——金流+法規+對外+生命安全，不可直接開工。
+- **🔴 跨批殘留**：官方 validator 完整驗證待 Lane-I 容器 java image；多租戶細粒度授權仍深水區（他 lane）。
+
+**建議起手**：Batch 1（機構+代碼+人員）並行 2-3 域 → Batch 2（個案+床位）→ 其餘按 DAG。L 級集中於後段，預留 Wilson 紅線確認時間。
+
+**不確定性/反面立場**：
+- 每日量為**估算**，未經 LTCS-NG 實績校正；前 3 批後必回歸修正。
+- 238→40-50 功能域的收斂假設，依賴「三子系統同構可共用 FHIR 資源」成立；若子系統欄位差異過大（如日照交通、住民評估量表），部分域須拆分、量會上修。
+- eMAR（給藥閉環）、家屬 App 代理授權模型為既知缺口（Codex M-03/M-04），未納入本批次，須另立。

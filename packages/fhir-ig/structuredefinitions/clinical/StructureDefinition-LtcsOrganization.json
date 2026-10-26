@@ -1,0 +1,85 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsOrganization",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsOrganization",
+  "version": "0.1.0",
+  "name": "LtcsOrganization",
+  "title": "LTCS-NG 機構",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Organization",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Organization",
+  "derivation": "constraint",
+  "description": "長照機構（集團→機構以 partOf 階層）。 三子系統(居家/日照/住民)共用同一 profile（僅租戶隔離 extension，無子系統差異欄位）。baseDefinition=R4 Organization；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Organization",
+        "path": "Organization",
+        "short": "機構",
+        "definition": "長照機構（集團→機構以 partOf 階層）。"
+      },
+      {
+        "id": "Organization.extension",
+        "path": "Organization.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Organization.extension:tenant",
+        "path": "Organization.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Organization.identifier",
+        "path": "Organization.identifier",
+        "short": "機構代碼",
+        "min": 1
+      },
+      {
+        "id": "Organization.name",
+        "path": "Organization.name",
+        "short": "機構名稱",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Organization.partOf",
+        "path": "Organization.partOf",
+        "short": "上層集團/機構",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsOrganization"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+*.log
+# 金鑰/機密：絕不入 repo（Wilson 紅線）
+.env
+.env.*

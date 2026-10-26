@@ -1,0 +1,176 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsCarePlan",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsCarePlan",
+  "version": "0.1.0",
+  "name": "LtcsCarePlan",
+  "title": "LTCS-NG 照護計畫",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "CarePlan",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/CarePlan",
+  "derivation": "constraint",
+  "description": "住民/個案照護計畫；關聯開案(care-episode ext→LtcsEpisodeOfCare)與評估(supportingInfo)。三子系統共用。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 CarePlan；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "CarePlan",
+        "path": "CarePlan",
+        "short": "照護計畫",
+        "definition": "住民/個案照護計畫；關聯開案(care-episode ext→LtcsEpisodeOfCare)與評估(supportingInfo)。三子系統共用。"
+      },
+      {
+        "id": "CarePlan.extension",
+        "path": "CarePlan.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "CarePlan.extension:care-setting",
+        "path": "CarePlan.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CarePlan.extension:care-episode",
+        "path": "CarePlan.extension",
+        "sliceName": "care-episode",
+        "short": "關聯開案（EpisodeOfCare）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-episode"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CarePlan.extension:tenant",
+        "path": "CarePlan.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CarePlan.status",
+        "path": "CarePlan.status",
+        "short": "計畫狀態",
+        "min": 1,
+        "max": "1",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/LtcsCarePlanStatus"
+        }
+      },
+      {
+        "id": "CarePlan.intent",
+        "path": "CarePlan.intent",
+        "short": "intent (plan/order)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "CarePlan.subject",
+        "path": "CarePlan.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CarePlan.careTeam",
+        "path": "CarePlan.careTeam",
+        "short": "照護團隊",
+        "max": "*",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsCareTeam"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CarePlan.supportingInfo",
+        "path": "CarePlan.supportingInfo",
+        "short": "支持資訊(評估)",
+        "max": "*",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsBarthelIndex",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsCmsAssessment"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CarePlan.goal",
+        "path": "CarePlan.goal",
+        "short": "照護目標",
+        "max": "*",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsGoal"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "CarePlan.activity.detail.status",
+        "path": "CarePlan.activity.detail.status",
+        "short": "活動狀態",
+        "max": "1",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/LtcsActivityStatus"
+        }
+      }
+    ]
+  }
+}

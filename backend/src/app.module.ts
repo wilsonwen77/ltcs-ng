@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module';
+import { TenantModule } from './tenant/tenant.module';
+import { DeidModule } from './deid/deid.module';
+import { FhirModule } from './fhir/fhir.module';
+import { ClaimsModule } from './claims/claims.module';
+import { FlagsModule } from './flags/flags.module';
+import { IntakeModule } from './intake/intake.module';
+import { CarePlanModule } from './careplan/careplan.module';
+import { HealthController } from './health.controller';
+
+/**
+ * LTCS-NG 業務 BFF 根模組。
+ * AuthModule (SMART v2) + TenantModule (C-01 逐物件授權) + DeidModule (M3 去識別) 為全域，
+ * FhirModule 示範代理。
+ */
+@Module({
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule],
+  controllers: [HealthController],
+})
+export class AppModule {}

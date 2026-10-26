@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-batch12-r2-b-intake",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-batch12-r2-b-intake",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "batch12-r2-20261023",
+  "controller": {
+    "id": "ltcs-ng-root-controller",
+    "rootSessionId": "wilson-root",
+    "commandChannel": "controller-to-child"
+  },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-b",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "filesystem-no-git",
+    "intent": {
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5"
+    },
+    "policy": {
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6"
+    }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "建 BFF 聚合端點 POST /intake/case（北極星「一次輸入、自動跑完後續」）：單次請求交易性串接建檔——Patient→RelatedPerson（家屬）→EpisodeOfCare（開案）→Coverage（給付）→BedAssignment（配床，Batch1-2 範圍）；租戶後端蓋章、fail-closed、全成功或回滾；人員姓名英文亂碼去敏；契約對齊 frontend submitIntake（方案 A）。",
+    "nonGoals": [
+      "不串 CarePlan/CareTeam/Task（屬 Batch4-5，後續批次）",
+      "不碰 packages/frontend 程式"
+    ],
+    "prohibitions": [
+      "不碰正式資料/金流/對外",
+      "不改架構北極星"
+    ],
+    "stopConditions": [
+      "同一根因連卡三輪",
+      "需改意圖或碰紅線"
+    ]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": [
+      "backend/src/**",
+      "backend/test/**"
+    ],
+    "forbiddenTargets": [
+      ".env",
+      "infra/production/**",
+      "packages/**",
+      "frontend/**"
+    ],
+    "parentAllowedTargets": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "backend/src/**",
+      "backend/test/**",
+      "backend/package.json",
+      "backend/package-lock.json",
+      "frontend/src/**",
+      "frontend/test/**",
+      "frontend/package.json",
+      "frontend/package-lock.json",
+      "reliability/**",
+      "packages/**",
+      "infra/**",
+      "prisma/schema.prisma",
+      "prisma/migrations/**",
+      "scripts/**",
+      "tests/**",
+      "docs/**",
+      "package.json",
+      "package-lock.json",
+      "acceptance.*.manifest.json"
+    ],
+    "writer": "ltcs-ng-worker-b",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    {
+      "id": "IC1",
+      "behavior": "POST /intake/case 交易性建 Patient+RelatedPerson+EpisodeOfCare+Coverage+BedAssignment；全成功或任一失敗整體回滾（不留半套）",
+      "evidence": "成功案例 + 注入中途失敗→回滾測試 + exit code"
+    },
+    {
+      "id": "IC2",
+      "behavior": "租戶後端蓋章（不信前端 tenant）、fail-closed、Idempotency-Key 去重；跨租戶不可見",
+      "evidence": "allow/deny/dependency + 重放冪等測試"
+    },
+    {
+      "id": "IC3",
+      "behavior": "回傳以去敏呈現（人員姓名英文亂碼）；契約欄位對齊 frontend submitIntake（方案 A）",
+      "evidence": "契約對照 + 去敏單元測試"
+    }
+  ],
+  "state": {
+    "completed": [],
+    "incomplete": [
+      "/intake/case 聚合端點",
+      "交易回滾",
+      "冪等去重"
+    ],
+    "blockers": [],
+    "dependencies": [
+      "batch12-r1-b 既有 CRUD 代理（重用，不重造）",
+      "frontend submitIntake 方案 A 介面（契約對齊）"
+    ],
+    "nextAction": "重用既有 FhirController/服務層組交易 bundle，先寫契約與回滾測試"
+  },
+  "decisions": [],
+  "sources": [
+    {
+      "id": "intent",
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5",
+      "required": true,
+      "access": "local"
+    },
+    {
+      "id": "policy",
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6",
+      "required": true,
+      "access": "local"
+    }
+  ],
+  "resources": {
+    "tools": [
+      "node"
+    ],
+    "concurrencyLimit": 6,
+    "retryLimit": 2,
+    "cancellationRoute": "Return to ltcs-ng-root-controller"
+  }
+}

@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: ltcsng-pg
+    environment:
+      POSTGRES_USER: hapi
+      POSTGRES_PASSWORD: hapi
+      POSTGRES_DB: hapi
+    # 不對外映射主機埠：HAPI 走 docker 內網 postgres:5432 連庫，
+    # 無需主機埠；且主機 5432/15432 皆已被其他服務佔用。
+    # 如需本機直連除錯，解除下方註解並挑一個未佔用的主機埠。
+    # ports:
+    #   - "15432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hapi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  hapi-fhir:
+    image: hapiproject/hapi:v7.4.0
+    container_name: ltcsng-hapi
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      spring.datasource.url: jdbc:postgresql://postgres:5432/hapi
+      spring.datasource.username: hapi
+      spring.datasource.password: hapi
+      spring.datasource.driverClassName: org.postgresql.Driver
+      hapi.fhir.fhir_version: R4
+      # 地基修正：明確指定 HAPI Postgres dialect，否則寫入時 Hibernate 產出
+      # `select next value for seq_resource_id`(非 Postgres 語法)→寫入 500。
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgres94Dialect
+      # ADR-002：HAPI 原生多租戶(partitioning)做伺服器層租戶隔離。
+      hapi.fhir.partitioning.allow_references_across_partitions: "false"
+      hapi.fhir.partitioning.tenant_identification_strategy: "URL_BASED"
+    # 🔒 Critical-1 修正(Codex R3)：HAPI 不得對 host/LAN 匿名暴露。
+    # 移除對外埠映射 → HAPI 僅限 docker 內網(ltcsnet)，只有 BFF 能連 http://hapi-fhir:8080。
+    # 匿名從主機/LAN 連 HAPI 將 connection refused。
+    # 僅綁 127.0.0.1(本機、非 LAN)供 ADR-002 partitioning 驗證；正式邊界由 HAPI 授權層承擔後再收。
+    ports:
+      - "127.0.0.1:8081:8080"
+    expose:
+      - "8080"
+
+  redis:
+    image: redis:7
+    container_name: ltcsng-redis
+    ports:
+      # 主機 6379 已被原生 Windows Redis 佔用，對外改用 16379。
+      - "16379:6379"
+
+volumes:
+  pgdata:

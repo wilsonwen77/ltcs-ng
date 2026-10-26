@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-b3-f",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-b3-f",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "b3-phase-20261023",
+  "controller": { "id": "ltcs-ng-root-controller", "rootSessionId": "wilson-root", "commandChannel": "controller-to-child" },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-f",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "filesystem-no-git",
+    "intent": { "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5" },
+    "policy": { "path": "AGENTS.md", "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6" }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "起 Batch3 評估畫面：巴氏量表(Barthel)、身障/CMS 失能等級 的「開案後評估」表單——綁個案、即時驗證、送出到評估後端；去敏呈現（人員英碼、真名不進 URL/log）；PROD fail-closed。沿用既有 intake 元件/驗證模式、共用優先。",
+    "nonGoals": ["不建全部 36 評估表（本輪巴氏+身障/CMS）", "不碰 backend/packages/reliability"],
+    "prohibitions": ["不碰正式資料/對外", "不改架構北極星"],
+    "stopConditions": ["同一根因連卡三輪", "評估後端契約未定前先做可獨立部分"]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": ["frontend/src/**", "frontend/test/**"],
+    "forbiddenTargets": [".env", "infra/production/**", "packages/**", "backend/**", "reliability/**"],
+    "parentAllowedTargets": ["AGENTS.md","CLAUDE.md","backend/src/**","backend/test/**","backend/package.json","backend/package-lock.json","frontend/src/**","frontend/test/**","frontend/package.json","frontend/package-lock.json","reliability/**","packages/**","infra/**","prisma/schema.prisma","prisma/migrations/**","scripts/**","tests/**","docs/**","package.json","package-lock.json","acceptance.*.manifest.json"],
+    "writer": "ltcs-ng-worker-f",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    { "id": "FB3-1", "behavior": "巴氏/身障評估表單：綁個案、即時驗證（分數範圍/等級枚舉）；元件測試綠", "evidence": "元件測試 + build" },
+    { "id": "FB3-2", "behavior": "去敏呈現：人員英碼、真名不進 URL/storage/log/aria；opaque id 守衛", "evidence": "去敏單元測試 + 掃描無真名" },
+    { "id": "FB3-3", "behavior": "PROD fail-closed E2E 綠、build 過；送出失敗不假成功", "evidence": "E2E + build exit code" }
+  ],
+  "state": { "completed": [], "incomplete": ["巴氏/身障評估表單","去敏呈現","PROD fail-closed"], "blockers": [], "dependencies": ["評估後端契約（worker-b；契約未定前先做畫面/欄位/驗證/去敏）","既有 intake 元件（重用）"], "nextAction": "重用既有 IntakePage 模式建 AssessmentPage，先做畫面/欄位/驗證" },
+  "decisions": [],
+  "sources": [
+    { "id": "intent", "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5", "required": true, "access": "local" },
+    { "id": "policy", "path": "AGENTS.md", "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6", "required": true, "access": "local" }
+  ],
+  "resources": { "tools": ["node"], "concurrencyLimit": 6, "retryLimit": 2, "cancellationRoute": "Return to ltcs-ng-root-controller" }
+}

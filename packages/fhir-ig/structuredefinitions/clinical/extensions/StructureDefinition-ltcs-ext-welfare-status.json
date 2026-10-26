@@ -1,0 +1,65 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-ext-welfare-status",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-welfare-status",
+  "version": "0.1.0",
+  "name": "LtcsExtWelfareStatus",
+  "title": "LTCS-NG 福利身份",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "context": [
+    {
+      "type": "element",
+      "expression": "Patient"
+    }
+  ],
+  "description": "共用 extension：福利身份。",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "福利身份"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-welfare-status"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "code"
+          }
+        ],
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/WelfareStatus"
+        }
+      }
+    ]
+  }
+}

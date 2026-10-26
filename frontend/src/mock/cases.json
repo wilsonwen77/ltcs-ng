@@ -1,0 +1,445 @@
+[
+  {
+    "id": "c00578b0-5b37-49a1-b82b-03d807f5b3a9",
+    "subsystem": "homecare",
+    "displayName": "陳○○",
+    "gender": "female",
+    "age": 71,
+    "bed": null,
+    "cmsLevel": "第4級",
+    "status": "active",
+    "statusLabel": "服務中",
+    "agencyType": "居家服務",
+    "conditions": [
+      "腦血管意外（中風）、暫時性腦部缺血（小中風）",
+      "失智症"
+    ],
+    "disabilityDegree": "極重度",
+    "livingStatus": "固定與他人同住",
+    "language": "國語,台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-10-16",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第4級",
+        "effective": "2026-10-16"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "20 分",
+        "effective": "2026-10-16"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "120/72 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.3 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "5cbb6342-534f-483d-b8dc-360c8b27fd6d",
+    "subsystem": "daycare",
+    "displayName": "林○○",
+    "gender": "male",
+    "age": 76,
+    "bed": null,
+    "cmsLevel": "第4級",
+    "status": "onboarded",
+    "statusLabel": "已收案",
+    "agencyType": "日間照顧",
+    "conditions": [
+      "高血壓",
+      "糖尿病",
+      "帕金森氏症",
+      "其他"
+    ],
+    "disabilityDegree": "重度",
+    "livingStatus": "固定與他人同住",
+    "language": "台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-10-09",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第4級",
+        "effective": "2026-10-09"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "35 分",
+        "effective": "2026-10-09"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "123/73 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.4 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "44033fa7-0ed0-47c6-a88f-51fceb9cbb9d",
+    "subsystem": "livecare",
+    "displayName": "黃○○",
+    "gender": "male",
+    "age": 84,
+    "bed": "3B-05",
+    "cmsLevel": "第4級",
+    "status": "active",
+    "statusLabel": "服務中",
+    "agencyType": "住宿機構",
+    "conditions": [
+      "骨骼系統（關節炎、骨折、骨質疏鬆症）",
+      "冠狀動脈疾病（如心絞痛、心肌梗塞、動脈硬化性心臟病）"
+    ],
+    "disabilityDegree": "輕度",
+    "livingStatus": "固定與他人同住",
+    "language": "國語,台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-10-02",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第4級",
+        "effective": "2026-10-02"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "45 分",
+        "effective": "2026-10-02"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "126/74 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.5 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "228d39a4-4bd0-4d20-94af-ea2c0fa0ae70",
+    "subsystem": "homecare",
+    "displayName": "張○○",
+    "gender": "male",
+    "age": 76,
+    "bed": null,
+    "cmsLevel": "第4級",
+    "status": "active",
+    "statusLabel": "服務中",
+    "agencyType": "居家服務",
+    "conditions": [
+      "高血壓",
+      "糖尿病",
+      "帕金森氏症",
+      "其他"
+    ],
+    "disabilityDegree": "極重度",
+    "livingStatus": "獨居",
+    "language": "國語,台語",
+    "welfare": "長照中低收（1.5~2.5倍）",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-09-25",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第4級",
+        "effective": "2026-09-25"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "55 分",
+        "effective": "2026-09-25"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "129/75 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.6 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "b0c7ee16-3873-4e4b-bcc0-48fd5a3ef36a",
+    "subsystem": "daycare",
+    "displayName": "李○○",
+    "gender": "female",
+    "age": 91,
+    "bed": null,
+    "cmsLevel": "第7級",
+    "status": "active",
+    "statusLabel": "服務中",
+    "agencyType": "日間照顧",
+    "conditions": [
+      "腦血管意外（中風）、暫時性腦部缺血（小中風）",
+      "失智症"
+    ],
+    "disabilityDegree": "極重度",
+    "livingStatus": "固定與他人同住",
+    "language": "國語,台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-09-18",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第7級",
+        "effective": "2026-09-18"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "60 分",
+        "effective": "2026-09-18"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "132/76 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.7 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "80c61564-ffd9-4a6d-a15c-f70efe741688",
+    "subsystem": "livecare",
+    "displayName": "王○○",
+    "gender": "male",
+    "age": 96,
+    "bed": "3A-01",
+    "cmsLevel": "第6級",
+    "status": "active",
+    "statusLabel": "服務中",
+    "agencyType": "住宿機構",
+    "conditions": [
+      "高血壓",
+      "糖尿病",
+      "帕金森氏症",
+      "其他"
+    ],
+    "disabilityDegree": "極重度",
+    "livingStatus": "獨居",
+    "language": "國語,台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-09-11",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第6級",
+        "effective": "2026-09-11"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "70 分",
+        "effective": "2026-09-11"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "135/77 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.3 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "64dd1e28-ecaa-4e54-afef-96e274eaa0e0",
+    "subsystem": "homecare",
+    "displayName": "吳○○",
+    "gender": "male",
+    "age": 88,
+    "bed": null,
+    "cmsLevel": "第8級",
+    "status": "active",
+    "statusLabel": "服務中",
+    "agencyType": "居家服務",
+    "conditions": [
+      "糖尿病",
+      "冠狀動脈疾病（如心絞痛、心肌梗塞、動脈硬化性心臟病）",
+      "泌尿生殖系統疾病（良性攝護腺肥大、腎衰竭等）",
+      "其他"
+    ],
+    "disabilityDegree": "輕度",
+    "livingStatus": "獨居",
+    "language": "台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "兄弟姊妹",
+    "lastAssessmentDate": "2026-09-04",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第8級",
+        "effective": "2026-09-04"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "40 分",
+        "effective": "2026-09-04"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "138/78 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.4 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "c4e1bd36-37c7-4273-8e3d-e58928466c51",
+    "subsystem": "daycare",
+    "displayName": "劉○○",
+    "gender": "male",
+    "age": 97,
+    "bed": null,
+    "cmsLevel": "第3級",
+    "status": "active",
+    "statusLabel": "服務中",
+    "agencyType": "日間照顧",
+    "conditions": [
+      "視覺疾病（白內障、視網膜病變、青光眼或黃斑性退化等）",
+      "癌症（過去五年內）",
+      "失智症"
+    ],
+    "disabilityDegree": "輕度",
+    "livingStatus": "固定與他人同住",
+    "language": "台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-08-28",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第3級",
+        "effective": "2026-08-28"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "30 分",
+        "effective": "2026-08-28"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "141/79 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.5 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  },
+  {
+    "id": "2c6ca60e-12a8-4b7d-b936-90eeedaef5de",
+    "subsystem": "livecare",
+    "displayName": "蔡○○",
+    "gender": "female",
+    "age": 85,
+    "bed": "2C-12",
+    "cmsLevel": "第7級",
+    "status": "onboarded",
+    "statusLabel": "已收案",
+    "agencyType": "住宿機構",
+    "conditions": [
+      "高血壓",
+      "糖尿病",
+      "帕金森氏症",
+      "其他"
+    ],
+    "disabilityDegree": "輕度",
+    "livingStatus": "固定與他人同住",
+    "language": "國語,台語",
+    "welfare": "一般戶",
+    "primaryContactRelation": "女兒",
+    "lastAssessmentDate": "2026-08-21",
+    "observations": [
+      {
+        "code": "cms-level",
+        "display": "CMS 失能等級",
+        "value": "第7級",
+        "effective": "2026-08-21"
+      },
+      {
+        "code": "barthel",
+        "display": "巴氏量表 (Barthel ADL)",
+        "value": "50 分",
+        "effective": "2026-08-21"
+      },
+      {
+        "code": "bp",
+        "display": "血壓",
+        "value": "144/80 mmHg",
+        "effective": "2026-10-19"
+      },
+      {
+        "code": "temp",
+        "display": "體溫",
+        "value": "36.6 °C",
+        "effective": "2026-10-19"
+      }
+    ]
+  }
+]

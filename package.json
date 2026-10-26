@@ -1,0 +1,10 @@
+{
+  "name": "ltcs-ng",
+  "private": true,
+  "version": "0.0.1-poc",
+  "description": "第二代長照平台 (P0 PoC) — FHIR-native, enterprise, multi-tenant",
+  "//modular": "切割模組開發(Wilson 2026-10-22)：各模組(infra/backend/frontend/reliability/packages/*)獨立 package 與 node_modules、獨立測試與審核。刻意不使用 npm workspaces，避免 hoist 互相清除依賴。",
+  "engines": {
+    "node": ">=20"
+  }
+}

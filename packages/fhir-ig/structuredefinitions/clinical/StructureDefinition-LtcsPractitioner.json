@@ -1,0 +1,70 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsPractitioner",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitioner",
+  "version": "0.1.0",
+  "name": "LtcsPractitioner",
+  "title": "LTCS-NG 人員（居服員/照服員/督導/主任…）",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Practitioner",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Practitioner",
+  "derivation": "constraint",
+  "description": "機構人員主檔；qualification 承載證照（法定硬擋/可補正/緊急三類於流程處理）。 三子系統(居家/日照/住民)共用同一 profile（僅租戶隔離 extension，無子系統差異欄位）。baseDefinition=R4 Practitioner；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Practitioner",
+        "path": "Practitioner",
+        "short": "人員（居服員/照服員/督導/主任…）",
+        "definition": "機構人員主檔；qualification 承載證照（法定硬擋/可補正/緊急三類於流程處理）。"
+      },
+      {
+        "id": "Practitioner.extension",
+        "path": "Practitioner.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Practitioner.extension:tenant",
+        "path": "Practitioner.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Practitioner.identifier",
+        "path": "Practitioner.identifier",
+        "short": "人員代碼",
+        "min": 1
+      },
+      {
+        "id": "Practitioner.name",
+        "path": "Practitioner.name",
+        "short": "姓名",
+        "min": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": "qf-cross-session-batch.v1",
+  "packetFiles": [
+    "packet-a.json",
+    "packet-b-overlap-mutation.json"
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsMedicationAdministration",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationAdministration",
+  "version": "0.1.0",
+  "name": "LtcsMedicationAdministration",
+  "title": "LTCS-NG 給藥執行紀錄(eMAR)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "MedicationAdministration",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/MedicationAdministration",
+  "derivation": "constraint",
+  "description": "給藥執行紀錄(eMAR)；subject→個案、medication[x]=藥品、effective[x]=給藥時間、performer=給藥者(居服員/照服員)、request→LtcsMedicationRequest、dosage.route 綁 Dosage(extensible)。本地無藥品碼目錄(殘留)。⚠️ 僅記錄 CRUD，不內建給藥閉環/請款/申報(業務規則非 profile 強制；與 p0b 紅線一致)。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 MedicationAdministration；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "MedicationAdministration",
+        "path": "MedicationAdministration",
+        "short": "給藥執行紀錄(eMAR)",
+        "definition": "給藥執行紀錄(eMAR)；subject→個案、medication[x]=藥品、effective[x]=給藥時間、performer=給藥者(居服員/照服員)、request→LtcsMedicationRequest、dosage.route 綁 Dosage(extensible)。本地無藥品碼目錄(殘留)。⚠️ 僅記錄 CRUD，不內建給藥閉環/請款/申報(業務規則非 profile 強制；與 p0b 紅線一致)。"
+      },
+      {
+        "id": "MedicationAdministration.extension",
+        "path": "MedicationAdministration.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "MedicationAdministration.extension:care-setting",
+        "path": "MedicationAdministration.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationAdministration.extension:tenant",
+        "path": "MedicationAdministration.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationAdministration.status",
+        "path": "MedicationAdministration.status",
+        "short": "狀態(R4 medication-admin-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationAdministration.medication[x]",
+        "path": "MedicationAdministration.medication[x]",
+        "short": "藥品(CodeableConcept 文字/Reference；本地無藥品碼目錄殘留)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationAdministration.subject",
+        "path": "MedicationAdministration.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationAdministration.effective[x]",
+        "path": "MedicationAdministration.effective[x]",
+        "short": "給藥時間",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationAdministration.performer",
+        "path": "MedicationAdministration.performer",
+        "short": "至少一名給藥者(R4 performer 0..*→收緊 min 1)",
+        "min": 1
+      },
+      {
+        "id": "MedicationAdministration.performer.actor",
+        "path": "MedicationAdministration.performer.actor",
+        "short": "給藥者(居服員/照服員)",
+        "min": 1,
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitioner",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitionerRole"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationAdministration.request",
+        "path": "MedicationAdministration.request",
+        "short": "來源醫囑",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationRequest"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationAdministration.dosage.route",
+        "path": "MedicationAdministration.dosage.route",
+        "short": "給藥途徑",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/Dosage"
+        }
+      }
+    ]
+  }
+}

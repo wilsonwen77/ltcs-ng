@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: ltcsng-pg
+    environment:
+      POSTGRES_USER: hapi
+      POSTGRES_PASSWORD: hapi
+      POSTGRES_DB: hapi
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hapi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  hapi-fhir:
+    image: hapiproject/hapi:v7.4.0
+    container_name: ltcsng-hapi
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      spring.datasource.url: jdbc:postgresql://postgres:5432/hapi
+      spring.datasource.username: hapi
+      spring.datasource.password: hapi
+      spring.datasource.driverClassName: org.postgresql.Driver
+      hapi.fhir.fhir_version: R4
+    ports:
+      - "8080:8080"
+
+  redis:
+    image: redis:7
+    container_name: ltcsng-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:

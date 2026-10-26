@@ -1,0 +1,57 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useApp } from './state/AppState';
+import AppShell from './components/AppShell';
+import LoginPage from './pages/LoginPage';
+import HomePage from './pages/HomePage';
+import PatientListPage from './pages/PatientListPage';
+import PatientDetailPage from './pages/PatientDetailPage';
+import IntakePage from './pages/IntakePage';
+import AssessmentPage from './pages/AssessmentPage';
+import CarePlanPage from './pages/CarePlanPage';
+import SchedulePage from './pages/SchedulePage';
+import HealthReportPage from './pages/HealthReportPage';
+import AssessmentResultsPage from './pages/AssessmentResultsPage';
+import CarePlanViewPage from './pages/CarePlanViewPage';
+
+function RequireAuth({ children }: { children: ReactElement }) {
+  const { session, loading } = useApp();
+  const { t } = useTranslation();
+  // 復水未完成前不判斷，避免「已登入卻被閃退登入頁」或反向閃現。
+  if (loading) return <p className="muted" style={{ padding: 24 }}>{t('common.loading')}</p>;
+  // 到期防禦（Codex cookie R2 m2）：過期 session 視為未登入，不續放行受保護內容。
+  const valid = !!session && session.expiresAt * 1000 > Date.now();
+  if (!valid) return <Navigate to="/login" replace />;
+  return children;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/*"
+        element={
+          <RequireAuth>
+            <AppShell>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/intake" element={<IntakePage />} />
+                <Route path="/cases" element={<PatientListPage />} />
+                <Route path="/cases/:id" element={<PatientDetailPage />} />
+                <Route path="/cases/:id/assess" element={<AssessmentPage />} />
+                <Route path="/cases/:id/careplan" element={<CarePlanPage />} />
+                <Route path="/cases/:id/schedule" element={<SchedulePage />} />
+                <Route path="/cases/:id/health" element={<HealthReportPage />} />
+                <Route path="/cases/:id/assessment-results" element={<AssessmentResultsPage />} />
+                <Route path="/cases/:id/careplan-view" element={<CarePlanViewPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </AppShell>
+          </RequireAuth>
+        }
+      />
+    </Routes>
+  );
+}

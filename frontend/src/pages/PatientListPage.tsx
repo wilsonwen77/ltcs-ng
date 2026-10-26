@@ -1,0 +1,116 @@
+// 個案清單：姓名去敏/床號/CMS等級/狀態；行動優先卡片 + 搜尋。
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useApp } from '../state/AppState';
+import { listCases, lastSource } from '../api/cases';
+import { isOpaquePatientId } from '../api/fhir';
+import type { PatientCase } from '../types';
+
+const STATUS_CLASS: Record<string, string> = {
+  active: 'status-active',
+  onboarded: 'status-onboarded',
+  inactive: 'status-inactive',
+};
+
+export default function PatientListPage() {
+  const { subsystem, session } = useApp();
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+  const [cases, setCases] = useState<PatientCase[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [source, setSource] = useState<'live' | 'mock'>('mock');
+  const [q, setQ] = useState('');
+
+  // storage:A：資料靠 httpOnly cookie（credentials:'include'），前端不再傳 token。
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    listCases(subsystem).then((rows) => {
+      if (!alive) return;
+      setCases(rows);
+      setSource(lastSource);
+      setLoading(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [subsystem, session]);
+
+  const filtered = useMemo(() => {
+    const kw = q.trim();
+    if (!kw) return cases;
+    return cases.filter(
+      (c) =>
+        c.displayName.includes(kw) ||
+        (c.bed ?? '').includes(kw) ||
+        (c.cmsLevel ?? '').includes(kw),
+    );
+  }, [cases, q]);
+
+  const subLabel = t(`subsystems.${subsystem}`);
+  const genderLabel = (g: PatientCase['gender']) =>
+    g === 'female' ? t('common.genderFemale') : g === 'male' ? t('common.genderMale') : t('common.dash');
+
+  return (
+    <div className="list-page">
+      <div className="list-head">
+        <h1>{t('cases.listTitleWithSub', { sub: subLabel })}</h1>
+        <span className={`source-pill ${source}`}>
+          {source === 'mock' ? t('cases.sourceMock') : t('cases.sourceLive')}
+        </span>
+      </div>
+
+      <label className="search">
+        <span className="visually-hidden">{t('cases.searchLabel')}</span>
+        <input
+          type="search"
+          placeholder={t('cases.searchPlaceholder')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </label>
+
+      {loading ? (
+        <p className="muted">{t('common.loading')}</p>
+      ) : filtered.length === 0 ? (
+        <p className="muted">{t('cases.empty')}</p>
+      ) : (
+        <ul className="case-list" aria-label={t('cases.listAria')}>
+          {filtered.map((c) => {
+            // 🔴 去敏鐵規：id 非 opaque（可能含真名）→ 不可導航，避免真名進 URL。
+            const safe = isOpaquePatientId(c.id);
+            return (
+            <li key={c.id}>
+              <button
+                type="button"
+                className="case-card"
+                disabled={!safe}
+                onClick={() => safe && navigate(`/cases/${encodeURIComponent(c.id)}`)}
+                aria-label={t('cases.cardAria', {
+                  name: c.displayName,
+                  cms: c.cmsLevel ?? t('cases.ungraded'),
+                  status: c.statusLabel,
+                })}
+              >
+                <div className="case-card-main">
+                  <span className="case-name">{c.displayName}</span>
+                  <span className="case-meta">
+                    {genderLabel(c.gender)}
+                    {c.age != null ? ` · ${t('cases.ageUnit', { age: c.age })}` : ''}
+                    {c.bed ? ` · ${t('cases.bedPrefix', { bed: c.bed })}` : ''}
+                  </span>
+                </div>
+                <div className="case-card-tags">
+                  {c.cmsLevel && <span className="tag tag-cms">CMS {c.cmsLevel}</span>}
+                  <span className={`tag ${STATUS_CLASS[c.status]}`}>{c.statusLabel}</span>
+                </div>
+              </button>
+            </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.ltcsng.fhir.LtcsngSearchNarrowingInterceptorTest
+-------------------------------------------------------------------------------
+Tests run: 25, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.818 s -- in com.ltcsng.fhir.LtcsngSearchNarrowingInterceptorTest

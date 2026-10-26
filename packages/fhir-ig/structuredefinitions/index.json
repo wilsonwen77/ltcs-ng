@@ -1,0 +1,41 @@
+{
+  "ig": {
+    "id": "tw.ltcs.ng",
+    "version": "0.1.0"
+  },
+  "note": "VENDOR Basic+extension profiles (Wilson 2026-10-23 定案)。type=Basic/derivation=constraint；欄位以 extensions/ 的 Extension 定義承載。可攜(標準 R4 Basic)。商業規則不由本定義驗證。",
+  "basicProfiles": 6,
+  "fieldExtensions": 53,
+  "entities": [
+    {
+      "name": "Incident",
+      "title": "意外事件",
+      "externalExchange": "無直接標準對應；對外僅以去識別 Communication/AuditEvent 摘要，或不輸出。"
+    },
+    {
+      "name": "NotificationObligation",
+      "title": "通報義務",
+      "externalExchange": "對外以 Task/Communication 表達通報動作；期限與法源為內部治理欄位，不對外。"
+    },
+    {
+      "name": "StaffingRuleVersion",
+      "title": "人力比規則版本",
+      "externalExchange": "純內部法規治理資料，無對外交換需求；不輸出。"
+    },
+    {
+      "name": "BedAssignment",
+      "title": "床位指派",
+      "externalExchange": "對外以 Encounter + Location 表達入住；床位狀態機為內部營運欄位。"
+    },
+    {
+      "name": "PayrollRun",
+      "title": "薪資批次",
+      "externalExchange": "不對外交換；若需會計介接，另以標準財務格式匯出，不以 FHIR 對外。"
+    },
+    {
+      "name": "InventoryItem",
+      "title": "庫存品項",
+      "externalExchange": "對外若需藥品可考慮 Medication；一般耗材無標準對應，不對外。"
+    }
+  ]
+}

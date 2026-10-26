@@ -1,0 +1,97 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsQualityMeasure",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsQualityMeasure",
+  "version": "0.1.0",
+  "name": "LtcsQualityMeasure",
+  "title": "LTCS-NG 照護品質指標定義",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Measure",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Measure",
+  "derivation": "constraint",
+  "description": "照護品質/統計指標定義(如 ADL改善率/跌倒率/用藥依從率…)；name=指標機器名、status(R4 publication-status)、topic 綁 QualityIndicator(extensible)。指標碼為 vendor PoC(內容雜湊)，官方 LTC 品質指標碼=殘留不捏造。**公式/分子分母/population criteria 為殘留**(本批僅指標碼與殼)。純統計定義，不內建申報/請款。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Measure；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Measure",
+        "path": "Measure",
+        "short": "照護品質指標定義",
+        "definition": "照護品質/統計指標定義(如 ADL改善率/跌倒率/用藥依從率…)；name=指標機器名、status(R4 publication-status)、topic 綁 QualityIndicator(extensible)。指標碼為 vendor PoC(內容雜湊)，官方 LTC 品質指標碼=殘留不捏造。**公式/分子分母/population criteria 為殘留**(本批僅指標碼與殼)。純統計定義，不內建申報/請款。"
+      },
+      {
+        "id": "Measure.extension",
+        "path": "Measure.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Measure.extension:care-setting",
+        "path": "Measure.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Measure.extension:tenant",
+        "path": "Measure.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Measure.name",
+        "path": "Measure.name",
+        "short": "指標機器名",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Measure.status",
+        "path": "Measure.status",
+        "short": "狀態(R4 publication-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Measure.topic",
+        "path": "Measure.topic",
+        "short": "指標類別(QualityIndicator)",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/QualityIndicator"
+        }
+      }
+    ]
+  }
+}

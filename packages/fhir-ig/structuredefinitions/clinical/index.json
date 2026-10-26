@@ -1,0 +1,485 @@
+{
+  "$comment": "Shared clinical constraint profiles (66): Batch1-2 主檔、Batch3 評估(Barthel/CMS+34 量表 LtcsAssessment*)、Batch4 照護計畫(CarePlan/CareTeam/Goal/Task)、Batch5 排班派工交班交通(Schedule/Slot/Appointment/Communication/Transport)、Batch6 組A 服務紀錄/活動/生命徵象(ServiceRecord[Procedure]/ActivityRecord/VitalSign[Observation])、Batch6 組B 給藥 eMAR(MedicationRequest/MedicationAdministration)、Batch6 組C 伙食/文件(NutritionOrder/DocumentReference)、Batch9 組1 品質報表(QualityMeasure[Measure]/QualityMeasureReport[MeasureReport])、Batch9 組2 營運報表(OperationalMeasure/OperationalMeasureReport)、健康報告歸檔(DiagnosticReport/DiagnosticObservation) + shared extensions。三子系統共用、差異以 extension(交通車 LtcsTransport 為日照子系統特定)。BedAssignment 為 Basic profile(見上層 structuredefinitions/)，不重造。對齊 twcore/tw.iii.ltc 為殘留(待官方 validator)。",
+  "ig": {
+    "id": "tw.ltcs.ng",
+    "version": "0.1.0"
+  },
+  "profiles": [
+    {
+      "name": "LtcsOrganization",
+      "resourceType": "Organization",
+      "title": "機構"
+    },
+    {
+      "name": "LtcsLocation",
+      "resourceType": "Location",
+      "title": "位置（機構/房間/床位）"
+    },
+    {
+      "name": "LtcsPractitioner",
+      "resourceType": "Practitioner",
+      "title": "人員（居服員/照服員/督導/主任…）"
+    },
+    {
+      "name": "LtcsPractitionerRole",
+      "resourceType": "PractitionerRole",
+      "title": "角色/督導關係"
+    },
+    {
+      "name": "LtcsPatient",
+      "resourceType": "Patient",
+      "title": "個案/住民"
+    },
+    {
+      "name": "LtcsRelatedPerson",
+      "resourceType": "RelatedPerson",
+      "title": "家屬/關係人"
+    },
+    {
+      "name": "LtcsEpisodeOfCare",
+      "resourceType": "EpisodeOfCare",
+      "title": "開案"
+    },
+    {
+      "name": "LtcsCoverage",
+      "resourceType": "Coverage",
+      "title": "給付身分"
+    },
+    {
+      "name": "LtcsBarthelIndex",
+      "resourceType": "Observation",
+      "title": "巴氏量表 (Barthel ADL)"
+    },
+    {
+      "name": "LtcsCmsAssessment",
+      "resourceType": "Observation",
+      "title": "CMS 照顧管理等級評估(長照需要等級)"
+    },
+    {
+      "name": "LtcsCarePlan",
+      "resourceType": "CarePlan",
+      "title": "照護計畫"
+    },
+    {
+      "name": "LtcsCareTeam",
+      "resourceType": "CareTeam",
+      "title": "照護團隊"
+    },
+    {
+      "name": "LtcsGoal",
+      "resourceType": "Goal",
+      "title": "照護目標"
+    },
+    {
+      "name": "LtcsTask",
+      "resourceType": "Task",
+      "title": "派工任務"
+    },
+    {
+      "name": "LtcsSchedule",
+      "resourceType": "Schedule",
+      "title": "排班時程"
+    },
+    {
+      "name": "LtcsSlot",
+      "resourceType": "Slot",
+      "title": "時段"
+    },
+    {
+      "name": "LtcsAppointment",
+      "resourceType": "Appointment",
+      "title": "約診/排班指派"
+    },
+    {
+      "name": "LtcsHandoff",
+      "resourceType": "Communication",
+      "title": "交班"
+    },
+    {
+      "name": "LtcsTransport",
+      "resourceType": "Appointment",
+      "title": "交通車接送（日照）"
+    },
+    {
+      "name": "LtcsServiceRecord",
+      "resourceType": "Procedure",
+      "title": "服務紀錄"
+    },
+    {
+      "name": "LtcsActivityRecord",
+      "resourceType": "Observation",
+      "title": "活動紀錄"
+    },
+    {
+      "name": "LtcsVitalSign",
+      "resourceType": "Observation",
+      "title": "生命徵象量測(每日)"
+    },
+    {
+      "name": "LtcsMedicationRequest",
+      "resourceType": "MedicationRequest",
+      "title": "給藥醫囑"
+    },
+    {
+      "name": "LtcsMedicationAdministration",
+      "resourceType": "MedicationAdministration",
+      "title": "給藥執行紀錄(eMAR)"
+    },
+    {
+      "name": "LtcsNutritionOrder",
+      "resourceType": "NutritionOrder",
+      "title": "伙食醫囑"
+    },
+    {
+      "name": "LtcsDocumentReference",
+      "resourceType": "DocumentReference",
+      "title": "文件參照"
+    },
+    {
+      "name": "LtcsQualityMeasure",
+      "resourceType": "Measure",
+      "title": "照護品質指標定義"
+    },
+    {
+      "name": "LtcsQualityMeasureReport",
+      "resourceType": "MeasureReport",
+      "title": "照護品質指標結果"
+    },
+    {
+      "name": "LtcsOperationalMeasure",
+      "resourceType": "Measure",
+      "title": "營運統計指標定義"
+    },
+    {
+      "name": "LtcsOperationalMeasureReport",
+      "resourceType": "MeasureReport",
+      "title": "營運統計結果"
+    },
+    {
+      "name": "LtcsDiagnosticReport",
+      "resourceType": "DiagnosticReport",
+      "title": "診斷/健康報告歸檔"
+    },
+    {
+      "name": "LtcsDiagnosticObservation",
+      "resourceType": "Observation",
+      "title": "檢驗/量測結果(趨勢)"
+    },
+    {
+      "name": "LtcsAssessmentAdl",
+      "resourceType": "Observation",
+      "title": "ADL 量表"
+    },
+    {
+      "name": "LtcsAssessmentIadl",
+      "resourceType": "Observation",
+      "title": "IADL 量表"
+    },
+    {
+      "name": "LtcsAssessmentBsrs",
+      "resourceType": "Observation",
+      "title": "BSRS 量表"
+    },
+    {
+      "name": "LtcsAssessmentBsrsEmotion",
+      "resourceType": "Observation",
+      "title": "BSRS 情緒量表"
+    },
+    {
+      "name": "LtcsAssessmentSpmsq",
+      "resourceType": "Observation",
+      "title": "SPMSQ 量表"
+    },
+    {
+      "name": "LtcsAssessmentAd8",
+      "resourceType": "Observation",
+      "title": "AD8 失智量表"
+    },
+    {
+      "name": "LtcsAssessmentAd8Early",
+      "resourceType": "Observation",
+      "title": "AD8 極早期失智篩檢量表"
+    },
+    {
+      "name": "LtcsAssessmentGds15",
+      "resourceType": "Observation",
+      "title": "GDS-15 老人憂鬱評估表"
+    },
+    {
+      "name": "LtcsAssessmentFallScreen",
+      "resourceType": "Observation",
+      "title": "跌倒篩檢量表"
+    },
+    {
+      "name": "LtcsAssessmentFallRisk",
+      "resourceType": "Observation",
+      "title": "跌倒危險性評估"
+    },
+    {
+      "name": "LtcsAssessmentPressureInjuryRisk",
+      "resourceType": "Observation",
+      "title": "壓力性損傷危險評估"
+    },
+    {
+      "name": "LtcsAssessmentPain",
+      "resourceType": "Observation",
+      "title": "疼痛評估"
+    },
+    {
+      "name": "LtcsAssessmentFrailty",
+      "resourceType": "Observation",
+      "title": "衰弱評估"
+    },
+    {
+      "name": "LtcsAssessmentSocialFunction",
+      "resourceType": "Observation",
+      "title": "社會功能評估表"
+    },
+    {
+      "name": "LtcsAssessmentIncontinence",
+      "resourceType": "Observation",
+      "title": "尿失禁評估表"
+    },
+    {
+      "name": "LtcsAssessmentEat10",
+      "resourceType": "Observation",
+      "title": "EAT-10 吞嚥困難評估表"
+    },
+    {
+      "name": "LtcsAssessmentSwallowFunction",
+      "resourceType": "Observation",
+      "title": "吞嚥功能評估表"
+    },
+    {
+      "name": "LtcsAssessmentRestraint",
+      "resourceType": "Observation",
+      "title": "約束評估表"
+    },
+    {
+      "name": "LtcsAssessmentOralHealth",
+      "resourceType": "Observation",
+      "title": "口腔健康評估表"
+    },
+    {
+      "name": "LtcsAssessmentWound",
+      "resourceType": "Observation",
+      "title": "傷口評估表"
+    },
+    {
+      "name": "LtcsAssessmentMedicationSafety",
+      "resourceType": "Observation",
+      "title": "藥物安全性評估"
+    },
+    {
+      "name": "LtcsAssessmentDiseaseHistory",
+      "resourceType": "Observation",
+      "title": "疾病史"
+    },
+    {
+      "name": "LtcsAssessmentAdmissionHealth",
+      "resourceType": "Observation",
+      "title": "入住健康評估表"
+    },
+    {
+      "name": "LtcsAssessmentActivityNeed",
+      "resourceType": "Observation",
+      "title": "個別化活動需求評估表"
+    },
+    {
+      "name": "LtcsAssessmentUrinaryCatheterRemoval",
+      "resourceType": "Observation",
+      "title": "尿管移除評估表"
+    },
+    {
+      "name": "LtcsAssessmentEmotionProblem",
+      "resourceType": "Observation",
+      "title": "情緒問題評估"
+    },
+    {
+      "name": "LtcsAssessmentCmai",
+      "resourceType": "Observation",
+      "title": "CMAI 躁動行為評估"
+    },
+    {
+      "name": "LtcsAssessmentRehab",
+      "resourceType": "Observation",
+      "title": "復健評估表"
+    },
+    {
+      "name": "LtcsAssessmentSpiritual",
+      "resourceType": "Observation",
+      "title": "靈性需求評估表"
+    },
+    {
+      "name": "LtcsAssessmentAdaptation",
+      "resourceType": "Observation",
+      "title": "適應狀況評估表"
+    },
+    {
+      "name": "LtcsAssessmentHealthHabit",
+      "resourceType": "Observation",
+      "title": "健康習慣評估表"
+    },
+    {
+      "name": "LtcsAssessmentWheelchair",
+      "resourceType": "Observation",
+      "title": "輪椅評估表"
+    },
+    {
+      "name": "LtcsAssessmentAssessmentSummary",
+      "resourceType": "Observation",
+      "title": "評估總表"
+    },
+    {
+      "name": "LtcsAssessmentPhysicalFitness",
+      "resourceType": "Observation",
+      "title": "體適能檢測表"
+    }
+  ],
+  "sharedExtensions": [
+    {
+      "name": "care-setting",
+      "value": "code",
+      "contexts": [
+        "Patient",
+        "EpisodeOfCare",
+        "Observation",
+        "Procedure",
+        "MedicationRequest",
+        "MedicationAdministration",
+        "NutritionOrder",
+        "DocumentReference",
+        "DiagnosticReport",
+        "Measure",
+        "MeasureReport",
+        "CarePlan",
+        "CareTeam",
+        "Goal",
+        "Task",
+        "Schedule",
+        "Appointment",
+        "Communication"
+      ]
+    },
+    {
+      "name": "cms-level",
+      "value": "code",
+      "contexts": [
+        "Patient"
+      ]
+    },
+    {
+      "name": "disability-level",
+      "value": "code",
+      "contexts": [
+        "Patient"
+      ]
+    },
+    {
+      "name": "residence-status",
+      "value": "code",
+      "contexts": [
+        "Patient"
+      ]
+    },
+    {
+      "name": "service-type",
+      "value": "code",
+      "contexts": [
+        "Patient",
+        "EpisodeOfCare"
+      ]
+    },
+    {
+      "name": "welfare-status",
+      "value": "code",
+      "contexts": [
+        "Patient"
+      ]
+    },
+    {
+      "name": "language",
+      "value": "code",
+      "contexts": [
+        "Patient"
+      ]
+    },
+    {
+      "name": "supervisor",
+      "value": "Reference",
+      "contexts": [
+        "PractitionerRole"
+      ]
+    },
+    {
+      "name": "care-episode",
+      "value": "Reference",
+      "contexts": [
+        "CarePlan"
+      ]
+    },
+    {
+      "name": "vehicle",
+      "value": "Reference",
+      "contexts": [
+        "Appointment"
+      ]
+    },
+    {
+      "name": "tenant",
+      "value": "string",
+      "contexts": [
+        "Organization",
+        "Location",
+        "Practitioner",
+        "PractitionerRole",
+        "Patient",
+        "RelatedPerson",
+        "EpisodeOfCare",
+        "Coverage",
+        "Observation",
+        "Procedure",
+        "MedicationRequest",
+        "MedicationAdministration",
+        "NutritionOrder",
+        "DocumentReference",
+        "DiagnosticReport",
+        "Measure",
+        "MeasureReport",
+        "CarePlan",
+        "CareTeam",
+        "Goal",
+        "Task",
+        "Schedule",
+        "Slot",
+        "Appointment",
+        "Communication"
+      ]
+    }
+  ],
+  "reusedBasicProfile": "BedAssignment (structuredefinitions/StructureDefinition-BedAssignment.json)",
+  "disambiguation": {
+    "note": "兩個不同概念，各自獨立 CodeSystem，勿混淆：",
+    "careManagementLevel": {
+      "concept": "照顧管理等級(CMS 長照需要等級)",
+      "codeSystem": "https://fhir.ltcs-ng.tw/CodeSystem/CMSLevel",
+      "codes": "第1a/1b/1-8級",
+      "carriedBy": "Patient.ext cms-level / LtcsCmsAssessment Observation"
+    },
+    "disabilityLevel": {
+      "concept": "失能等級",
+      "codeSystem": "https://fhir.ltcs-ng.tw/CodeSystem/DisabilityLevel",
+      "codes": "輕/中/重/極重度",
+      "carriedBy": "Patient.ext disability-level"
+    }
+  },
+  "conceptMapTodo": [
+    "AssessmentType#barthel → LOINC (Barthel ADL)；正式 LOINC 碼待官方確認後出 ConceptMap(不預填數字碼)。",
+    "AssessmentType#cms / CMSLevel → 衛福部長照需要等級官方碼；DisabilityLevel → 身心障礙/失能官方碼；待政府碼出 ConceptMap。"
+  ],
+  "residuals": [
+    "baseDefinition=R4 base；對齊 tw.gov.mohw.twcore/tw.iii.ltc profile 待載 IG+官方 validator(需 java)。",
+    "code 型 extension 無正式 ValueSet 者為 example binding，待出 ValueSet 升 required。",
+    "vendor 碼對映 LOINC/政府碼之 ConceptMap 骨架已建(output/conceptmaps/)；正式 target.code 待官方確認(紅線需 Wilson)。"
+  ]
+}

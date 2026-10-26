@@ -1,0 +1,208 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-NotificationObligation",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation",
+  "version": "0.1.0",
+  "name": "NotificationObligation",
+  "title": "LTCS-NG 通報義務 (Basic profile)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Basic",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Basic",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "description": "⚠️ VENDOR CUSTOM / 非標準但可攜 (Basic+extension, Wilson 2026-10-23 定案)。依事件別產生的法定通報義務（法源/受理機關/期限起算/補件/結案）。 以 R4 Basic 承載：Basic.code 固定判別碼、欄位以 extension 承載。商業規則（薪資/庫存/人力比計算）不由本定義驗證。對外交換：對外以 Task/Communication 表達通報動作；期限與法源為內部治理欄位，不對外。。",
+  "purpose": "非臨床營運資料以可攜 Basic+extension 納入同一 FHIR store。External exchange: 對外以 Task/Communication 表達通報動作；期限與法源為內部治理欄位，不對外。",
+  "differential": {
+    "element": [
+      {
+        "id": "Basic",
+        "path": "Basic",
+        "short": "通報義務",
+        "definition": "依事件別產生的法定通報義務（法源/受理機關/期限起算/補件/結案）。（Basic+extension profile）"
+      },
+      {
+        "id": "Basic.code",
+        "path": "Basic.code",
+        "min": 1,
+        "max": "1",
+        "short": "資源型別判別 (vendor entity discriminator)",
+        "patternCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://fhir.ltcs-ng.tw/CodeSystem/basic-resource-type",
+              "code": "NotificationObligation"
+            }
+          ]
+        }
+      },
+      {
+        "id": "Basic.extension",
+        "path": "Basic.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Basic.extension:tenant",
+        "path": "Basic.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵 (tenant)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:incident",
+        "path": "Basic.extension",
+        "sliceName": "incident",
+        "short": "來源事件",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-incident"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:obligationType",
+        "path": "Basic.extension",
+        "sliceName": "obligationType",
+        "short": "通報類別",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-obligationType"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:legalBasis",
+        "path": "Basic.extension",
+        "sliceName": "legalBasis",
+        "short": "法源/條文版本",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-legalBasis"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:authority",
+        "path": "Basic.extension",
+        "sliceName": "authority",
+        "short": "受理機關",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-authority"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:deadlineStartAt",
+        "path": "Basic.extension",
+        "sliceName": "deadlineStartAt",
+        "short": "期限起算",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-deadlineStartAt"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:deadlineAt",
+        "path": "Basic.extension",
+        "sliceName": "deadlineAt",
+        "short": "法定通報期限",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-deadlineAt"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:status",
+        "path": "Basic.extension",
+        "sliceName": "status",
+        "short": "pending | submitted | accepted | supplement-required | closed",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-status"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:submittedAt",
+        "path": "Basic.extension",
+        "sliceName": "submittedAt",
+        "short": "實際通報時間",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-submittedAt"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

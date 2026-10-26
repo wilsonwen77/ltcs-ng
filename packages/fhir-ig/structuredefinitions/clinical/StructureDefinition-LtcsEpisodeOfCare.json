@@ -1,0 +1,111 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsEpisodeOfCare",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsEpisodeOfCare",
+  "version": "0.1.0",
+  "name": "LtcsEpisodeOfCare",
+  "title": "LTCS-NG 開案",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "EpisodeOfCare",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/EpisodeOfCare",
+  "derivation": "constraint",
+  "description": "個案開案（照護期間）；careSetting 區分子系統；managingOrganization 必填。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 EpisodeOfCare；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "EpisodeOfCare",
+        "path": "EpisodeOfCare",
+        "short": "開案",
+        "definition": "個案開案（照護期間）；careSetting 區分子系統；managingOrganization 必填。"
+      },
+      {
+        "id": "EpisodeOfCare.extension",
+        "path": "EpisodeOfCare.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "EpisodeOfCare.extension:care-setting",
+        "path": "EpisodeOfCare.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "EpisodeOfCare.extension:tenant",
+        "path": "EpisodeOfCare.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "EpisodeOfCare.status",
+        "path": "EpisodeOfCare.status",
+        "short": "狀態",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "EpisodeOfCare.patient",
+        "path": "EpisodeOfCare.patient",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "EpisodeOfCare.managingOrganization",
+        "path": "EpisodeOfCare.managingOrganization",
+        "short": "管理機構",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsOrganization"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

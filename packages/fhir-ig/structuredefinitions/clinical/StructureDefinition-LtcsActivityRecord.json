@@ -1,0 +1,103 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsActivityRecord",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsActivityRecord",
+  "version": "0.1.0",
+  "name": "LtcsActivityRecord",
+  "title": "LTCS-NG 活動紀錄",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Observation",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Observation",
+  "derivation": "constraint",
+  "description": "個別化活動參與紀錄；subject→個案。活動類型碼無本地正式目錄，code 僅限基數(誠實、未綁 VS)。category 不硬性固定 observation-category#activity(該碼偏身體活動/健身，LTC 活動範圍更廣，避免過度約束；是否收斂為單一範圍待 Wilson)；value[x] 因活動而異，本批不硬限。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Observation；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Observation",
+        "path": "Observation",
+        "short": "活動紀錄",
+        "definition": "個別化活動參與紀錄；subject→個案。活動類型碼無本地正式目錄，code 僅限基數(誠實、未綁 VS)。category 不硬性固定 observation-category#activity(該碼偏身體活動/健身，LTC 活動範圍更廣，避免過度約束；是否收斂為單一範圍待 Wilson)；value[x] 因活動而異，本批不硬限。"
+      },
+      {
+        "id": "Observation.extension",
+        "path": "Observation.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Observation.extension:care-setting",
+        "path": "Observation.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Observation.extension:tenant",
+        "path": "Observation.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Observation.status",
+        "path": "Observation.status",
+        "short": "狀態(R4 observation-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Observation.code",
+        "path": "Observation.code",
+        "short": "活動項目(無本地正式目錄，未綁 VS)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Observation.subject",
+        "path": "Observation.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

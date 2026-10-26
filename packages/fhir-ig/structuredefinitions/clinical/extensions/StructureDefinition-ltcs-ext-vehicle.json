@@ -1,0 +1,64 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-ext-vehicle",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-vehicle",
+  "version": "0.1.0",
+  "name": "LtcsExtVehicle",
+  "title": "LTCS-NG 交通車（日照接送車輛，以 Location 表示）",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "context": [
+    {
+      "type": "element",
+      "expression": "Appointment"
+    }
+  ],
+  "description": "共用 extension：交通車（日照接送車輛，以 Location 表示）。",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "交通車（日照接送車輛，以 Location 表示）"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-vehicle"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsLocation"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

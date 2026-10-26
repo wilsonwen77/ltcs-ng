@@ -1,0 +1,130 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsDiagnosticObservation",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsDiagnosticObservation",
+  "version": "0.1.0",
+  "name": "LtcsDiagnosticObservation",
+  "title": "LTCS-NG 檢驗/量測結果(趨勢)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Observation",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Observation",
+  "derivation": "constraint",
+  "description": "檢驗/生理量測結果項(趨勢用)；status、subject→個案、effective[x]、value[x]=Quantity(需 UCUM)、referenceRange(參考區間)。code(LOINC)=殘留不綁本地、不捏造；多成分或非數量結果走 R4 base component/其他 value 型別、非本 profile。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Observation；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Observation",
+        "path": "Observation",
+        "short": "檢驗/量測結果(趨勢)",
+        "definition": "檢驗/生理量測結果項(趨勢用)；status、subject→個案、effective[x]、value[x]=Quantity(需 UCUM)、referenceRange(參考區間)。code(LOINC)=殘留不綁本地、不捏造；多成分或非數量結果走 R4 base component/其他 value 型別、非本 profile。"
+      },
+      {
+        "id": "Observation.extension",
+        "path": "Observation.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Observation.extension:care-setting",
+        "path": "Observation.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Observation.extension:tenant",
+        "path": "Observation.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Observation.status",
+        "path": "Observation.status",
+        "short": "狀態(R4 observation-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Observation.code",
+        "path": "Observation.code",
+        "short": "檢驗項目(LOINC=殘留，未綁本地 VS)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Observation.subject",
+        "path": "Observation.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Observation.effective[x]",
+        "path": "Observation.effective[x]",
+        "short": "量測時間",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Observation.value[x]",
+        "path": "Observation.value[x]",
+        "short": "量測值(Quantity，需 UCUM 單位)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Quantity"
+          }
+        ],
+        "patternQuantity": {
+          "system": "http://unitsofmeasure.org"
+        }
+      },
+      {
+        "id": "Observation.referenceRange",
+        "path": "Observation.referenceRange",
+        "short": "參考區間"
+      }
+    ]
+  }
+}

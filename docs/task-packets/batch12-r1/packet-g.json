@@ -1,0 +1,135 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-batch12-r1-g",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-batch12-r1-g",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "batch12-r1-20261023",
+  "controller": {
+    "id": "ltcs-ng-root-controller",
+    "rootSessionId": "wilson-root",
+    "commandChannel": "controller-to-child"
+  },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-g",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "filesystem-no-git",
+    "intent": {
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5"
+    },
+    "policy": {
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6"
+    }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "建 Batch1-2 共用 FHIR canonical 資源與 profile：Organization/Location（機構→房間→床位階層）、Practitioner/PractitionerRole（人員/角色/督導）、Patient/RelatedPerson/EpisodeOfCare/Coverage（個案/家屬/開案/給付）、BedAssignment（Basic profile）床位指派；三子系統共用同一模型，差異以 extension/profile 表示。",
+    "nonGoals": [
+      "不建 Batch3-9 資源",
+      "不碰 backend/frontend 程式"
+    ],
+    "prohibitions": [
+      "不改架構北極星",
+      "不碰正式資料/金流/對外"
+    ],
+    "stopConditions": [
+      "同一根因連卡三輪",
+      "需改意圖或碰紅線"
+    ]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": [
+      "packages/**"
+    ],
+    "forbiddenTargets": [
+      ".env",
+      "infra/production/**",
+      "backend/**",
+      "frontend/**"
+    ],
+    "parentAllowedTargets": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "backend/src/**",
+      "backend/test/**",
+      "backend/package.json",
+      "backend/package-lock.json",
+      "frontend/src/**",
+      "frontend/test/**",
+      "frontend/package.json",
+      "frontend/package-lock.json",
+      "reliability/**",
+      "packages/**",
+      "infra/**",
+      "prisma/schema.prisma",
+      "prisma/migrations/**",
+      "scripts/**",
+      "tests/**",
+      "docs/**",
+      "package.json",
+      "package-lock.json",
+      "acceptance.*.manifest.json"
+    ],
+    "writer": "ltcs-ng-worker-g",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    {
+      "id": "G1",
+      "behavior": "Batch1-2 canonical 資源/profile 結構定義完成、smoke 驗證綠",
+      "evidence": "結構 smoke-test 輸出 + 檔案清單"
+    },
+    {
+      "id": "G2",
+      "behavior": "代碼表 $lookup/$validate-code/$expand 綠；自訂 BedAssignment profile $validate 綠",
+      "evidence": "驗證命令輸出 + exit code"
+    },
+    {
+      "id": "G3",
+      "behavior": "三子系統共用同一資源、無為各子系統重造；差異以 extension 表示",
+      "evidence": "設計說明 + 共用對照"
+    }
+  ],
+  "state": {
+    "completed": [],
+    "incomplete": [
+      "canonical 資源/profile",
+      "自訂 profile 驗證"
+    ],
+    "blockers": [],
+    "dependencies": [],
+    "nextAction": "先盤點既有 packages/fhir-ig 可重用資產，再補 Batch1-2 缺口"
+  },
+  "decisions": [],
+  "sources": [
+    {
+      "id": "intent",
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5",
+      "required": true,
+      "access": "local"
+    },
+    {
+      "id": "policy",
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6",
+      "required": true,
+      "access": "local"
+    }
+  ],
+  "resources": {
+    "tools": [
+      "node"
+    ],
+    "concurrencyLimit": 6,
+    "retryLimit": 2,
+    "cancellationRoute": "Return to ltcs-ng-root-controller"
+  }
+}

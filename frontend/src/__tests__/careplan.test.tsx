@@ -1,0 +1,419 @@
+// Batch4 照護計畫測試（FB4-1 驗證、FB4-2 去敏 roster/opaque/團隊白名單、FB4-3 fail-closed、CarePlanPage 畫面/導回）。
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+
+import { validateCarePlan, isCarePlanValid } from '../state/useCarePlanForm';
+import type { CarePlanForm } from '../state/useCarePlanForm';
+import { submitCarePlan } from '../api/careplan';
+import { isOpaquePatientId } from '../api/fhir';
+import { CARE_TEAM_ROSTER } from '../data/careTeamRoster';
+import CarePlanPage from '../pages/CarePlanPage';
+import i18n from '../i18n';
+// (B) 照顧計畫檢視模組（同域、合併於本檔避免 sibling 測試檔）
+import { toCarePlanView, fetchCarePlanView } from '../api/carePlanView';
+import { CARE_PLAN_VIEW_MOCK } from '../data/carePlanViewMock';
+import CarePlanViewPage from '../pages/CarePlanViewPage';
+
+function validForm(over: Partial<CarePlanForm> = {}): CarePlanForm {
+  return {
+    title: '居家復能計畫',
+    goals: [{ key: 'g1', text: '三個月內可自行進食' }],
+    tasks: [{ key: 't1', text: '每日復健運動', assigneeId: 'prac-7f3a' }],
+    teamIds: ['prac-22b9'],
+    ...over,
+  };
+}
+function stubFetch(resp: Record<string, unknown>) {
+  const fn = vi.fn().mockResolvedValue(resp);
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/cases/:id/careplan" element={<CarePlanPage />} />
+        <Route path="/cases/:id" element={<div data-testid="detail">detail</div>} />
+        <Route path="/cases" element={<div data-testid="list">list</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('FB4-1 validateCarePlan', () => {
+  it('空表（無標題、空目標）→ 報錯', () => {
+    const e = validateCarePlan({ title: '', goals: [{ key: 'g1', text: '' }], tasks: [], teamIds: [] });
+    expect(e.title).toBeTruthy();
+    expect(e.goals).toBeTruthy();
+  });
+  it('完整有效 → true', () => {
+    expect(isCarePlanValid(validForm())).toBe(true);
+  });
+  it('活動缺描述或未指派合法人員 → 報錯', () => {
+    expect(validateCarePlan(validForm({ tasks: [{ key: 't1', text: '', assigneeId: 'prac-7f3a' }] })).tasks?.t1).toBeTruthy();
+    expect(validateCarePlan(validForm({ tasks: [{ key: 't1', text: '復健', assigneeId: '' }] })).tasks?.t1).toBeTruthy();
+    expect(validateCarePlan(validForm({ tasks: [{ key: 't1', text: '復健', assigneeId: '王大明' }] })).tasks?.t1).toBeTruthy();
+  });
+  it('團隊含非 roster 成員（注入真名/非法 id）→ 報錯', () => {
+    expect(validateCarePlan(validForm({ teamIds: ['prac-22b9', '王大明'] })).team).toBeTruthy();
+  });
+  it('活動 key=__proto__（原型注入）→ 錯誤不被吞、驗證不過', () => {
+    const f = validForm({ tasks: [{ key: '__proto__', text: '復健', assigneeId: '王大明' }] });
+    expect(validateCarePlan(f).tasks?.['__proto__']).toBeTruthy();
+    expect(isCarePlanValid(f)).toBe(false);
+  });
+  it('ASCII 真名當 id（如 Alice_Wang）前端無法與 opaque 區分 → 列後端契約依賴', () => {
+    expect(isOpaquePatientId('Alice_Wang')).toBe(true); // 已知依賴：待後端鎖 id 格式(UUID)
+  });
+});
+
+describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
+  it('綁定 caseId 非 opaque（真名）→ 拋錯、不打後端', async () => {
+    const fn = stubFetch({ ok: true, status: 200, json: async () => ({}) });
+    await expect(submitCarePlan('王大明', validForm())).rejects.toThrow();
+    expect(fn).not.toHaveBeenCalled();
+  });
+  it('表單未通過驗證 → 拋錯、不打後端', async () => {
+    const fn = stubFetch({ ok: true, status: 200, json: async () => ({}) });
+    await expect(submitCarePlan('case-1', validForm({ title: '' }))).rejects.toThrow();
+    expect(fn).not.toHaveBeenCalled();
+  });
+  it('後端 503 → 拋錯；非 opaque carePlanId → 拋錯', async () => {
+    stubFetch({ ok: false, status: 503, json: async () => ({}) });
+    await expect(submitCarePlan('case-1', validForm())).rejects.toThrow();
+    stubFetch({ ok: true, status: 201, json: async () => ({ carePlanId: '王大明' }) });
+    await expect(submitCarePlan('case-1', validForm())).rejects.toThrow();
+  });
+  it.each([
+    ['字串 yes', { carePlanId: 'cp-1', created: 'yes' }],
+    ['缺漏', { carePlanId: 'cp-1' }],
+    ['數字 1', { carePlanId: 'cp-1', created: 1 }],
+  ])('2xx 但 created %s（非布林）→ 拋錯（fail-closed 拒模糊回應）', async (_l, body) => {
+    stubFetch({ ok: true, status: 201, json: async () => body });
+    await expect(submitCarePlan('case-1', validForm())).rejects.toThrow();
+  });
+  it('__proto__ 注入活動 → submit 拋錯、不送（驗證擋）', async () => {
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
+    const tampered = validForm({ tasks: [{ key: '__proto__', text: '復健', assigneeId: '王大明' }] });
+    await expect(submitCarePlan('case-1', tampered)).rejects.toThrow();
+    expect(fn).not.toHaveBeenCalled();
+  });
+  it('成功 → body 只含 opaque roster id/非空目標；created 嚴格；credentials/Idempotency-Key', async () => {
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
+    const r = await submitCarePlan('case-1', validForm({ goals: [{ key: 'g1', text: '目標A' }, { key: 'g2', text: '' }] }));
+    expect(r.carePlanId).toBe('cp-1');
+    expect(r.created).toBe(true);
+    const [url, opts] = fn.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
+    expect(String(url)).toContain('/careplan');
+    expect(opts.credentials).toBe('include');
+    expect(opts.headers['Idempotency-Key']).toMatch(/^cp-[0-9a-f]{32,}$/); // 內容導向鍵(SHA-256/128-bit)
+    const body = JSON.parse(String(opts.body));
+    expect(body.caseId).toBe('case-1');
+    expect(body.goals).toEqual(['目標A']); // 空目標被濾除
+    expect(body.tasks[0].assigneeId).toBe('prac-7f3a');
+    expect(body.teamIds).toEqual(['prac-22b9']);
+    // 全身 body 不含真名字樣
+    expect(JSON.stringify(body)).not.toContain('王');
+  });
+
+  it('冪等鍵內容導向（Codex R2 Major）：同內容同鍵、內容變換鍵', async () => {
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
+    await submitCarePlan('case-1', validForm());
+    await submitCarePlan('case-1', validForm()); // 相同內容
+    await submitCarePlan('case-1', validForm({ title: '不同標題' })); // 內容改變
+    await submitCarePlan('case-2', validForm()); // caseId 改變
+    const key = (i: number) => (fn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
+    expect(key(0)).toBe(key(1)); // 同內容→同鍵（後端去重）
+    expect(key(2)).not.toBe(key(0)); // 內容變→換鍵
+    expect(key(3)).not.toBe(key(0)); // caseId 變→換鍵
+  });
+
+  it('冪等鍵抗碰撞回歸（Codex R3 Major：舊 32-bit FNV 於此碰撞）', async () => {
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
+    await submitCarePlan('case-1', validForm({ title: 'Thj361x' }));
+    await submitCarePlan('case-1', validForm({ title: 'T18qodpy' }));
+    const key = (i: number) => (fn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
+    expect(key(0)).not.toBe(key(1)); // 不同標題必須不同鍵（舊 FNV 會相同）
+  });
+});
+
+describe('CarePlanPage 畫面/去敏/導回', () => {
+  it('渲染各區、團隊以英碼顯示（無真名）', () => {
+    renderAt('/cases/pat-1/careplan');
+    expect(screen.getByText('照護計畫')).toBeTruthy();
+    expect(screen.getByLabelText('計畫標題')).toBeTruthy();
+    expect(screen.getByText('照護目標')).toBeTruthy();
+    expect(screen.getByText('照護團隊')).toBeTruthy();
+    expect(screen.getByText(/CG-7F3A/)).toBeTruthy(); // 人員以英碼顯示
+  });
+  it('未完成就送出 → 提示、不發請求（fail-closed）', () => {
+    const fn = stubFetch({ ok: true, status: 200, json: async () => ({}) });
+    renderAt('/cases/pat-1/careplan');
+    fireEvent.submit(screen.getByLabelText('照護計畫表單'));
+    expect(screen.getByText(/尚有項目需完成/)).toBeTruthy();
+    expect(fn).not.toHaveBeenCalled();
+  });
+  it('新增目標 → 多一列目標輸入', () => {
+    renderAt('/cases/pat-1/careplan');
+    expect(screen.getByLabelText('目標 1')).toBeTruthy();
+    expect(screen.queryByLabelText('目標 2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '+ 新增目標' }));
+    expect(screen.getByLabelText('目標 2')).toBeTruthy();
+  });
+  it('去敏守衛：route id 為真名 → replace 導回清單、不回顯', () => {
+    renderAt('/cases/王大明/careplan');
+    expect(screen.getByTestId('list')).toBeTruthy();
+    expect(screen.queryByLabelText('照護計畫表單')).toBeNull();
+    expect(screen.queryByText('王大明')).toBeNull();
+  });
+  it('指派未選 → 送出後 assignee select 顯示 aria-invalid（Codex R2 m1）', () => {
+    renderAt('/cases/pat-1/careplan');
+    fireEvent.change(screen.getByLabelText('計畫標題'), { target: { value: '計畫A' } });
+    fireEvent.change(screen.getByLabelText('目標 1'), { target: { value: '目標X' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ 新增活動' }));
+    fireEvent.change(screen.getByLabelText('活動 1'), { target: { value: '復健' } }); // 有描述、未指派
+    fireEvent.submit(screen.getByLabelText('照護計畫表單'));
+    expect(screen.getByLabelText('指派人員 1').getAttribute('aria-invalid')).toBe('true');
+  });
+  it('新增/移除活動 → 動態列增減', () => {
+    renderAt('/cases/pat-1/careplan');
+    expect(screen.queryByLabelText('活動 1')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '+ 新增活動' }));
+    expect(screen.getByLabelText('活動 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '移除活動 1' }));
+    expect(screen.queryByLabelText('活動 1')).toBeNull();
+  });
+  it('頁面層：填妥送出失敗(503) 不導頁沿用冪等鍵；成功導回詳情', async () => {
+    let resp: { ok: boolean; status: number; json: () => Promise<unknown> } = { ok: false, status: 503, json: async () => ({}) };
+    const fetchFn = vi.fn(() => Promise.resolve(resp));
+    vi.stubGlobal('fetch', fetchFn);
+    renderAt('/cases/pat-1/careplan');
+    fireEvent.change(screen.getByLabelText('計畫標題'), { target: { value: '居家復能計畫' } });
+    fireEvent.change(screen.getByLabelText('目標 1'), { target: { value: '可自行進食' } });
+    const submit = async () => {
+      await act(async () => {
+        fireEvent.submit(screen.getByLabelText('照護計畫表單'));
+      });
+    };
+    const keyOf = (i: number) => (fetchFn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
+    await submit(); // 503
+    await submit(); // 重試
+    expect(screen.queryByTestId('detail')).toBeNull(); // 失敗不導頁
+    expect(keyOf(0)).toBe(keyOf(1)); // 失敗沿用同鍵
+    resp = { ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-9' }) };
+    await submit();
+    expect(await screen.findByTestId('detail')).toBeTruthy(); // 成功導回詳情
+  });
+});
+
+describe('i18n Wave2-D：CarePlanPage 切語言 fallback 與 roster 去敏不進 i18n', () => {
+  // distinct-en：只覆寫 careplan chrome，證明 roster 英碼/角色不受 i18n 影響。
+  function installDistinctEn() {
+    i18n.addResourceBundle('en', 'translation', { careplan: { title: 'EN_PLAN', submit: 'EN_SUBMIT' } }, true, true);
+  }
+  function resetEn() {
+    i18n.removeResourceBundle('en', 'translation');
+    i18n.addResourceBundle('en', 'translation', {}, true, true);
+  }
+
+  it('切 en（空殼）→ 標題/按鈕仍中文(fallback)、含動態 task/remove 面皆無 raw careplan./common. key、無 {{}}', async () => {
+    renderAt('/cases/pat-1/careplan');
+    await screen.findByLabelText('照護計畫表單');
+    // 先渲染動態面：新增活動(→活動/指派/移除活動)、新增第2目標(→移除目標)，才能驗這些 surfaces 的 key。
+    fireEvent.click(screen.getByRole('button', { name: '+ 新增活動' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ 新增目標' }));
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+      expect(screen.getByRole('heading', { name: '照護計畫' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: '送出照護計畫' })).toBeTruthy();
+      // 動態面確有渲染（活動label/指派/移除按鈕），再驗無 raw key
+      expect(screen.getByLabelText('活動 1')).toBeTruthy();
+      expect(screen.getAllByLabelText(/指派人員/).length).toBeGreaterThan(0);
+      expect(screen.getAllByLabelText(/移除活動/).length).toBeGreaterThan(0);
+      expect(screen.getAllByLabelText(/移除目標/).length).toBeGreaterThan(0);
+      const html = document.body.innerHTML;
+      expect(html).not.toMatch(/careplan\.[a-zA-Z]/);
+      expect(html).not.toMatch(/common\.[a-zA-Z]/);
+      expect(html).not.toMatch(/\{\{/);
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('zh-Hant');
+      });
+    }
+  });
+
+  it('🔴 去敏：distinct-en 下 roster 英碼別名/角色不進 i18n（原樣顯示）、指派 option value=opaque id', async () => {
+    renderAt('/cases/pat-1/careplan');
+    await screen.findByLabelText('照護計畫表單');
+    fireEvent.click(screen.getByRole('button', { name: '+ 新增活動' })); // 新增一個活動列才有指派下拉
+    try {
+      installDistinctEn();
+      await act(async () => {
+        await i18n.changeLanguage('en'); // chrome 翻成 EN_PLAN/EN_SUBMIT，但 roster 不受影響
+      });
+      // 指派下拉：逐一綁定 option 斷言 value=opaque id 且 label=roster 原值（擋「option label 被翻譯/破壞」變異）
+      const assignee = screen.getAllByLabelText(/指派人員/)[0] as HTMLSelectElement;
+      const realOpts = Array.from(assignee.options).filter((o) => o.value !== '');
+      expect(realOpts.map((o) => o.value)).toEqual(CARE_TEAM_ROSTER.map((m) => m.id)); // value=opaque id
+      expect(realOpts.map((o) => o.textContent)).toEqual(
+        CARE_TEAM_ROSTER.map((m) => `${m.alias} · ${m.roleLabel}`), // label=roster 原值（未進 i18n/未翻譯）
+      );
+      for (const o of realOpts) expect(isOpaquePatientId(o.value)).toBe(true); // 皆為 opaque 格式
+      // 團隊 checkbox 區：scope 到 fieldset，逐一精確斷言 aria-label 與可見文字（擋 checkbox 專屬破壞）
+      const teamGroup = screen.getByRole('group', { name: '照護團隊成員（代號）' });
+      for (const m of CARE_TEAM_ROSTER) {
+        const cb = within(teamGroup).getByLabelText(`${m.alias} ${m.roleLabel}`) as HTMLInputElement; // aria-label 精確
+        expect(cb.type).toBe('checkbox');
+        // 可見角色文字（僅限團隊區）＋實際可見：元素與其祖先皆非 hidden（無 jest-dom 的等效可見性斷言）
+        const roleText = within(teamGroup).getByText(`${m.alias} · ${m.roleLabel}`) as HTMLElement;
+        expect(roleText.closest('[hidden]')).toBeNull();
+      }
+    } finally {
+      resetEn();
+      await act(async () => {
+        await i18n.changeLanguage('zh-Hant');
+      });
+    }
+  });
+});
+
+// ───────────────────────── (B) 照顧計畫檢視模組 ─────────────────────────
+describe('toCarePlanView 解析（去敏：人員走 roster 英碼）', () => {
+  it('mock → plan/goals/tasks(英碼)/team(英碼+角色)', () => {
+    const v = toCarePlanView(CARE_PLAN_VIEW_MOCK);
+    expect(v.plan).toEqual({ title: '居家復能照護計畫', status: 'active' });
+    expect(v.goals.map((g) => g.text)).toEqual(['三個月內可自行進食', '維持下肢行動能力']);
+    expect(v.tasks.map((t) => t.text)).toEqual(['每日復健運動', '每週物理治療評估']);
+    expect(v.tasks.map((t) => t.assigneeAlias)).toEqual(['CG-7F3A', 'PT-4C08']); // Practitioner/prac-id→roster 英碼
+    expect(v.team.map((m) => `${m.alias}·${m.roleLabel}`)).toEqual(['CG-7F3A·照服員', 'CM-22B9·個管師', 'RN-91DE·護理師']);
+  });
+  it('🔴 去敏：名單外 Practitioner → Task 指派顯示 — ；CareTeam 成員不顯示（不渲染未知/真名）', () => {
+    const res: Record<string, unknown>[] = [
+      { resourceType: 'Task', status: 'requested', intent: 'order', for: { reference: 'Patient/pat-1' }, owner: { reference: 'Practitioner/王大明' }, description: '活動' },
+      { resourceType: 'CareTeam', status: 'active', subject: { reference: 'Patient/pat-1' }, participant: [{ member: { reference: 'Practitioner/王大明' } }] },
+    ];
+    const v = toCarePlanView(res);
+    expect(v.tasks[0].assigneeAlias).toBe('—'); // 名單外→—，不顯真名
+    expect(v.team).toEqual([]); // 名單外成員不渲染
+  });
+  it('空輸入 → 全空', () => {
+    const v = toCarePlanView([]);
+    expect(v.plan).toBeNull();
+    expect(v.goals).toEqual([]);
+    expect(v.tasks).toEqual([]);
+    expect(v.team).toEqual([]);
+  });
+  it('🔴 嚴格 Practitioner 解析：裸 id（無 Practitioner/ 前綴）不當合法人員', () => {
+    const res: Record<string, unknown>[] = [
+      { resourceType: 'Task', status: 'requested', intent: 'order', for: { reference: 'Patient/pat-1' }, owner: { reference: 'prac-7f3a' }, description: '活動' },
+      { resourceType: 'CareTeam', status: 'active', subject: { reference: 'Patient/pat-1' }, participant: [{ member: { reference: 'prac-22b9' } }] },
+    ];
+    const v = toCarePlanView(res);
+    expect(v.tasks[0].assigneeAlias).toBe('—'); // 裸 id 非 Practitioner/<id> → —
+    expect(v.team).toEqual([]);
+  });
+});
+
+describe('carePlanView live 路徑（4 GET 承重）', () => {
+  it('live：4 GET(credentials include + encoded patient)→合併解析正確', async () => {
+    const calls: string[] = [];
+    const mk = (resources: unknown[]) => ({ ok: true, status: 200, json: async () => ({ resourceType: 'Bundle', entry: resources.map((r) => ({ resource: r })) }) });
+    vi.stubGlobal('fetch', vi.fn((url: string, opts: RequestInit) => {
+      calls.push(String(url));
+      expect(opts.credentials).toBe('include');
+      const u = String(url);
+      if (u.includes('/CarePlan')) return Promise.resolve(mk([{ resourceType: 'CarePlan', title: 'P', status: 'active' }]));
+      if (u.includes('/Goal')) return Promise.resolve(mk([{ resourceType: 'Goal', description: { text: 'G' } }]));
+      if (u.includes('/Task')) return Promise.resolve(mk([{ resourceType: 'Task', description: 'T', owner: { reference: 'Practitioner/prac-7f3a' } }]));
+      if (u.includes('/CareTeam')) return Promise.resolve(mk([{ resourceType: 'CareTeam', participant: [{ member: { reference: 'Practitioner/prac-22b9' } }] }]));
+      return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
+    }));
+    try {
+      const v = await fetchCarePlanView('pat-1');
+      expect(v.plan).toEqual({ title: 'P', status: 'active' });
+      expect(v.goals).toEqual([{ text: 'G' }]);
+      expect(v.tasks).toEqual([{ text: 'T', assigneeAlias: 'CG-7F3A' }]);
+      expect(v.team).toEqual([{ alias: 'CM-22B9', roleLabel: '個管師' }]);
+      expect(calls.length).toBe(4); // CarePlan/Goal/Task/CareTeam 各一
+      expect(calls.every((c) => c.includes('Patient/pat-1'))).toBe(true); // encoded subject/for
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('🔴 fetchCarePlanView 去敏守衛（非 opaque 零查詢）', () => {
+  it.each(['王大明', 'a/b', 'a?x', 'Alice Wang'])('非 opaque「%s」→ 拋錯且零查詢', async (pid) => {
+    const spy = vi.fn();
+    vi.stubGlobal('fetch', spy);
+    try {
+      await expect(fetchCarePlanView(pid)).rejects.toThrow();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+function renderView(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/cases/:id/careplan-view" element={<CarePlanViewPage />} />
+        <Route path="/cases/:id" element={<div data-testid="detail">detail</div>} />
+        <Route path="/cases" element={<div data-testid="list">list</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('CarePlanViewPage 守衛/渲染/i18n', () => {
+  it('非 opaque id → 導回清單、不渲染', () => {
+    renderView('/cases/王大明/careplan-view');
+    expect(screen.getByTestId('list')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '照顧計畫' })).toBeNull();
+  });
+
+  it('opaque id → mock 渲染：計畫/目標/活動(英碼)/團隊；無真名', async () => {
+    await act(async () => {
+      renderView('/cases/pat-1/careplan-view');
+      await Promise.resolve();
+    });
+    expect(await screen.findByRole('heading', { name: '照顧計畫' })).toBeTruthy();
+    expect(screen.getByText('居家復能照護計畫')).toBeTruthy();
+    expect(screen.getByText('三個月內可自行進食')).toBeTruthy();
+    const taskTable = screen.getByLabelText('活動與指派人員') as HTMLTableElement;
+    expect(within(taskTable).getByText('CG-7F3A')).toBeTruthy(); // 指派英碼
+    expect(screen.getByText('CG-7F3A · 照服員')).toBeTruthy(); // 團隊英碼+角色
+    expect(screen.queryByText(/王大明|林志明/)).toBeNull();
+  });
+
+  it('切 en（空殼）→ chrome 回退中文、無 raw carePlanView. key', async () => {
+    await act(async () => {
+      renderView('/cases/pat-1/careplan-view');
+      await Promise.resolve();
+    });
+    await screen.findByRole('heading', { name: '照顧計畫' });
+    try {
+      await act(async () => {
+        await i18n.changeLanguage('en');
+      });
+      expect(screen.getByRole('heading', { name: '照顧計畫' })).toBeTruthy();
+      expect(document.body.innerHTML).not.toMatch(/carePlanView\.[a-zA-Z]/);
+      expect(document.body.innerHTML).not.toMatch(/\{\{/);
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage('zh-Hant');
+      });
+    }
+  });
+});

@@ -1,0 +1,114 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsPractitionerRole",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitionerRole",
+  "version": "0.1.0",
+  "name": "LtcsPractitionerRole",
+  "title": "LTCS-NG 角色/督導關係",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "PractitionerRole",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/PractitionerRole",
+  "derivation": "constraint",
+  "description": "人員在機構的角色（職類綁 JobCategory）；督導關係以 supervisor extension 指向上級角色。 三子系統(居家/日照/住民)共用同一 profile，差異以 extension 表示。baseDefinition=R4 PractitionerRole；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "PractitionerRole",
+        "path": "PractitionerRole",
+        "short": "角色/督導關係",
+        "definition": "人員在機構的角色（職類綁 JobCategory）；督導關係以 supervisor extension 指向上級角色。"
+      },
+      {
+        "id": "PractitionerRole.extension",
+        "path": "PractitionerRole.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "PractitionerRole.extension:supervisor",
+        "path": "PractitionerRole.extension",
+        "sliceName": "supervisor",
+        "short": "督導（上級 PractitionerRole）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-supervisor"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "PractitionerRole.extension:tenant",
+        "path": "PractitionerRole.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "PractitionerRole.practitioner",
+        "path": "PractitionerRole.practitioner",
+        "short": "人員",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitioner"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "PractitionerRole.organization",
+        "path": "PractitionerRole.organization",
+        "short": "機構",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsOrganization"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "PractitionerRole.code",
+        "path": "PractitionerRole.code",
+        "short": "職類",
+        "min": 1,
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/JobCategory"
+        }
+      }
+    ]
+  }
+}

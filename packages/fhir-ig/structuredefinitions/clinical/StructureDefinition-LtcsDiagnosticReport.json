@@ -1,0 +1,133 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsDiagnosticReport",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsDiagnosticReport",
+  "version": "0.1.0",
+  "name": "LtcsDiagnosticReport",
+  "title": "LTCS-NG 診斷/健康報告歸檔",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "DiagnosticReport",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/DiagnosticReport",
+  "derivation": "constraint",
+  "description": "各種醫療/體檢/檢驗報告歸檔；status(R4 diagnostic-report-status)、category 綁 ReportType(extensible)、subject→個案、effective[x]、result→LtcsDiagnosticObservation、presentedForm(Attachment)。code(報告 LOINC)=殘留不綁本地、不捏造。只模型，不碰金額/申報；OCR API=backend 階段。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 DiagnosticReport；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "DiagnosticReport",
+        "path": "DiagnosticReport",
+        "short": "診斷/健康報告歸檔",
+        "definition": "各種醫療/體檢/檢驗報告歸檔；status(R4 diagnostic-report-status)、category 綁 ReportType(extensible)、subject→個案、effective[x]、result→LtcsDiagnosticObservation、presentedForm(Attachment)。code(報告 LOINC)=殘留不綁本地、不捏造。只模型，不碰金額/申報；OCR API=backend 階段。"
+      },
+      {
+        "id": "DiagnosticReport.extension",
+        "path": "DiagnosticReport.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "DiagnosticReport.extension:care-setting",
+        "path": "DiagnosticReport.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DiagnosticReport.extension:tenant",
+        "path": "DiagnosticReport.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DiagnosticReport.status",
+        "path": "DiagnosticReport.status",
+        "short": "狀態(R4 diagnostic-report-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "DiagnosticReport.category",
+        "path": "DiagnosticReport.category",
+        "short": "報告類別(ReportType)",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/ReportType"
+        }
+      },
+      {
+        "id": "DiagnosticReport.code",
+        "path": "DiagnosticReport.code",
+        "short": "報告代碼(LOINC=殘留，未綁本地 VS)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "DiagnosticReport.subject",
+        "path": "DiagnosticReport.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DiagnosticReport.effective[x]",
+        "path": "DiagnosticReport.effective[x]",
+        "short": "報告時間",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "DiagnosticReport.result",
+        "path": "DiagnosticReport.result",
+        "short": "檢驗結果項",
+        "max": "*",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsDiagnosticObservation"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

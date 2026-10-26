@@ -1,0 +1,46 @@
+{
+  "$comment": "LTCS-NG P0 — 官方 HL7 FHIR Validator 釘版鎖定檔。validator_cli.jar 版本與 sha256-of-jar 凍結，供 Lane-G 官方 profile 驗證之單一事實來源。變更須更新 lockRevision 並記 changeLog。",
+  "lockfileVersion": 1,
+  "lockRevision": 1,
+  "generatedAt": "2026-10-24T22:20:00+08:00",
+  "project": "ltcs-ng",
+  "stage": "P0-PoC",
+  "component": "hl7-fhir-validator",
+  "fhirVersion": "4.0.1",
+  "validator": {
+    "name": "validator_cli.jar",
+    "version": "7.0.3",
+    "source": "https://github.com/hapifhir/org.hl7.fhir.core/releases/download/7.0.3/validator_cli.jar",
+    "sizeBytes": 204631233,
+    "sha256": "57aa43fb40cec5de41def81c927725fd85908eeb71509b7f9313e04d9b8ec79b",
+    "verified": true,
+    "verifiedAt": "2026-10-24T22:18:00+08:00",
+    "verifyMethod": "下載後 sha256sum 實測 + sizeBytes 比對 + ZIP(PK) 魔數確認；Dockerfile build 時以 sha256sum -c 再驗(fail-closed)"
+  },
+  "bakedIgs": [
+    {
+      "name": "tw.iii.ltc",
+      "file": "ig-packages/tw.iii.ltc.tgz",
+      "role": "profile-source",
+      "note": "鎖定來源見 infra/ig-packages.lock.json（lockRevision 3）"
+    }
+  ],
+  "approach": {
+    "mode": "runtime-mount",
+    "note": "【Wilson 2026-10-24 核准輕量版】不建自訂 image、不 build-time COPY 巨量小檔（676MB bake 兩度壓垮 Docker 儲存：一次 daemon 當機、一次 overlayfs read-only+I/O error）。改 runtime 掛載 validator_cli.jar + IG(+可選離線 cache) 進 stock eclipse-temurin:17-jre。見 validate.sh。",
+    "deprecatedDockerfile": "validator/Dockerfile（baked 676MB closure 版）已棄用，保留僅供歷史；勿再 build。"
+  },
+  "runtime": {
+    "baseImage": "eclipse-temurin:17-jre (stock，不自建)",
+    "touchesRunningHapi": false,
+    "hostPorts": [],
+    "writesNoHostOrBusinessData": true,
+    "isolation": "--user 65534:65534（非 root）、--cap-drop ALL、唯讀輸入掛載、--rm 即棄；掛離線 cache 時 --network none + -tx n/a；無 cache 時允許連外抓套件(連 packages.fhir.org/tx.fhir.org)。",
+    "offlineOption": "設 LTCSNG_VALIDATOR_CACHE＝含 packages/ 的離線 cache 目錄 → --network none 離線驗證；未設則 runtime 連外下載（P0 可接受 tradeoff，CI 離線另備 cache）。"
+  },
+  "status": "lightweight-redesigned-verify-pending-docker（Docker 儲存降級中、新 container-run 失敗，待修後驗證）",
+  "changeLog": [
+    { "lockRevision": 1, "at": "2026-10-24", "by": "Lane-I", "change": "初建：釘 validator_cli.jar 7.0.3 + sha256；baked tw.iii.ltc IG；獨立容器、不碰運行 HAPI。" },
+    { "lockRevision": 1, "at": "2026-10-24", "by": "Lane-I", "change": "Codex 退修更正：writesData=false 為 over-claim（實連 tx.fhir.org/寫 cache）→ 改為精確欄位；offlineReproducible=false，retouch 待 baked 完整 closure。" }
+  ]
+}

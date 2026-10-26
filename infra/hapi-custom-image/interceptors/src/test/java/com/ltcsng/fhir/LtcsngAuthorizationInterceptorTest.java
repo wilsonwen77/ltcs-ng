@@ -1,0 +1,121 @@
+package com.ltcsng.fhir;
+
+import ca.uhn.fhir.rest.api.RestOperationTypeEnum;
+import ca.uhn.fhir.rest.api.server.RequestDetails;
+import ca.uhn.fhir.rest.server.exceptions.AuthenticationException;
+import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
+import ca.uhn.fhir.rest.server.interceptor.auth.IAuthRule;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/** 故意違規矩陣 ①(無token→401)、⑥(跨租戶→403)、壞token→401、陽性對照。 */
+class LtcsngAuthorizationInterceptorTest {
+
+    private TestJwt t;
+    private LtcsngAuthorizationInterceptor itc;
+
+    @BeforeEach
+    void setup() throws Exception {
+        t = new TestJwt();
+        SmartAuthConfig cfg = new SmartAuthConfig(TestJwt.ISSUER, "https://unused/jwks", TestJwt.AUDIENCE, "tenant");
+        SmartJwtValidator v = new SmartJwtValidator(t.jwkSource, TestJwt.ISSUER, TestJwt.AUDIENCE);
+        itc = new LtcsngAuthorizationInterceptor(cfg, v);
+    }
+
+    private RequestDetails req(String authHeader, RestOperationTypeEnum op, String tenant) {
+        RequestDetails rd = mock(RequestDetails.class);
+        when(rd.getRestOperationType()).thenReturn(op);
+        when(rd.getHeader("Authorization")).thenReturn(authHeader);
+        when(rd.getTenantId()).thenReturn(tenant);
+        return rd;
+    }
+
+    @Test
+    void noToken_dataRequest_throws401() {
+        RequestDetails rd = req(null, RestOperationTypeEnum.READ, "A");
+        assertThrows(AuthenticationException.class, () -> itc.buildRuleList(rd));
+    }
+
+    @Test
+    void noToken_metadata_rulesetIsMetadataPlusDeny_not_allowAll() {
+        // Codex R2b：匿名 metadata 必須是「metadata allow + denyAll」=2 條，
+        // 而非 allowAll()=1 條（過寬）。size==2 精確區分修正前後。
+        RequestDetails rd = req(null, RestOperationTypeEnum.METADATA, null);
+        List<IAuthRule> rules = itc.buildRuleList(rd);
+        assertEquals(2, rules.size(), "匿名 metadata 應為 metadata-allow + denyAll，非 allowAll");
+    }
+
+    @Test
+    void badToken_throws401() {
+        RequestDetails rd = req("Bearer not-a-jwt", RestOperationTypeEnum.READ, "A");
+        assertThrows(AuthenticationException.class, () -> itc.buildRuleList(rd));
+    }
+
+    @Test
+    void crossTenant_throws403() throws Exception {
+        String tok = t.sign(TestJwt.base().claim("scope", "patient/*.read").claim("tenant", "A").build());
+        RequestDetails rd = req("Bearer " + tok, RestOperationTypeEnum.READ, "B");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(rd));
+    }
+
+    @Test
+    void sameTenant_validToken_returnsRules() throws Exception {
+        String tok = t.sign(TestJwt.base().claim("scope", "patient/*.read").claim("tenant", "A").build());
+        RequestDetails rd = req("Bearer " + tok, RestOperationTypeEnum.READ, "A");
+        List<IAuthRule> rules = itc.buildRuleList(rd);
+        assertFalse(rules.isEmpty());
+    }
+
+    @Test
+    void systemScope_resourceRead_stillTenantChecked_throws403() throws Exception {
+        // Codex 退修：system token 對一般資源 READ 仍須驗租戶（無 tenant→擋），防跨租戶讀寫病患
+        String tok = t.sign(TestJwt.base().claim("scope", "system/*.*").build()); // 無 tenant claim
+        RequestDetails rd = req("Bearer " + tok, RestOperationTypeEnum.READ, "tenant-A");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(rd));
+    }
+
+    @Test
+    void systemScopeNoAdminClaim_reindex_throws403() throws Exception {
+        // Codex M-7：僅 system scope、無 ltcsng_admin claim → $reindex 不豁免租戶 → 擋（防全域 reindex DoS/最小權限）
+        String tok = t.sign(TestJwt.base().claim("scope", "system/*.*").build());
+        RequestDetails rd = mock(RequestDetails.class);
+        when(rd.getRestOperationType()).thenReturn(RestOperationTypeEnum.EXTENDED_OPERATION_SERVER);
+        when(rd.getOperation()).thenReturn("$reindex");
+        when(rd.getHeader("Authorization")).thenReturn("Bearer " + tok);
+        when(rd.getTenantId()).thenReturn(null);
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(rd));
+    }
+
+    @Test
+    void adminClaim_reindex_exemptFromTenant() throws Exception {
+        // 持專用 ltcsng_admin=reindex claim → $reindex 租戶豁免、不丟
+        String tok = t.sign(TestJwt.base().claim("ltcsng_admin", "reindex").build());
+        RequestDetails rd = mock(RequestDetails.class);
+        when(rd.getRestOperationType()).thenReturn(RestOperationTypeEnum.EXTENDED_OPERATION_SERVER);
+        when(rd.getOperation()).thenReturn("$reindex");
+        when(rd.getHeader("Authorization")).thenReturn("Bearer " + tok);
+        when(rd.getTenantId()).thenReturn(null);
+        List<IAuthRule> rules = itc.buildRuleList(rd); // 不應丟
+        assertFalse(rules.isEmpty());
+    }
+
+    @Test
+    void nonWhitelistedServerOp_system_stillTenantChecked_throws403() throws Exception {
+        // 非白名單 server op（例如 $export）即使 system scope 也須驗租戶（無 tenant→擋）
+        String tok = t.sign(TestJwt.base().claim("scope", "system/*.*").build());
+        RequestDetails rd = mock(RequestDetails.class);
+        when(rd.getRestOperationType()).thenReturn(RestOperationTypeEnum.EXTENDED_OPERATION_SERVER);
+        when(rd.getOperation()).thenReturn("$export");
+        when(rd.getHeader("Authorization")).thenReturn("Bearer " + tok);
+        when(rd.getTenantId()).thenReturn("tenant-A");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(rd));
+    }
+}

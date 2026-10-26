@@ -1,0 +1,115 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsNutritionOrder",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsNutritionOrder",
+  "version": "0.1.0",
+  "name": "LtcsNutritionOrder",
+  "title": "LTCS-NG 伙食醫囑",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "NutritionOrder",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/NutritionOrder",
+  "derivation": "constraint",
+  "description": "住民/個案伙食醫囑；patient→個案、status/intent(R4 base required)、dateTime=開立時間。oralDiet.type 不新增本地 binding(仍繼承 R4 example binding)=殘留不捏造；R4 另有固體質地 oralDiet.texture.modifier、液體稠度 oralDiet.fluidConsistencyType(本批不硬限)；伙食組成可重用既有 Dishes/MeatVegetarian 碼。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 NutritionOrder；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "NutritionOrder",
+        "path": "NutritionOrder",
+        "short": "伙食醫囑",
+        "definition": "住民/個案伙食醫囑；patient→個案、status/intent(R4 base required)、dateTime=開立時間。oralDiet.type 不新增本地 binding(仍繼承 R4 example binding)=殘留不捏造；R4 另有固體質地 oralDiet.texture.modifier、液體稠度 oralDiet.fluidConsistencyType(本批不硬限)；伙食組成可重用既有 Dishes/MeatVegetarian 碼。"
+      },
+      {
+        "id": "NutritionOrder.extension",
+        "path": "NutritionOrder.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "NutritionOrder.extension:care-setting",
+        "path": "NutritionOrder.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "NutritionOrder.extension:tenant",
+        "path": "NutritionOrder.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "NutritionOrder.status",
+        "path": "NutritionOrder.status",
+        "short": "狀態(R4 request-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "NutritionOrder.intent",
+        "path": "NutritionOrder.intent",
+        "short": "intent(R4 request-intent)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "NutritionOrder.patient",
+        "path": "NutritionOrder.patient",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "NutritionOrder.dateTime",
+        "path": "NutritionOrder.dateTime",
+        "short": "開立時間",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "NutritionOrder.oralDiet.type",
+        "path": "NutritionOrder.oralDiet.type",
+        "short": "飲食型態(不新增本地 binding，繼承 R4 example；質地/稠度見 texture.modifier/fluidConsistencyType)=殘留，不捏造"
+      }
+    ]
+  }
+}

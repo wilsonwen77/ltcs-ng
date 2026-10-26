@@ -1,0 +1,103 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsGoal",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsGoal",
+  "version": "0.1.0",
+  "name": "LtcsGoal",
+  "title": "LTCS-NG 照護目標",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Goal",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Goal",
+  "derivation": "constraint",
+  "description": "照護計畫目標。lifecycleStatus 維持 R4 goal-status(required)。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Goal；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Goal",
+        "path": "Goal",
+        "short": "照護目標",
+        "definition": "照護計畫目標。lifecycleStatus 維持 R4 goal-status(required)。"
+      },
+      {
+        "id": "Goal.extension",
+        "path": "Goal.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Goal.extension:care-setting",
+        "path": "Goal.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Goal.extension:tenant",
+        "path": "Goal.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Goal.lifecycleStatus",
+        "path": "Goal.lifecycleStatus",
+        "short": "生命週期狀態(R4 goal-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Goal.description",
+        "path": "Goal.description",
+        "short": "目標描述",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Goal.subject",
+        "path": "Goal.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

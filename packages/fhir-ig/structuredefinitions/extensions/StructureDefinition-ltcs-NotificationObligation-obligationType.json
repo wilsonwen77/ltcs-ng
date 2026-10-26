@@ -1,0 +1,65 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-NotificationObligation-obligationType",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-obligationType",
+  "version": "0.1.0",
+  "name": "NotificationObligationObligationType",
+  "title": "LTCS-NG NotificationObligation.obligationType extension",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "context": [
+    {
+      "type": "element",
+      "expression": "Basic"
+    }
+  ],
+  "description": "⚠️ VENDOR CUSTOM / 非標準。通報類別（NotificationObligation.obligationType）。Basic+extension 承載欄位。",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "通報類別"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://fhir.ltcs-ng.tw/StructureDefinition/NotificationObligation-obligationType"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "code"
+          }
+        ],
+        "binding": {
+          "strength": "example",
+          "description": "通報類別 — PoC 未綁定正式碼集（待出 ValueSet，殘留）。"
+        }
+      }
+    ]
+  }
+}

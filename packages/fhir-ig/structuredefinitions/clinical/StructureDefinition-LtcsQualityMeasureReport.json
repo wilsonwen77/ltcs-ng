@@ -1,0 +1,129 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsQualityMeasureReport",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsQualityMeasureReport",
+  "version": "0.1.0",
+  "name": "LtcsQualityMeasureReport",
+  "title": "LTCS-NG 照護品質指標結果",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "MeasureReport",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/MeasureReport",
+  "derivation": "constraint",
+  "description": "品質指標計算結果；status(R4 measurereport-status)、type(R4 measurereport-type)、measure→LtcsQualityMeasure、period 必填、group.measureScore=分數。subject→個案(個別報告)或省略(彙總)。純統計結果，不含金額/給付、不涉申報/請款。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 MeasureReport；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "MeasureReport",
+        "path": "MeasureReport",
+        "short": "照護品質指標結果",
+        "definition": "品質指標計算結果；status(R4 measurereport-status)、type(R4 measurereport-type)、measure→LtcsQualityMeasure、period 必填、group.measureScore=分數。subject→個案(個別報告)或省略(彙總)。純統計結果，不含金額/給付、不涉申報/請款。"
+      },
+      {
+        "id": "MeasureReport.extension",
+        "path": "MeasureReport.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "MeasureReport.extension:care-setting",
+        "path": "MeasureReport.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MeasureReport.extension:tenant",
+        "path": "MeasureReport.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MeasureReport.status",
+        "path": "MeasureReport.status",
+        "short": "狀態(R4 measurereport-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MeasureReport.type",
+        "path": "MeasureReport.type",
+        "short": "類型(R4 measurereport-type)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MeasureReport.measure",
+        "path": "MeasureReport.measure",
+        "short": "指標定義(canonical→LtcsQualityMeasure)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "canonical",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsQualityMeasure"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MeasureReport.subject",
+        "path": "MeasureReport.subject",
+        "short": "個案(個別報告可選)",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MeasureReport.period",
+        "path": "MeasureReport.period",
+        "short": "統計期間",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MeasureReport.group.measureScore",
+        "path": "MeasureReport.group.measureScore",
+        "short": "指標分數"
+      }
+    ]
+  }
+}

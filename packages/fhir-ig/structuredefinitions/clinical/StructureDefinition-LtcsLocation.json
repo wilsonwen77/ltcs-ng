@@ -1,0 +1,114 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsLocation",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsLocation",
+  "version": "0.1.0",
+  "name": "LtcsLocation",
+  "title": "LTCS-NG 位置（機構/房間/床位）",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Location",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Location",
+  "derivation": "constraint",
+  "description": "機構→房間→床位實體階層（partOf）；physicalType 綁 R4 正式碼 bu|ro|bd；床位狀態綁 BedStatus。 三子系統(居家/日照/住民)共用同一 profile（僅租戶隔離 extension，無子系統差異欄位）。baseDefinition=R4 Location；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Location",
+        "path": "Location",
+        "short": "位置（機構/房間/床位）",
+        "definition": "機構→房間→床位實體階層（partOf）；physicalType 綁 R4 正式碼 bu|ro|bd；床位狀態綁 BedStatus。"
+      },
+      {
+        "id": "Location.extension",
+        "path": "Location.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Location.extension:tenant",
+        "path": "Location.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Location.operationalStatus",
+        "path": "Location.operationalStatus",
+        "short": "床位營運狀態",
+        "max": "1",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/BedStatus"
+        }
+      },
+      {
+        "id": "Location.name",
+        "path": "Location.name",
+        "short": "名稱",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Location.physicalType",
+        "path": "Location.physicalType",
+        "short": "實體型別（R4 碼 bu=building|ro=room|bd=bed）",
+        "min": 1,
+        "max": "1",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "http://hl7.org/fhir/ValueSet/location-physical-type"
+        }
+      },
+      {
+        "id": "Location.managingOrganization",
+        "path": "Location.managingOrganization",
+        "short": "管理機構",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsOrganization"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Location.partOf",
+        "path": "Location.partOf",
+        "short": "上層位置",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsLocation"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

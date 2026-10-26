@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+*.env
+secrets/
+infra/secrets/
+*.log
+coverage/
+.DS_Store
+pgdata/
+packages/fhir-ig/output/
+.idea/
+.vscode/

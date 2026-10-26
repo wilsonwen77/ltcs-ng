@@ -1,0 +1,131 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsServiceRecord",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsServiceRecord",
+  "version": "0.1.0",
+  "name": "LtcsServiceRecord",
+  "title": "LTCS-NG 服務紀錄",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Procedure",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Procedure",
+  "derivation": "constraint",
+  "description": "居家/日照/住民照顧服務執行紀錄；subject→個案、performer→居服員/照服員(人員/角色)、performed[x]=服務時間。code(服務項目)之細項照顧服務給付碼為政府正式碼，待官方碼出 ConceptMap(紅線/殘留)，本批不捏造本地目錄。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Procedure；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Procedure",
+        "path": "Procedure",
+        "short": "服務紀錄",
+        "definition": "居家/日照/住民照顧服務執行紀錄；subject→個案、performer→居服員/照服員(人員/角色)、performed[x]=服務時間。code(服務項目)之細項照顧服務給付碼為政府正式碼，待官方碼出 ConceptMap(紅線/殘留)，本批不捏造本地目錄。"
+      },
+      {
+        "id": "Procedure.extension",
+        "path": "Procedure.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Procedure.extension:care-setting",
+        "path": "Procedure.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Procedure.extension:tenant",
+        "path": "Procedure.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Procedure.status",
+        "path": "Procedure.status",
+        "short": "狀態(R4 event-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Procedure.code",
+        "path": "Procedure.code",
+        "short": "服務項目(照顧服務；細項給付碼=官方殘留，未綁本地 VS)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Procedure.subject",
+        "path": "Procedure.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Procedure.performed[x]",
+        "path": "Procedure.performed[x]",
+        "short": "服務時間",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Procedure.performer",
+        "path": "Procedure.performer",
+        "short": "至少一名服務提供者(R4 performer 0..*→收緊 min 1；與 validator 一致)",
+        "min": 1
+      },
+      {
+        "id": "Procedure.performer.actor",
+        "path": "Procedure.performer.actor",
+        "short": "服務提供者(居服員/照服員)",
+        "min": 1,
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitioner",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitionerRole"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

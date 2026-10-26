@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.ltcsng.fhir</groupId>
+  <artifactId>ltcsng-interceptors</artifactId>
+  <version>0.1.0</version>
+  <packaging>jar</packaging>
+  <name>LTCS-NG HAPI Interceptors</name>
+  <description>自訂 HAPI FHIR 攔截器（SMART 授權），疊入官方 image 的 /app/extra-classes。</description>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>17</maven.compiler.release>
+    <!-- 必與 hapiproject/hapi:v7.4.0 內的版本精確對齊（main.war 實測） -->
+    <hapi.version>7.4.0</hapi.version>
+    <nimbus.version>9.37.3</nimbus.version>
+    <junit.version>5.10.2</junit.version>
+  </properties>
+
+  <dependencies>
+    <!-- @Interceptor/@Hook、RequestDetails 在 base（執行期由 main.war 提供） -->
+    <dependency>
+      <groupId>ca.uhn.hapi.fhir</groupId>
+      <artifactId>hapi-fhir-base</artifactId>
+      <version>${hapi.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- AuthorizationInterceptor/RuleBuilder/IAuthRule、Authentication/ForbiddenException 在 server -->
+    <dependency>
+      <groupId>ca.uhn.hapi.fhir</groupId>
+      <artifactId>hapi-fhir-server</artifactId>
+      <version>${hapi.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- R4 型別(IdType/Patient)、FhirContext.forR4 的 compartment 解析；war 內同版 -->
+    <dependency>
+      <groupId>ca.uhn.hapi.fhir</groupId>
+      <artifactId>hapi-fhir-structures-r4</artifactId>
+      <version>${hapi.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- JWKS 載入/非對稱驗簽/claims；main.war 已內含同版，provided 不打包避免衝突 -->
+    <dependency>
+      <groupId>com.nimbusds</groupId>
+      <artifactId>nimbus-jose-jwt</artifactId>
+      <version>${nimbus.version}</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- 測試：JUnit5（自簽金鑰模擬 JWKS，驗故意違規矩陣） -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <version>5.11.0</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>ltcsng-interceptors-${project.version}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>

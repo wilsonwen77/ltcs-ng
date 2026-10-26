@@ -1,0 +1,98 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsSlot",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsSlot",
+  "version": "0.1.0",
+  "name": "LtcsSlot",
+  "title": "LTCS-NG 時段",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Slot",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Slot",
+  "derivation": "constraint",
+  "description": "排班時段；status 綁 slotstatus 子集。 三子系統(居家/日照/住民)共用同一 profile（僅租戶隔離 extension，無子系統差異欄位）。baseDefinition=R4 Slot；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Slot",
+        "path": "Slot",
+        "short": "時段",
+        "definition": "排班時段；status 綁 slotstatus 子集。"
+      },
+      {
+        "id": "Slot.extension",
+        "path": "Slot.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Slot.extension:tenant",
+        "path": "Slot.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Slot.schedule",
+        "path": "Slot.schedule",
+        "short": "所屬時程",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsSchedule"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Slot.status",
+        "path": "Slot.status",
+        "short": "時段狀態",
+        "min": 1,
+        "max": "1",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/LtcsSlotStatus"
+        }
+      },
+      {
+        "id": "Slot.start",
+        "path": "Slot.start",
+        "short": "起",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Slot.end",
+        "path": "Slot.end",
+        "short": "迄",
+        "min": 1,
+        "max": "1"
+      }
+    ]
+  }
+}

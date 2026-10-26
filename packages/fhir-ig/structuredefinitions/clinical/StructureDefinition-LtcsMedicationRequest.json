@@ -1,0 +1,119 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsMedicationRequest",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationRequest",
+  "version": "0.1.0",
+  "name": "LtcsMedicationRequest",
+  "title": "LTCS-NG 給藥醫囑",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "MedicationRequest",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/MedicationRequest",
+  "derivation": "constraint",
+  "description": "給藥處方/醫囑；subject→個案、medication[x]=藥品(CodeableConcept 文字或 Reference)、dosageInstruction.route 綁給藥途徑 Dosage(extensible)。本地無藥品碼目錄(國家藥品碼=殘留，不捏造)；status/intent 用 R4 base required。⚠️ 不內建給藥閉環/5R 安全邏輯(業務規則非 profile 強制)。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 MedicationRequest；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "MedicationRequest",
+        "path": "MedicationRequest",
+        "short": "給藥醫囑",
+        "definition": "給藥處方/醫囑；subject→個案、medication[x]=藥品(CodeableConcept 文字或 Reference)、dosageInstruction.route 綁給藥途徑 Dosage(extensible)。本地無藥品碼目錄(國家藥品碼=殘留，不捏造)；status/intent 用 R4 base required。⚠️ 不內建給藥閉環/5R 安全邏輯(業務規則非 profile 強制)。"
+      },
+      {
+        "id": "MedicationRequest.extension",
+        "path": "MedicationRequest.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "MedicationRequest.extension:care-setting",
+        "path": "MedicationRequest.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationRequest.extension:tenant",
+        "path": "MedicationRequest.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationRequest.status",
+        "path": "MedicationRequest.status",
+        "short": "狀態(R4 medicationrequest-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationRequest.intent",
+        "path": "MedicationRequest.intent",
+        "short": "intent(R4 medicationrequest-intent)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationRequest.medication[x]",
+        "path": "MedicationRequest.medication[x]",
+        "short": "藥品(CodeableConcept 文字/Reference；本地無藥品碼目錄，國家藥品碼殘留)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationRequest.subject",
+        "path": "MedicationRequest.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationRequest.dosageInstruction.route",
+        "path": "MedicationRequest.dosageInstruction.route",
+        "short": "給藥途徑",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/Dosage"
+        }
+      }
+    ]
+  }
+}

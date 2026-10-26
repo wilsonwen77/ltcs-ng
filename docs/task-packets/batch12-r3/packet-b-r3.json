@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-batch12-r3-b",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-batch12-r3-b",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "batch12-r3-20261023",
+  "controller": {
+    "id": "ltcs-ng-root-controller",
+    "rootSessionId": "wilson-root",
+    "commandChannel": "controller-to-child"
+  },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-b",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "filesystem-no-git",
+    "intent": {
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5"
+    },
+    "policy": {
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6"
+    }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "兩件：(1) 擴 /intake/case 契約承載 Batch1-2 可對應欄位——coverage(福利身份)、relatedPerson(主要聯絡人 name/phone/relationship)、居住狀況/常用語言/服務型態映射到 EpisodeOfCare/Patient 屬性；(2) 補 REQUIRE_HAPI 真 HAPI 整合測試，涵蓋 Batch1-2 新模組的真活證：機構/人員/個案/床位 CRUD、DELETE 租戶守衛、/intake/case 交易原子+回滾+冪等+跨租戶隔離+人員姓名英文亂碼。",
+    "nonGoals": [
+      "不納巴氏量表/身障程度（屬 Batch3 評估 Observation，前端標開案後評估、不靜默丟）",
+      "不碰 packages/frontend"
+    ],
+    "prohibitions": [
+      "不碰正式資料/金流/對外",
+      "真 HAPI 測試用測試租戶資料、非真人"
+    ],
+    "stopConditions": [
+      "同一根因連卡三輪",
+      "需改意圖或碰紅線"
+    ]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": [
+      "backend/src/**",
+      "backend/test/**"
+    ],
+    "forbiddenTargets": [
+      ".env",
+      "infra/production/**",
+      "packages/**",
+      "frontend/**"
+    ],
+    "parentAllowedTargets": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "backend/src/**",
+      "backend/test/**",
+      "backend/package.json",
+      "backend/package-lock.json",
+      "frontend/src/**",
+      "frontend/test/**",
+      "frontend/package.json",
+      "frontend/package-lock.json",
+      "reliability/**",
+      "packages/**",
+      "infra/**",
+      "prisma/schema.prisma",
+      "prisma/migrations/**",
+      "scripts/**",
+      "tests/**",
+      "docs/**",
+      "package.json",
+      "package-lock.json",
+      "acceptance.*.manifest.json"
+    ],
+    "writer": "ltcs-ng-worker-b",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    {
+      "id": "R3-1",
+      "behavior": "/intake/case 擴欄：coverage(福利)、relatedPerson(聯絡人 name/phone/relationship)、居住/語言/服務型態→EoC/Patient；契約文件更新供前端對齊",
+      "evidence": "契約 diff + 擴欄測試 + exit code"
+    },
+    {
+      "id": "R3-2",
+      "behavior": "REQUIRE_HAPI 真 HAPI 整合：CRUD+DELETE 租戶守衛（跨租戶刪 403、本租戶刪後查無）真活證",
+      "evidence": "REQUIRE_HAPI=1 網內實跑輸出 + exit code"
+    },
+    {
+      "id": "R3-3",
+      "behavior": "REQUIRE_HAPI /intake/case：真 HAPI Bundle 交易原子（注入中途失敗→整體回滾、無半套）、冪等重放（同 key 不重複落地）、跨租戶隔離、人員姓名英文亂碼",
+      "evidence": "真 HAPI 回滾實證 + 冪等重放實證 + 跨租戶 403 + 去敏檢查"
+    }
+  ],
+  "state": {
+    "completed": [],
+    "incomplete": [
+      "契約擴欄",
+      "CRUD/DELETE 真 HAPI 測試",
+      "/intake/case 真 HAPI 原子/冪等測試"
+    ],
+    "blockers": [],
+    "dependencies": [
+      "batch12-r1/r2 既有 CRUD 與 /intake/case（擴充、非重造）",
+      "compose 網內真 HAPI（REQUIRE_HAPI 測試由 Lane-I 於網內執行）"
+    ],
+    "nextAction": "先擴契約+擴欄測試，再寫 REQUIRE_HAPI 整合測試（交 Lane-I 網內跑）"
+  },
+  "decisions": [],
+  "sources": [
+    {
+      "id": "intent",
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5",
+      "required": true,
+      "access": "local"
+    },
+    {
+      "id": "policy",
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6",
+      "required": true,
+      "access": "local"
+    }
+  ],
+  "resources": {
+    "tools": [
+      "node"
+    ],
+    "concurrencyLimit": 6,
+    "retryLimit": 2,
+    "cancellationRoute": "Return to ltcs-ng-root-controller"
+  }
+}

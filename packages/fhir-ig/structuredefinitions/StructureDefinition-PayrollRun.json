@@ -1,0 +1,208 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-PayrollRun",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun",
+  "version": "0.1.0",
+  "name": "PayrollRun",
+  "title": "LTCS-NG 薪資批次 (Basic profile)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Basic",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Basic",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "description": "⚠️ VENDOR CUSTOM / 非標準但可攜 (Basic+extension, Wilson 2026-10-23 定案)。一次薪資計算批次。⚠️ 薪資商業規則（計算邏輯）不由本定義驗證（Codex M-01）。 以 R4 Basic 承載：Basic.code 固定判別碼、欄位以 extension 承載。商業規則（薪資/庫存/人力比計算）不由本定義驗證。對外交換：不對外交換；若需會計介接，另以標準財務格式匯出，不以 FHIR 對外。。",
+  "purpose": "非臨床營運資料以可攜 Basic+extension 納入同一 FHIR store。External exchange: 不對外交換；若需會計介接，另以標準財務格式匯出，不以 FHIR 對外。",
+  "differential": {
+    "element": [
+      {
+        "id": "Basic",
+        "path": "Basic",
+        "short": "薪資批次",
+        "definition": "一次薪資計算批次。⚠️ 薪資商業規則（計算邏輯）不由本定義驗證（Codex M-01）。（Basic+extension profile）"
+      },
+      {
+        "id": "Basic.code",
+        "path": "Basic.code",
+        "min": 1,
+        "max": "1",
+        "short": "資源型別判別 (vendor entity discriminator)",
+        "patternCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://fhir.ltcs-ng.tw/CodeSystem/basic-resource-type",
+              "code": "PayrollRun"
+            }
+          ]
+        }
+      },
+      {
+        "id": "Basic.extension",
+        "path": "Basic.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Basic.extension:tenant",
+        "path": "Basic.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵 (tenant)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:organization",
+        "path": "Basic.extension",
+        "sliceName": "organization",
+        "short": "機構",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-organization"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:period",
+        "path": "Basic.extension",
+        "sliceName": "period",
+        "short": "薪資期間（YYYY-MM）",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-period"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:status",
+        "path": "Basic.extension",
+        "sliceName": "status",
+        "short": "draft | calculated | approved | paid",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-status"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:totalGross",
+        "path": "Basic.extension",
+        "sliceName": "totalGross",
+        "short": "總毛額",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-totalGross"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:totalNet",
+        "path": "Basic.extension",
+        "sliceName": "totalNet",
+        "short": "總淨額",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-totalNet"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:itemCount",
+        "path": "Basic.extension",
+        "sliceName": "itemCount",
+        "short": "明細筆數",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-itemCount"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:generatedAt",
+        "path": "Basic.extension",
+        "sliceName": "generatedAt",
+        "short": "產生時間",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-generatedAt"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:approvedBy",
+        "path": "Basic.extension",
+        "sliceName": "approvedBy",
+        "short": "核准人",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/PayrollRun-approvedBy"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

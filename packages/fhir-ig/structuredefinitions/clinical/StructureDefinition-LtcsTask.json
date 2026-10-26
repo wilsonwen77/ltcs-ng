@@ -1,0 +1,135 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsTask",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsTask",
+  "version": "0.1.0",
+  "name": "LtcsTask",
+  "title": "LTCS-NG 派工任務",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Task",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Task",
+  "derivation": "constraint",
+  "description": "照護派工任務；basedOn→CarePlan、owner→CareTeam/角色、for→個案。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Task；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Task",
+        "path": "Task",
+        "short": "派工任務",
+        "definition": "照護派工任務；basedOn→CarePlan、owner→CareTeam/角色、for→個案。"
+      },
+      {
+        "id": "Task.extension",
+        "path": "Task.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Task.extension:care-setting",
+        "path": "Task.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Task.extension:tenant",
+        "path": "Task.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Task.basedOn",
+        "path": "Task.basedOn",
+        "short": "來源計畫",
+        "max": "*",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsCarePlan"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Task.status",
+        "path": "Task.status",
+        "short": "任務狀態",
+        "min": 1,
+        "max": "1",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/LtcsTaskStatus"
+        }
+      },
+      {
+        "id": "Task.intent",
+        "path": "Task.intent",
+        "short": "intent",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Task.for",
+        "path": "Task.for",
+        "short": "服務對象(個案)",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Task.owner",
+        "path": "Task.owner",
+        "short": "負責(團隊/角色)",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsCareTeam",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitionerRole"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

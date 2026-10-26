@@ -1,0 +1,26 @@
+{
+  "name": "@ltcs-ng/fhir-ig",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LTCS-NG vendor FHIR IG (PoC): code tables -> CodeSystem/ValueSet + vendor custom StructureDefinitions for non-clinical entities.",
+  "scripts": {
+    "generate": "tsx src/generate.ts",
+    "generate:clinical": "tsx src/generateClinical.ts",
+    "term": "tsx src/terminologyOps.ts",
+    "conceptmap": "tsx src/conceptMaps.ts",
+    "typetable": "tsx src/typeTable.ts",
+    "build": "tsx src/generate.ts && tsx src/generateClinical.ts && tsx src/typeTable.ts && tsx src/conceptMaps.ts && tsx src/conformanceBaseline.ts && tsx src/searchParameters.ts && tsx src/capabilityStatement.ts && tsx src/validate.ts && tsx src/terminologyOps.ts",
+    "validate": "tsx src/validate.ts",
+    "validate:selftest": "tsx src/validate.ts --selftest",
+    "baseline": "tsx src/conformanceBaseline.ts",
+    "capstmt": "tsx src/capabilityStatement.ts",
+    "searchparam": "tsx src/searchParameters.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

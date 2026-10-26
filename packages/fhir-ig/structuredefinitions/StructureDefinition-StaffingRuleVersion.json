@@ -1,0 +1,224 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-StaffingRuleVersion",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion",
+  "version": "0.1.0",
+  "name": "StaffingRuleVersion",
+  "title": "LTCS-NG 人力比規則版本 (Basic profile)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Basic",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Basic",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "description": "⚠️ VENDOR CUSTOM / 非標準但可攜 (Basic+extension, Wilson 2026-10-23 定案)。版本化人力比規則（機構類型×住民分類×職類×時段×分母×進位×生效日×法源版本）。 以 R4 Basic 承載：Basic.code 固定判別碼、欄位以 extension 承載。商業規則（薪資/庫存/人力比計算）不由本定義驗證。對外交換：純內部法規治理資料，無對外交換需求；不輸出。。",
+  "purpose": "非臨床營運資料以可攜 Basic+extension 納入同一 FHIR store。External exchange: 純內部法規治理資料，無對外交換需求；不輸出。",
+  "differential": {
+    "element": [
+      {
+        "id": "Basic",
+        "path": "Basic",
+        "short": "人力比規則版本",
+        "definition": "版本化人力比規則（機構類型×住民分類×職類×時段×分母×進位×生效日×法源版本）。（Basic+extension profile）"
+      },
+      {
+        "id": "Basic.code",
+        "path": "Basic.code",
+        "min": 1,
+        "max": "1",
+        "short": "資源型別判別 (vendor entity discriminator)",
+        "patternCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://fhir.ltcs-ng.tw/CodeSystem/basic-resource-type",
+              "code": "StaffingRuleVersion"
+            }
+          ]
+        }
+      },
+      {
+        "id": "Basic.extension",
+        "path": "Basic.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Basic.extension:tenant",
+        "path": "Basic.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵 (tenant)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:facilityType",
+        "path": "Basic.extension",
+        "sliceName": "facilityType",
+        "short": "機構類型",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-facilityType"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:residentClass",
+        "path": "Basic.extension",
+        "sliceName": "residentClass",
+        "short": "住民分類（一般/管路臥床/呼吸器/失智…）",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-residentClass"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:jobCategory",
+        "path": "Basic.extension",
+        "sliceName": "jobCategory",
+        "short": "職類",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-jobCategory"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:shift",
+        "path": "Basic.extension",
+        "sliceName": "shift",
+        "short": "day | night",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-shift"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:denominator",
+        "path": "Basic.extension",
+        "sliceName": "denominator",
+        "short": "分母（如 1:20 的 20）",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-denominator"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:roundingRule",
+        "path": "Basic.extension",
+        "sliceName": "roundingRule",
+        "short": "進位規則",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-roundingRule"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:effectiveFrom",
+        "path": "Basic.extension",
+        "sliceName": "effectiveFrom",
+        "short": "生效日",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-effectiveFrom"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:effectiveTo",
+        "path": "Basic.extension",
+        "sliceName": "effectiveTo",
+        "short": "失效日",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-effectiveTo"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:legalSourceVersion",
+        "path": "Basic.extension",
+        "sliceName": "legalSourceVersion",
+        "short": "法源版本",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/StaffingRuleVersion-legalSourceVersion"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

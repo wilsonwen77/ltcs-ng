@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-r-flagsink",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-r-flagsink",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "b3-phase-20261023",
+  "controller": { "id": "ltcs-ng-root-controller", "rootSessionId": "wilson-root", "commandChannel": "controller-to-child" },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-r",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "filesystem-no-git",
+    "intent": { "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5" },
+    "policy": { "path": "AGENTS.md", "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6" }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "收 live FlagSink 殘留：把 runtime/index.ts demo 的 in-memory reconcile 換成 live RedisFlagStore 佈線（真 reader + per-tenant 迴圈 + RedisFlagStore），在 single-process 層接通並測；跨 process 分散式鎖維持部署殘留（不在本輪）。",
+    "nonGoals": ["不做跨 process 分散式鎖（部署殘留）", "不碰 backend/frontend/packages"],
+    "prohibitions": ["不碰正式資料/對外", "不改架構北極星"],
+    "stopConditions": ["同一根因連卡三輪", "需跨 process 鎖才成立時停並列殘留"]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": ["reliability/**"],
+    "forbiddenTargets": [".env", "infra/production/**", "backend/**", "frontend/**", "packages/**"],
+    "parentAllowedTargets": ["AGENTS.md","CLAUDE.md","backend/src/**","backend/test/**","backend/package.json","backend/package-lock.json","frontend/src/**","frontend/test/**","frontend/package.json","frontend/package-lock.json","reliability/**","packages/**","infra/**","prisma/schema.prisma","prisma/migrations/**","scripts/**","tests/**","docs/**","package.json","package-lock.json","acceptance.*.manifest.json"],
+    "writer": "ltcs-ng-worker-r",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    { "id": "RF-1", "behavior": "live 佈線：真 reader+per-tenant 迴圈+RedisFlagStore 接通；single-process 整合測試綠", "evidence": "整合測試輸出 + exit code" },
+    { "id": "RF-2", "behavior": "重啟存活 + 同租戶序列化（既有）回歸不破；跨 process 鎖明列部署殘留", "evidence": "docker restart 存活 run_id + 殘留記錄" }
+  ],
+  "state": { "completed": [], "incomplete": ["live 佈線","single-process 整合測試"], "blockers": [], "dependencies": ["既有 RedisFlagStore（已驗證、重用）"], "nextAction": "把 runtime/index.ts demo 的 in-memory reconcile 換 live RedisFlagStore 佈線" },
+  "decisions": [],
+  "sources": [
+    { "id": "intent", "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5", "required": true, "access": "local" },
+    { "id": "policy", "path": "AGENTS.md", "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6", "required": true, "access": "local" }
+  ],
+  "resources": { "tools": ["node"], "concurrencyLimit": 6, "retryLimit": 2, "cancellationRoute": "Return to ltcs-ng-root-controller" }
+}

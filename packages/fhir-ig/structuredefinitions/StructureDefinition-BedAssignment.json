@@ -1,0 +1,176 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-BedAssignment",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment",
+  "version": "0.1.0",
+  "name": "BedAssignment",
+  "title": "LTCS-NG 床位指派 (Basic profile)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Basic",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Basic",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "description": "⚠️ VENDOR CUSTOM / 非標準但可攜 (Basic+extension, Wilson 2026-10-23 定案)。住民↔床位↔房間的指派關係與狀態。 以 R4 Basic 承載：Basic.code 固定判別碼、欄位以 extension 承載。商業規則（薪資/庫存/人力比計算）不由本定義驗證。對外交換：對外以 Encounter + Location 表達入住；床位狀態機為內部營運欄位。。",
+  "purpose": "非臨床營運資料以可攜 Basic+extension 納入同一 FHIR store。External exchange: 對外以 Encounter + Location 表達入住；床位狀態機為內部營運欄位。",
+  "differential": {
+    "element": [
+      {
+        "id": "Basic",
+        "path": "Basic",
+        "short": "床位指派",
+        "definition": "住民↔床位↔房間的指派關係與狀態。（Basic+extension profile）"
+      },
+      {
+        "id": "Basic.code",
+        "path": "Basic.code",
+        "min": 1,
+        "max": "1",
+        "short": "資源型別判別 (vendor entity discriminator)",
+        "patternCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://fhir.ltcs-ng.tw/CodeSystem/basic-resource-type",
+              "code": "BedAssignment"
+            }
+          ]
+        }
+      },
+      {
+        "id": "Basic.extension",
+        "path": "Basic.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Basic.extension:tenant",
+        "path": "Basic.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵 (tenant)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:patient",
+        "path": "Basic.extension",
+        "sliceName": "patient",
+        "short": "住民",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment-patient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:bed",
+        "path": "Basic.extension",
+        "sliceName": "bed",
+        "short": "床位",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment-bed"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:room",
+        "path": "Basic.extension",
+        "sliceName": "room",
+        "short": "房間",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment-room"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:status",
+        "path": "Basic.extension",
+        "sliceName": "status",
+        "short": "床位狀態",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment-status"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:startAt",
+        "path": "Basic.extension",
+        "sliceName": "startAt",
+        "short": "起始",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment-startAt"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:endAt",
+        "path": "Basic.extension",
+        "sliceName": "endAt",
+        "short": "結束",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/BedAssignment-endAt"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

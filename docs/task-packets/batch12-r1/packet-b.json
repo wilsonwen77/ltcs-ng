@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-batch12-r1-b",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-batch12-r1-b",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "batch12-r1-20261023",
+  "controller": {
+    "id": "ltcs-ng-root-controller",
+    "rootSessionId": "wilson-root",
+    "commandChannel": "controller-to-child"
+  },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-b",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "filesystem-no-git",
+    "intent": {
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5"
+    },
+    "policy": {
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6"
+    }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "建 Batch1-2 後端 BFF 服務/端點：機構/系統設定、人員/角色/督導、個案開案/住民入住、床位指派 CRUD；每端點帶租戶 token、fail-closed、去敏鐵規（人員姓名英文亂碼、不漏真名於 URL/log）。共用優先、同規格下最精簡優雅、品質更優。",
+    "nonGoals": [
+      "不建 Batch3-9 業務",
+      "不碰 packages/frontend 程式",
+      "不做請款/薪資/申報"
+    ],
+    "prohibitions": [
+      "不碰正式資料/金流/對外/憑證",
+      "不改架構北極星"
+    ],
+    "stopConditions": [
+      "同一根因連卡三輪",
+      "需改意圖或碰紅線"
+    ]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": [
+      "backend/src/**",
+      "backend/test/**",
+      "backend/package.json",
+      "backend/package-lock.json"
+    ],
+    "forbiddenTargets": [
+      ".env",
+      "infra/production/**",
+      "packages/**",
+      "frontend/**"
+    ],
+    "parentAllowedTargets": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "backend/src/**",
+      "backend/test/**",
+      "backend/package.json",
+      "backend/package-lock.json",
+      "frontend/src/**",
+      "frontend/test/**",
+      "frontend/package.json",
+      "frontend/package-lock.json",
+      "reliability/**",
+      "packages/**",
+      "infra/**",
+      "prisma/schema.prisma",
+      "prisma/migrations/**",
+      "scripts/**",
+      "tests/**",
+      "docs/**",
+      "package.json",
+      "package-lock.json",
+      "acceptance.*.manifest.json"
+    ],
+    "writer": "ltcs-ng-worker-b",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    {
+      "id": "B1",
+      "behavior": "機構/人員 CRUD 端點：建檔+read+search 綠；帶租戶 token、跨租戶不可見",
+      "evidence": "測試輸出 + exit code"
+    },
+    {
+      "id": "B2",
+      "behavior": "個案開案（Patient/EpisodeOfCare/Coverage）、床位指派 CRUD 綠；CMS 等級記錄",
+      "evidence": "測試輸出 + exit code"
+    },
+    {
+      "id": "B3",
+      "behavior": "每端點 fail-closed + 去敏（人員姓名英文亂碼）；allow/deny/dependency 測試齊",
+      "evidence": "allow/deny/dependency 測試 + 故意違規被擋"
+    }
+  ],
+  "state": {
+    "completed": [],
+    "incomplete": [
+      "機構/人員 服務",
+      "個案/床位 服務"
+    ],
+    "blockers": [],
+    "dependencies": [
+      "packages 共用資源（可先用標準 FHIR 型別平行開發，BedAssignment 自訂 profile 待 worker-g）"
+    ],
+    "nextAction": "盤點既有 backend/src 可重用服務層，先建標準型別（Organization/Practitioner/Patient）服務"
+  },
+  "decisions": [],
+  "sources": [
+    {
+      "id": "intent",
+      "path": ".claude/intent/ACTIVE.md",
+      "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5",
+      "required": true,
+      "access": "local"
+    },
+    {
+      "id": "policy",
+      "path": "AGENTS.md",
+      "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6",
+      "required": true,
+      "access": "local"
+    }
+  ],
+  "resources": {
+    "tools": [
+      "node"
+    ],
+    "concurrencyLimit": 6,
+    "retryLimit": 2,
+    "cancellationRoute": "Return to ltcs-ng-root-controller"
+  }
+}

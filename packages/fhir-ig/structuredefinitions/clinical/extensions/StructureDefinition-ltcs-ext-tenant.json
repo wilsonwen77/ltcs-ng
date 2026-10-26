@@ -1,0 +1,157 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-ext-tenant",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant",
+  "version": "0.1.0",
+  "name": "LtcsExtTenant",
+  "title": "LTCS-NG 租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "context": [
+    {
+      "type": "element",
+      "expression": "Organization"
+    },
+    {
+      "type": "element",
+      "expression": "Location"
+    },
+    {
+      "type": "element",
+      "expression": "Practitioner"
+    },
+    {
+      "type": "element",
+      "expression": "PractitionerRole"
+    },
+    {
+      "type": "element",
+      "expression": "Patient"
+    },
+    {
+      "type": "element",
+      "expression": "RelatedPerson"
+    },
+    {
+      "type": "element",
+      "expression": "EpisodeOfCare"
+    },
+    {
+      "type": "element",
+      "expression": "Coverage"
+    },
+    {
+      "type": "element",
+      "expression": "Observation"
+    },
+    {
+      "type": "element",
+      "expression": "Procedure"
+    },
+    {
+      "type": "element",
+      "expression": "MedicationRequest"
+    },
+    {
+      "type": "element",
+      "expression": "MedicationAdministration"
+    },
+    {
+      "type": "element",
+      "expression": "NutritionOrder"
+    },
+    {
+      "type": "element",
+      "expression": "DocumentReference"
+    },
+    {
+      "type": "element",
+      "expression": "DiagnosticReport"
+    },
+    {
+      "type": "element",
+      "expression": "Measure"
+    },
+    {
+      "type": "element",
+      "expression": "MeasureReport"
+    },
+    {
+      "type": "element",
+      "expression": "CarePlan"
+    },
+    {
+      "type": "element",
+      "expression": "CareTeam"
+    },
+    {
+      "type": "element",
+      "expression": "Goal"
+    },
+    {
+      "type": "element",
+      "expression": "Task"
+    },
+    {
+      "type": "element",
+      "expression": "Schedule"
+    },
+    {
+      "type": "element",
+      "expression": "Slot"
+    },
+    {
+      "type": "element",
+      "expression": "Appointment"
+    },
+    {
+      "type": "element",
+      "expression": "Communication"
+    }
+  ],
+  "description": "共用 extension：租戶隔離鍵（與伺服器 partition 對齊；顯式標記）。",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "string"
+          }
+        ]
+      }
+    ]
+  }
+}

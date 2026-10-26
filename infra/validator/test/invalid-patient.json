@@ -1,0 +1,5 @@
+{
+  "resourceType": "Patient",
+  "gender": "not-a-real-code",
+  "birthDate": "not-a-date"
+}

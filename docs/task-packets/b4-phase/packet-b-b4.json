@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-b4-b",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-b4-b",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "b4-phase-20261023",
+  "controller": { "id": "ltcs-ng-root-controller", "rootSessionId": "wilson-root", "commandChannel": "controller-to-child" },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-b",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "filesystem-no-git",
+    "intent": { "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5" },
+    "policy": { "path": "AGENTS.md", "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6" }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "起 Batch4 照護計畫後端：CarePlan/CareTeam/Goal/Task CRUD，綁個案(EpisodeOfCare)與照護團隊(Practitioner)；帶租戶 token、fail-closed、去敏(人員姓名英碼)；重用既有通用 FhirController/WritePipeline，不重造。REQUIRE_HAPI 骨架交 Lane-I 跑。",
+    "nonGoals": ["不建 Batch5-9", "不碰 packages/frontend/reliability", "不做請款/薪資/派班實際執行"],
+    "prohibitions": ["不碰正式資料/金流/對外", "不改架構北極星"],
+    "stopConditions": ["同一根因連卡三輪", "需改意圖或碰紅線"]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": ["backend/src/**", "backend/test/**"],
+    "forbiddenTargets": [".env", "infra/production/**", "packages/**", "frontend/**", "reliability/**"],
+    "parentAllowedTargets": ["AGENTS.md","CLAUDE.md","backend/src/**","backend/test/**","backend/package.json","backend/package-lock.json","frontend/src/**","frontend/test/**","frontend/package.json","frontend/package-lock.json","reliability/**","packages/**","infra/**","prisma/schema.prisma","prisma/migrations/**","scripts/**","tests/**","docs/**","package.json","package-lock.json","acceptance.*.manifest.json"],
+    "writer": "ltcs-ng-worker-b",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    { "id": "BB4-1", "behavior": "CarePlan/CareTeam/Goal/Task CRUD 綁個案；租戶 token、跨租戶不可見", "evidence": "測試輸出 + exit code" },
+    { "id": "BB4-2", "behavior": "fail-closed + 去敏(人員英碼) + allow/deny/dependency + 故意違規被擋", "evidence": "allow/deny/dependency + 故意違規" },
+    { "id": "BB4-3", "behavior": "REQUIRE_HAPI 整合骨架(交 Lane-I 網內跑；本機真 skip 非假綠)", "evidence": "itHapi + skip 標記" }
+  ],
+  "state": { "completed": [], "incomplete": ["CarePlan/CareTeam/Goal/Task CRUD","去敏+授權測試","REQUIRE_HAPI 骨架"], "blockers": [], "dependencies": ["Batch1-2/3 個案/評估(已建)","packages 照護計畫 profile(worker-g；可先用標準型別平行)"], "nextAction": "重用既有 FhirController，先建標準 CarePlan/CareTeam CRUD" },
+  "decisions": [],
+  "sources": [
+    { "id": "intent", "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5", "required": true, "access": "local" },
+    { "id": "policy", "path": "AGENTS.md", "sha256": "405fdaf5a29061244947c6260150fa401552c5e5fa7a07411845a27a043a16c6", "required": true, "access": "local" }
+  ],
+  "resources": { "tools": ["node"], "concurrencyLimit": 6, "retryLimit": 2, "cancellationRoute": "Return to ltcs-ng-root-controller" }
+}

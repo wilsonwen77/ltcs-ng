@@ -1,0 +1,74 @@
+{
+  "$comment": "LTCS-NG P0 PoC — Conformance 基線鎖定檔 (Codex P0 必補 #1)。此檔凍結 FHIR IG 套件版本，作為 CapabilityStatement/SearchParameter/遷移契約的單一事實來源。變更須更新版次並記 supersededBy。",
+  "lockfileVersion": 1,
+  "generatedAt": "2026-10-22T10:00:00+08:00",
+  "project": "ltcs-ng",
+  "stage": "P0-PoC",
+  "fhirVersion": "4.0.1",
+  "fhirVersionName": "R4",
+  "registry": "https://packages.fhir.org",
+  "packages": [
+    {
+      "name": "hl7.fhir.r4.core",
+      "version": "4.0.1",
+      "role": "base-spec",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.fhir.r4.core/4.0.1",
+      "sha256": "TODO-fill-after-download",
+      "status": "pinned"
+    },
+    {
+      "name": "tw.gov.mohw.twcore",
+      "version": "1.0.0",
+      "role": "national-base-profile",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/tw.gov.mohw.twcore/1.0.0",
+      "sha256": "TODO-fill-after-download",
+      "status": "pinned",
+      "notes": "衛福部 TW Core。SPEC-BASELINE 關鍵決策 2。"
+    },
+    {
+      "name": "tw.iii.ltc",
+      "version": "1.1.0",
+      "role": "domain-ig-long-term-care",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/tw.iii.ltc/1.1.0",
+      "sha256": "TODO-fill-after-download",
+      "status": "blocked-not-on-public-registry",
+      "registryProbe2026-10-22": "https://packages.fhir.org/tw.iii.ltc/1.1.0 回 HTTP 404",
+      "notes": "資策會 TW 長照 IG。實測 2026-10-22：公開 registry 回 404，印證 SPEC-BASELINE 🔴『TW LTC IG 生產開放時程未定』。P0 PoC 須以本機 tarball 載入；在取得官方 tarball 前，此套件的 profile 驗證標 TODO，不得宣稱已套用。"
+    },
+    {
+      "name": "hl7.fhir.uv.sdc",
+      "version": "3.0.0",
+      "role": "structured-data-capture",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.fhir.uv.sdc/3.0.0",
+      "sha256": "TODO-fill-after-download",
+      "status": "pinned-pending-confirm",
+      "notes": "SDC 用於 Questionnaire/QuestionnaireResponse 評估表單。版本須對照 tw.iii.ltc 的 dependsOn 樹確認；若 TW IG 綁不同 SDC 版本，以 TW IG 相依為準並更新本列。"
+    },
+    {
+      "name": "hl7.fhir.uv.extensions.r4",
+      "version": "5.1.0",
+      "role": "cross-version-extensions",
+      "required": true,
+      "fhirVersion": "4.0.1",
+      "source": "https://packages.fhir.org/hl7.fhir.uv.extensions.r4/5.1.0",
+      "sha256": "TODO-fill-after-download",
+      "status": "pinned-pending-confirm",
+      "notes": "HL7 跨版本 Extensions 套件 (R4 變體)。版本須對照 twcore/tw.iii.ltc 相依樹確認。"
+    }
+  ],
+  "integrity": {
+    "method": "sha256-of-package-tgz",
+    "status": "TODO",
+    "howToFill": "對每個套件下載 .tgz 後執行：sha256sum <pkg>.tgz，將結果填入對應 sha256 欄。或用 HAPI package loader 匯入後，從 npm-registry 快取讀取 integrity。未填 hash 前，本檔為版本鎖定(version-pin)，尚非完整 integrity 鎖定。",
+    "verified": false
+  },
+  "supersededBy": null
+}

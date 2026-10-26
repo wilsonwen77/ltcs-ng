@@ -1,0 +1,208 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-Incident",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/Incident",
+  "version": "0.1.0",
+  "name": "Incident",
+  "title": "LTCS-NG 意外事件 (Basic profile)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Basic",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Basic",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "description": "⚠️ VENDOR CUSTOM / 非標準但可攜 (Basic+extension, Wilson 2026-10-23 定案)。長照意外/事故主檔（事件別→通報義務→送件→受理）。 以 R4 Basic 承載：Basic.code 固定判別碼、欄位以 extension 承載。商業規則（薪資/庫存/人力比計算）不由本定義驗證。對外交換：無直接標準對應；對外僅以去識別 Communication/AuditEvent 摘要，或不輸出。。",
+  "purpose": "非臨床營運資料以可攜 Basic+extension 納入同一 FHIR store。External exchange: 無直接標準對應；對外僅以去識別 Communication/AuditEvent 摘要，或不輸出。",
+  "differential": {
+    "element": [
+      {
+        "id": "Basic",
+        "path": "Basic",
+        "short": "意外事件",
+        "definition": "長照意外/事故主檔（事件別→通報義務→送件→受理）。（Basic+extension profile）"
+      },
+      {
+        "id": "Basic.code",
+        "path": "Basic.code",
+        "min": 1,
+        "max": "1",
+        "short": "資源型別判別 (vendor entity discriminator)",
+        "patternCodeableConcept": {
+          "coding": [
+            {
+              "system": "https://fhir.ltcs-ng.tw/CodeSystem/basic-resource-type",
+              "code": "Incident"
+            }
+          ]
+        }
+      },
+      {
+        "id": "Basic.extension",
+        "path": "Basic.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Basic.extension:tenant",
+        "path": "Basic.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵 (tenant)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:subject",
+        "path": "Basic.extension",
+        "sliceName": "subject",
+        "short": "住民",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-subject"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:category",
+        "path": "Basic.extension",
+        "sliceName": "category",
+        "short": "事件別（老人保護/重大變故/個資事故…）",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-category"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:occurredAt",
+        "path": "Basic.extension",
+        "sliceName": "occurredAt",
+        "short": "發生時間",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-occurredAt"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:discoveredAt",
+        "path": "Basic.extension",
+        "sliceName": "discoveredAt",
+        "short": "發現時間（期限起算）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-discoveredAt"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:severity",
+        "path": "Basic.extension",
+        "sliceName": "severity",
+        "short": "嚴重度",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-severity"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:status",
+        "path": "Basic.extension",
+        "sliceName": "status",
+        "short": "open | reported | closed",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-status"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:description",
+        "path": "Basic.extension",
+        "sliceName": "description",
+        "short": "事件描述",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-description"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Basic.extension:obligation",
+        "path": "Basic.extension",
+        "sliceName": "obligation",
+        "short": "衍生的通報義務",
+        "min": 0,
+        "max": "*",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/Incident-obligation"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

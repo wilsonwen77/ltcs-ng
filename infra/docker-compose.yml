@@ -1,0 +1,167 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: ltcsng-pg
+    environment:
+      POSTGRES_USER: hapi
+      POSTGRES_PASSWORD: hapi
+      POSTGRES_DB: hapi
+    # 不對外映射主機埠：HAPI 走 docker 內網 postgres:5432 連庫，
+    # 無需主機埠；且主機 5432/15432 皆已被其他服務佔用。
+    # 如需本機直連除錯，解除下方註解並挑一個未佔用的主機埠。
+    # ports:
+    #   - "15432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hapi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  hapi-fhir:
+    # S2 切換：自建 image（含 LtcsngAuthorizationInterceptor）。回滾改回 hapiproject/hapi:v7.4.0@sha256:f34b41f5002665f384cf344da2d8e653025bd095aa37aa6f5a9d6dc0dac75684
+    image: ltcsng-hapi-auth:v7.4.0-0.1.0
+    container_name: ltcsng-hapi
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    environment:
+      # Gate5：啟用攔截器（image 已含 jar）+ SMART 授權設定（接內網 Keycloak）
+      # 兩攔截器（逗號分隔）：授權+patient compartment 深掃 guard；patient-scope 搜尋窄化（Gate5 §7）。
+      hapi.fhir.custom-interceptor-classes: com.ltcsng.fhir.LtcsngAuthorizationInterceptor,com.ltcsng.fhir.LtcsngSearchNarrowingInterceptor
+      LTCSNG_SMART_ISSUER: http://keycloak:8080/realms/ltcsng
+      LTCSNG_SMART_JWKS_URI: http://keycloak:8080/realms/ltcsng/protocol/openid-connect/certs
+      LTCSNG_SMART_AUDIENCE: ltcsng-fhir
+      LTCSNG_SMART_TENANT_CLAIM: tenant
+      # 租戶隔離自足：搜尋/唯一以 partition 為界
+      hapi.fhir.partitioning.include_partition_in_search_hashes: "true"
+      # Gate6（Wilson 裁 A）：停用 HAPI 原生 bulk export——partitioning×bulk 互斥(job 寫 Binary 無 partition→hang)＝known 限制；
+      # 實際匯出走 BFF 中介(C)、已證租戶綁定正向(supervisorA→僅A)。native 關閉＝不留會 hang/未綁定的原生出口。
+      hapi.fhir.bulk_export_enabled: "false"
+      spring.datasource.url: jdbc:postgresql://postgres:5432/hapi
+      spring.datasource.username: hapi
+      spring.datasource.password: hapi
+      spring.datasource.driverClassName: org.postgresql.Driver
+      hapi.fhir.fhir_version: R4
+      # 地基修正：明確指定 HAPI Postgres dialect，否則寫入時 Hibernate 產出
+      # `select next value for seq_resource_id`(非 Postgres 語法)→寫入 500。
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgres94Dialect
+      # ADR-002：HAPI 原生多租戶(partitioning)做伺服器層租戶隔離。
+      hapi.fhir.partitioning.allow_references_across_partitions: "false"
+      hapi.fhir.partitioning.tenant_identification_strategy: "URL_BASED"
+    # 🔒 Gate1 真關閉(2026-10-23 Wilson「8081 裁 B，等全綠」)：HAPI 不再對 host/LAN 暴露任何主機埠。
+    # 全綠後(199 passed/0 failed、flags B 讀 A 乾淨 403、無跨租戶洩漏)移除 127.0.0.1:8081:8080。
+    # HAPI 僅限 docker 內網(infra_default)，只有 BFF 能連 http://hapi-fhir:8080；
+    # 匿名從主機/LAN 連 8081 一律 connection refused ＝ 無任何未認證外部入口。
+    # 回滾：還原下方 ports 區塊即恢復本機 8081 直連除錯口。
+    # ports:
+    #   - "127.0.0.1:8081:8080"
+    expose:
+      - "8080"
+
+  redis:
+    image: redis:7
+    container_name: ltcsng-redis
+    # Gate#7 durable：開啟 AOF 持久化，Redis 當機/斷電不丟佇列(BullMQ)。
+    # 預設 appendonly=no 僅 RDB 快照；AOF 每秒 fsync，重啟後重放還原。
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      # 主機 6379 被原生 Windows Redis 佔用→對外 16379；僅綁 127.0.0.1(非 LAN)，
+      # 佇列面(BullMQ)不對區網暴露。內網服務仍走 redis:6379 不受影響。
+      - "127.0.0.1:16379:6379"
+    volumes:
+      # 持久化 /data(RDB + AOF appendonlydir)，容器重建不丟。
+      - redisdata:/data
+
+  # Gate5 SMART 授權伺服器（ADR-002 成熟授權層）。dev 模式、僅本機 loopback、內網 infra_default。
+  # HAPI 攔截器走內網 http://keycloak:8080 取 issuer/JWKS。正式化：固定 digest + 外部 DB + start(非 dev)。
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0
+    container_name: ltcsng-keycloak
+    command: ["start-dev", "--http-port=8080"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ltcsng-dev-admin   # dev-only，正式走 secret
+      KC_HEALTH_ENABLED: "true"
+      # 固定 issuer＝內網 URL，否則 token iss 隨存取主機變、HAPI 攔截器 iss 比對全 401。
+      KC_HOSTNAME: http://keycloak:8080
+    ports:
+      # 僅綁 127.0.0.1（非 LAN），對外邊界比照 HAPI；對外 8082→容器 8080。
+      - "127.0.0.1:8082:8080"
+    volumes:
+      # 持久化 dev H2（realm/client 設定），容器重建不丟。正式改外部 DB。
+      - keycloakdata:/opt/keycloak/data
+
+  # 業務 BFF（NestJS，Lane-B）。S4：併入 infra_default 內網、出站走 Keycloak token→HAPI。
+  ltcsng-bff:
+    build:
+      context: ../backend          # 預設 target=runner（serving）；整合測試另用 --target test
+    container_name: ltcsng-bff
+    depends_on:
+      postgres:
+        condition: service_healthy
+      hapi-fhir:
+        condition: service_started  # HAPI distroless 無 compose healthcheck，用 started；bff REQUIRE_HAPI 自retry
+      keycloak:
+        condition: service_started
+    environment:
+      NODE_ENV: development          # P0 無 RS256/JWKS，production 會被 C-1 守門拒啟
+      PORT: "3001"
+      # 出站：內網 HAPI + Keycloak 逐租戶 client_credentials
+      FHIR_BASE_URL: http://hapi-fhir:8080/fhir
+      FHIR_OUTBOUND_AUTH_ENABLED: "true"
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/ltcsng/protocol/openid-connect/token
+      FHIR_TOKEN_AUDIENCE: ltcsng-fhir
+      SMART_AUDIENCE: ltcsng-fhir
+      FHIR_CLIENT_ID_A: ltcsng-a
+      FHIR_CLIENT_ID_B: ltcsng-b
+      # 去敏姓名拒絕清單（dev CSV；正式依去敏鐵規擴充）
+      DEID_NAME_DENYLIST: "王,李,陳,林,張,黃,吳,劉,蔡,楊"
+    env_file:
+      - ./secrets/bff.env            # 機密（client secret、DEID_SALT）；不入 yaml/原始碼
+    ports:
+      - "127.0.0.1:8083:3001"        # 僅 loopback
+
+  # 智能化 OCR worker（Lane-I）。BullMQ 佇列消費者，比照 Redis 7 + AOF 可靠性模式；
+  # 純消費者、無對外主機埠。金鑰只從 infra/.env（gitignored）或 host env 的 GEMINI_API_KEY 帶入，
+  # 絕不寫進此 yaml / repo。月度成本硬閘 US$20（Wilson 2026-10-26 紅線）。
+  # scaffold/安全階段預設 OCR_PROVIDER=stub；控制中樞填金鑰並改 gemini 後才走真 API。
+  # M3：成本帳本**專用** Redis（appendfsync always＝每寫即 fsync、零遺失硬保證），
+  # 與 BullMQ 佇列用的共用 redis 隔離——不改共用 redis 設定、不拖累其效能。純內網、無對外埠。
+  ocr-cost-redis:
+    image: redis:7
+    container_name: ltcsng-ocr-cost-redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    volumes:
+      - ocrcostdata:/data
+    expose:
+      - "6379"
+
+  ltcsng-ocr-worker:
+    build:
+      context: ./ocr-worker
+    container_name: ltcsng-ocr-worker
+    depends_on:
+      redis:
+        condition: service_started
+      ocr-cost-redis:
+        condition: service_started
+    environment:
+      REDIS_URL: redis://redis:6379                    # BullMQ 佇列（共用 redis）
+      OCR_COST_REDIS_URL: redis://ocr-cost-redis:6379  # 成本帳本（獨立 always-fsync 實例）
+      OCR_QUEUE_NAME: ocr-jobs
+      OCR_CONCURRENCY: "2"
+      OCR_MONTHLY_LIMIT_USD: "20"            # 金流硬閘；達到即 fail-closed、不靜默超支
+      OCR_PROVIDER: ${OCR_PROVIDER:-stub}    # 預設 stub（無金鑰可跑）
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}    # 無預設、不落 yaml；控制中樞放 infra/.env
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  keycloakdata:
+  ocrcostdata:

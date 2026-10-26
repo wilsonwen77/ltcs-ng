@@ -1,0 +1,129 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsHandoff",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsHandoff",
+  "version": "0.1.0",
+  "name": "LtcsHandoff",
+  "title": "LTCS-NG 交班",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Communication",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Communication",
+  "derivation": "constraint",
+  "description": "班別交接/事務交班紀錄；status 綁 event-status 子集。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Communication；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Communication",
+        "path": "Communication",
+        "short": "交班",
+        "definition": "班別交接/事務交班紀錄；status 綁 event-status 子集。"
+      },
+      {
+        "id": "Communication.extension",
+        "path": "Communication.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Communication.extension:care-setting",
+        "path": "Communication.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Communication.extension:tenant",
+        "path": "Communication.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Communication.status",
+        "path": "Communication.status",
+        "short": "狀態",
+        "min": 1,
+        "max": "1",
+        "binding": {
+          "strength": "required",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/LtcsHandoffStatus"
+        }
+      },
+      {
+        "id": "Communication.subject",
+        "path": "Communication.subject",
+        "short": "住民/個案",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Communication.recipient",
+        "path": "Communication.recipient",
+        "short": "接班者",
+        "max": "*",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitioner",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitionerRole"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Communication.sender",
+        "path": "Communication.sender",
+        "short": "交班者",
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitioner",
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPractitionerRole"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

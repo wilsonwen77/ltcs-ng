@@ -1,0 +1,108 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsDocumentReference",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsDocumentReference",
+  "version": "0.1.0",
+  "name": "LtcsDocumentReference",
+  "title": "LTCS-NG 文件參照",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-24",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "DocumentReference",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/DocumentReference",
+  "derivation": "constraint",
+  "description": "個案相關文件/上傳(支審上傳、同意書、掃描件)；subject→個案、status(R4 document-reference-status)、content.attachment 必填(1..1，R4 允許無 data/url)。type 不新增本地 binding(仍繼承 R4 preferred binding，LOINC 文件碼)=殘留，不捏造。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 DocumentReference；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "DocumentReference",
+        "path": "DocumentReference",
+        "short": "文件參照",
+        "definition": "個案相關文件/上傳(支審上傳、同意書、掃描件)；subject→個案、status(R4 document-reference-status)、content.attachment 必填(1..1，R4 允許無 data/url)。type 不新增本地 binding(仍繼承 R4 preferred binding，LOINC 文件碼)=殘留，不捏造。"
+      },
+      {
+        "id": "DocumentReference.extension",
+        "path": "DocumentReference.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "DocumentReference.extension:care-setting",
+        "path": "DocumentReference.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DocumentReference.extension:tenant",
+        "path": "DocumentReference.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DocumentReference.status",
+        "path": "DocumentReference.status",
+        "short": "狀態(R4 document-reference-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "DocumentReference.type",
+        "path": "DocumentReference.type",
+        "short": "文件類別(不新增本地 binding，繼承 R4 preferred/LOINC)=殘留，不捏造"
+      },
+      {
+        "id": "DocumentReference.subject",
+        "path": "DocumentReference.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "DocumentReference.content.attachment",
+        "path": "DocumentReference.content.attachment",
+        "short": "文件內容(附件)",
+        "min": 1,
+        "max": "1"
+      }
+    ]
+  }
+}
