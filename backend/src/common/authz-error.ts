@@ -21,6 +21,9 @@ export enum AuthzCode {
   CROSS_PATIENT = 'LTCS-AUTHZ-014-CROSS-PATIENT',
   PATIENT_SCOPE_UNBOUNDED = 'LTCS-AUTHZ-015-PATIENT-SCOPE-UNBOUNDED',
   CSRF_ORIGIN_REJECTED = 'LTCS-AUTHZ-016-CSRF-ORIGIN-REJECTED',
+  // 交易 Bundle 形狀違規(非純新建 POST、夾帶 client id、使用 conditional)——fail-closed，
+  // 確保 HAPI 必新建、回應 location 必為本次交易所建的新 id(配合 HAPI 層 B1 攔截器 per-entry 歸屬 enforce)。
+  BUNDLE_SHAPE_REJECTED = 'LTCS-AUTHZ-017-BUNDLE-SHAPE-REJECTED',
 }
 
 /** fail-closed：所有授權失敗統一 403，帶穩定 code (依任務要求「缺關鍵一律 403」)。 */

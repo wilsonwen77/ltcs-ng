@@ -8,6 +8,7 @@ import { scopesAllow, hasPatientScope } from '../auth/scope';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
+import { assertOnlyNewPostEntries } from './careplan-bundle-shape';
 
 /**
  * 照顧計畫聚合端點契約（worker-b；供 frontend 對齊）。皆部分資源(免帶 resourceType)。
@@ -26,13 +27,23 @@ interface CarePlanCaseBody {
  * 單一 POST /careplan/case → FHIR transaction Bundle(HAPI 原子、urn:uuid 內部參照)一次建立
  *   CarePlan + Goal[] + Task[] + CareTeam，CarePlan.goal/activity→Goal/Task、careTeam→CareTeam 以 urn 連結；
  *   全成功或整體回滾(杜絕部分失敗留孤兒＝臨床資料不一致)。
- * 安全：沿用既有 WritePipeline(去識別人員英碼 + 蓋租戶 + patient-compartment/patient-scope)；
- *   subject 個案須在呼叫者可及範圍(patient-scope token 的 launch 必＝caseId，否則整筆 CROSS_PATIENT 拒)；
- *   出口租戶複驗整份回應；Idempotency-Key 原子去重(重放只落一套)。不新鑄碼(FHIR 標準 active/plan/requested/order)。
+ * 安全(Stage 2＝改走成熟層)：
+ *   - 交易前：沿用既有 WritePipeline(去識別人員英碼 + 蓋租戶 + patient-scope 綁 launch patient)；
+ *     patient-scope token 的 launch 必＝caseId，否則整筆 CROSS_PATIENT 拒、零落地。
+ *   - Bundle 形狀：assertOnlyNewPostEntries 強制「只新建」(純 POST、無 client id、無 conditional)，
+ *     使 HAPI 必新建、回應 location 必為本次交易所建的新 id(結構性關 cp4 Major1)。
+ *   - per-entry compartment/租戶/歸屬(provenance)的「落地前」enforce 交由 HAPI 層 B1 攔截器
+ *     (TenantProvenanceGuard)負責(成熟層、pre-commit)；BFF 不再往上堆手刻事後逐筆讀回驗(打地鼠根因)。
+ *   - 出口：對交易回應做「單次」租戶 + (patient-scope 時)病人授權複驗，作為輕量 defense-in-depth
+ *     (擋 inline 回應裡的跨租戶/跨病人資源)；非逐筆讀回。
+ *   原子性：transaction 全成功或整體回滾。不新鑄碼(FHIR 標準 active/plan/requested/order)。不做冪等(規格核心＝原子性)。
  */
 @Controller('careplan')
 @UseGuards(SmartAuthGuard)
 export class CarePlanController {
+  /** 本端點允許建立的型別白名單(形狀約束用)：杜絕巢狀 Bundle/非預期資源混入交易。 */
+  private static readonly ALLOWED_TYPES: ReadonlySet<string> = new Set(['CarePlan', 'Goal', 'Task', 'CareTeam']);
+
   constructor(
     @Inject(FHIR_CLIENT) private readonly fhir: IFhirClient,
     private readonly tenantAuthz: TenantAuthzService,
@@ -70,11 +81,51 @@ export class CarePlanController {
     if (Array.isArray(body?.teamIds) && body!.teamIds.length > 0) this.requireCreate(ctx, 'CareTeam');
 
     // subject＝既有個案 literal 參照(非 urn；Patient 已存在)。reference 白名單(prepare)會擋非法 caseId。
-    const subjectRef = { reference: `Patient/${caseId}` };
+    // 建交易 Bundle entries(抽成 seam：供接線突變測試注入 malformed entry，驗 guard 確實在交易前把關)。
+    const entries = this.buildTransactionEntries(ctx, caseId, body);
 
+    // 🔴 Stage 2 Bundle 形狀約束(fail-closed，交易前)：type-level 純 POST、拒 client id/conditional/實例 url、
+    //    型別白名單。確保 HAPI 必新建、回應 status 必 201、location 必為本次所建新 id(結構性關 cp4 Major1)。
+    assertOnlyNewPostEntries(entries, CarePlanController.ALLOWED_TYPES);
+    // 請求「逐位置型別」契約——用於核對交易回應(entry 與 request 同序、同數、同型別，FHIR R4)。
+    const expectedTypes = entries.map((e) => String((e.resource as Record<string, unknown>).resourceType));
+
+    const bundle: FhirResource = { resourceType: 'Bundle', type: 'transaction', entry: entries } as unknown as FhirResource;
+
+    const patientScoped = hasPatientScope(ctx.scopes);
+    // 交易執行 (HAPI 原子：全成功或整體回滾)。per-entry compartment/租戶/歸屬 pre-commit enforce 由
+    // HAPI 層 B1 攔截器(TenantProvenanceGuard)負責；此處不再逐筆讀回手刻驗。
+    const response = await this.fhir.transaction(ctx.tenant, bundle);
+    // 出口「單次」複驗整份回應(輕量 defense-in-depth)：擋 inline 回應裡的跨租戶/跨病人資源。
+    // location-only 回應無 inline 資源 → 為 no-op(此時 per-entry 保證全由 B1 提供)。
+    this.tenantAuthz.enforce(response, ctx.tenant);
+    if (patientScoped) this.tenantAuthz.enforcePatientScope(response, ctx.patient as string);
+
+    // 回傳 id 由交易回應「逐位置契約」萃取(不讀 DB)：數量/順序/型別須與請求一致、每筆 status 嚴格 201、
+    // location=型別一致的 Type/id、inline(若有)型別與 id 須與 location 一致。任一不符 → 503、零外送。
+    // 信任 B1 的 per-entry 歸屬 pre-commit enforce；BFF 僅做「回應契約」驗證、不再 read-after-write。
+    const { carePlanId, goalIds, taskIds, careTeamIds, resources } = this.collectCreated(response, expectedTypes);
+    res.status(201);
+    return {
+      created: true,
+      caseId,
+      carePlanId,
+      goalIds,
+      taskIds,
+      careTeamId: careTeamIds[0],
+      resources, // 交易回應內的資源(inline 則帶回；location-only 則為 {resourceType,id} stub)
+    };
+  }
+
+  /**
+   * 建交易 Bundle entries(CarePlan+Goal[]+Task[]+CareTeam)，皆綁個案 subject、urn 內部連結於 prep 後附加。
+   * 抽成 protected seam：測試可覆寫以注入 malformed entry，驗 assertOnlyNewPostEntries 確實在交易前把關
+   * (移除 guard 呼叫即轉紅)——關閉 R2-F2「guard 接線假綠」。
+   */
+  protected buildTransactionEntries(ctx: SmartContext, caseId: string, body: CarePlanCaseBody | undefined): Array<Record<string, unknown>> {
+    const subjectRef = { reference: `Patient/${caseId}` };
     // 🔴 Critical(Codex cp)：不用 ifNoneExist 冪等——單一 key 跨 caseId 重用可取他病人計畫、
-    // 且多 Goal/Task 共鍵語意破裂。規格核心＝原子性(全成/全不成)，非冪等。移除冪等，純原子交易;
-    // 需冪等時另以「caseId+per-entry 穩定鍵」增量處理(殘留)。
+    // 且多 Goal/Task 共鍵語意破裂。規格核心＝原子性(全成/全不成)，非冪等。
     const cpUrn = `urn:uuid:${randomUUID()}`;
     const entries: Array<Record<string, unknown>> = [];
 
@@ -116,8 +167,7 @@ export class CarePlanController {
       entries.push(this.entry(careTeamUrn, this.prep(ctx, 'CareTeam', careTeam)));
     }
 
-    // CarePlan：status=active、intent=plan、subject=個案；goal/activity/careTeam 內部 urn 連結於 prep 後附加
-    // (理由同 Task.basedOn：交易內部 urn 非病人參照、不應觸 patient-scope urn 哨兵)。
+    // CarePlan：status=active、intent=plan、subject=個案；goal/activity/careTeam 內部 urn 連結於 prep 後附加。
     const carePlanBase: Record<string, unknown> = { status: 'active', intent: 'plan', subject: subjectRef };
     if (typeof body?.title === 'string' && body.title !== '') carePlanBase.title = body.title;
     const cpPrepared = this.prep(ctx, 'CarePlan', carePlanBase) as Record<string, unknown>;
@@ -125,84 +175,96 @@ export class CarePlanController {
     if (taskUrns.length > 0) cpPrepared.activity = taskUrns.map((u) => ({ reference: { reference: u } }));
     if (careTeamUrn) cpPrepared.careTeam = [{ reference: careTeamUrn }];
     entries.push(this.entry(cpUrn, cpPrepared as unknown as FhirResource));
-
-    const bundle: FhirResource = { resourceType: 'Bundle', type: 'transaction', entry: entries } as unknown as FhirResource;
-
-    const patientScoped = hasPatientScope(ctx.scopes);
-    // 交易執行 (HAPI 原子：全成功或整體回滾)。
-    const response = await this.fhir.transaction(ctx.tenant, bundle);
-    // 出口複驗整份回應：租戶 + (patient-scope 時)病人授權——任一跨租戶/跨病人 → 403，整案不外送。
-    this.tenantAuthz.enforce(response, ctx.tenant);
-    if (patientScoped) this.tenantAuthz.enforcePatientScope(response, ctx.patient as string);
-
-    const { byType, statusByType } = this.collect(response);
-    const cp = byType['CarePlan'];
-    const code = this.statusCode(statusByType['CarePlan'] ?? '');
-    const isNew = code === '201';
-    const isReuse = code === '200';
-    // 嚴格驗交易回應：CarePlan 必須存在、有 id、狀態碼∈{200,201};否則視為未明確成功 → 503(不假綠)。
-    if (!cp || !cp.id || !(isNew || isReuse)) {
-      throw new FhirUnavailableException('careplan transaction response missing or invalid CarePlan');
-    }
-    // 🔴 Major(Codex cp)：不信交易回應 location——**每個回傳 id 一律讀回並驗「型別一致/ id 一致/非
-    // OperationOutcome」+ 租戶 + patient-scope 雙 enforce**(fail-closed);任一不符 → 擲錯、不外送 id。
-    const cpRead = await this.readVerify(ctx, 'CarePlan', cp.id as string, patientScoped);
-    const goalIds = this.refIds(cpRead, 'goal', 'Goal');
-    const taskIds = this.activityTaskIds(cpRead);
-    const careTeamIds = this.refIds(cpRead, 'careTeam', 'CareTeam');
-    const verified: FhirResource[] = [cpRead];
-    for (const gid of goalIds) verified.push(await this.readVerify(ctx, 'Goal', gid, patientScoped));
-    for (const tid of taskIds) verified.push(await this.readVerify(ctx, 'Task', tid, patientScoped));
-    for (const cid of careTeamIds) verified.push(await this.readVerify(ctx, 'CareTeam', cid, patientScoped));
-    res.status(isNew ? 201 : 200);
-    return {
-      created: isNew,
-      caseId,
-      carePlanId: cp.id,
-      goalIds,
-      taskIds,
-      careTeamId: careTeamIds[0],
-      resources: verified, // 皆已讀回+型別/ id 一致+租戶/病人雙驗
-    };
+    return entries;
   }
 
-  /** 讀回並驗證：型別一致 + id 一致 + 非 OperationOutcome + 租戶 + (patient-scope 時)病人授權;否則擲錯。 */
-  private async readVerify(ctx: SmartContext, resourceType: string, id: string, patientScoped: boolean): Promise<FhirResource> {
-    const got = await this.fhir.read(ctx.tenant, resourceType, id);
-    const g = got as Record<string, unknown>;
-    if (g?.resourceType !== resourceType || g?.id !== id) {
-      // not-found(OperationOutcome)/型別或 id 不符 → 不得信 location 回 id。
-      throw new FhirUnavailableException(`careplan read-back ${resourceType}/${id} 型別/ id 不符(got ${String(g?.resourceType)}/${String(g?.id)})`);
-    }
-    this.tenantAuthz.enforce(got, ctx.tenant);
-    if (patientScoped) this.tenantAuthz.enforcePatientScope(got, ctx.patient as string);
-    return got;
+  /** 嚴格 3 位狀態碼('201 Created'→'201')；非字串或非「3 位數後接空白/結尾」→ ''。 */
+  private statusCode(status: unknown): string {
+    if (typeof status !== 'string') return ''; // numeric 201 等非字串 → 不認(回應須為標準 HTTP status 字串)
+    const m = status.trim().match(/^(\d{3})(?:\s|$)/);
+    return m ? m[1] : '';
   }
 
-  /** 從已 enforce 的 CarePlan 之某欄位(goal/careTeam：[{reference}])取指定型別 id。 */
-  private refIds(cp: FhirResource, field: string, resourceType: string): string[] {
-    const arr = (cp as Record<string, unknown>)[field];
-    const out: string[] = [];
-    if (Array.isArray(arr)) {
-      for (const it of arr) {
-        const ref = (it as { reference?: string })?.reference;
-        if (typeof ref === 'string' && ref.startsWith(`${resourceType}/`)) out.push(ref.slice(resourceType.length + 1));
+  /**
+   * 由交易回應依「逐位置契約」萃取本次建立的各型別 id 與資源(不讀 DB)。fail-closed(違反 → 503)：
+   *  - 回應 entry 數量須＝請求 expectedTypes 數量(順序對應，FHIR R4 transaction-response)。
+   *  - 每筆 status 嚴格＝201(非 201，如 200+既有 → 拒，杜絕回舊 id)。
+   *  - location 須為 `Type/id` 且 Type＝該位置 expectedTypes(型別不符 → 拒)。
+   *  - inline resource(若有)其 resourceType 須＝expectedType、id(若有)須＝location id(inline/location 不符 → 拒)。
+   * id 以 location 為權威、型別以 expectedTypes 為權威 → 杜絕「自稱型別/拼接他 location id/缺子資源靜默成功」。
+   */
+  private collectCreated(response: FhirResource, expectedTypes: string[]): {
+    carePlanId?: string;
+    goalIds: string[];
+    taskIds: string[];
+    careTeamIds: string[];
+    resources: FhirResource[];
+  } {
+    // 頂層須為「物件」且為 transaction-response Bundle(非物件/ null/searchset 等皆 fail-closed → 503，不誤認成功)。
+    if (!response || typeof response !== 'object' || Array.isArray(response)) {
+      throw new FhirUnavailableException(`careplan 交易回應非物件(got ${typeof response})`);
+    }
+    const respObj = response as Record<string, unknown>;
+    if (respObj.resourceType !== 'Bundle' || respObj.type !== 'transaction-response') {
+      throw new FhirUnavailableException(
+        `careplan 交易回應非 transaction-response Bundle(got ${String(respObj.resourceType)}/${String(respObj.type)})`,
+      );
+    }
+    const respEntries = this.entriesOf(response);
+    if (respEntries.length !== expectedTypes.length) {
+      throw new FhirUnavailableException(
+        `careplan 交易回應 entry 數不符(expected ${expectedTypes.length}, got ${respEntries.length})`,
+      );
+    }
+    let carePlanId: string | undefined;
+    const goalIds: string[] = [];
+    const taskIds: string[] = [];
+    const careTeamIds: string[] = [];
+    const resources: FhirResource[] = [];
+    for (let i = 0; i < respEntries.length; i++) {
+      const e = respEntries[i];
+      const expected = expectedTypes[i];
+      if (this.statusCode(e?.response?.status) !== '201') {
+        throw new FhirUnavailableException(
+          `careplan 交易回應第 ${i} 筆 status 非 201(got ${String(e?.response?.status)})——非本次新建，拒`,
+        );
       }
-    }
-    return out;
-  }
-
-  /** CarePlan.activity[].reference.reference → Task id (已 enforce 的讀回 CarePlan)。 */
-  private activityTaskIds(cp: FhirResource): string[] {
-    const arr = (cp as Record<string, unknown>).activity;
-    const out: string[] = [];
-    if (Array.isArray(arr)) {
-      for (const a of arr) {
-        const ref = (a as { reference?: { reference?: string } })?.reference?.reference;
-        if (typeof ref === 'string' && ref.startsWith('Task/')) out.push(ref.slice('Task/'.length));
+      // location 須為合法 FHIR `Type/id`(id 符 [A-Za-z0-9-.]{1,64})、Type＝該位置 expectedType。
+      const loc = e?.response?.location;
+      const m = typeof loc === 'string' ? loc.match(/^([A-Za-z]+)\/([A-Za-z0-9.-]{1,64})(?:\/_history\/[^/?#]+)?$/) : null;
+      if (!m || m[1] !== expected) {
+        throw new FhirUnavailableException(
+          `careplan 交易回應第 ${i} 筆 location 型別/格式不符(expected ${expected}, got ${String(loc)})`,
+        );
       }
+      const id = m[2];
+      // inline resource「只要存在」就強制驗：resourceType 必＝expectedType、id(若有)必＝location id。
+      // (缺 resourceType 也拒——杜絕「無型別 inline 跳過一致性檢查」R2-B2 繞過。)
+      const inline = e?.resource;
+      if (inline !== undefined && inline !== null) {
+        const inlineObj = inline as Record<string, unknown>;
+        if (inlineObj.resourceType !== expected || (inlineObj.id !== undefined && inlineObj.id !== id)) {
+          throw new FhirUnavailableException(
+            `careplan 交易回應第 ${i} 筆 inline 與 location 不一致(inline ${String(inlineObj.resourceType)}/${String(inlineObj.id)} vs ${expected}/${id})`,
+          );
+        }
+      }
+      // 回傳資源：inline(已驗型別一致)則帶回並以 location id 為權威補齊；否則 {resourceType,id} stub。
+      resources.push(
+        inline && (inline as Record<string, unknown>).resourceType
+          ? ({ ...(inline as Record<string, unknown>), id } as unknown as FhirResource)
+          : ({ resourceType: expected, id } as FhirResource),
+      );
+      if (expected === 'CarePlan') { if (!carePlanId) carePlanId = id; }
+      else if (expected === 'Goal') goalIds.push(id);
+      else if (expected === 'Task') taskIds.push(id);
+      else if (expected === 'CareTeam') careTeamIds.push(id);
     }
-    return out;
+    if (!carePlanId) {
+      // 請求必含 CarePlan；回應缺 → 契約破裂 → 不假綠。
+      throw new FhirUnavailableException('careplan 交易回應缺 CarePlan 位置');
+    }
+    return { carePlanId, goalIds, taskIds, careTeamIds, resources };
   }
 
   /** 共用寫入管線：去識別(人員姓名英碼) + 蓋租戶(夾帶他租戶→403) + patient-scope/compartment。 */
@@ -219,37 +281,9 @@ export class CarePlanController {
     };
   }
 
-  /** 嚴格取 3 位狀態碼 ('201 Created'→'201')；非「3 位數後接空白/結尾」→ ''。 */
-  private statusCode(status: string): string {
-    const m = status.trim().match(/^(\d{3})(?:\s|$)/);
-    return m ? m[1] : '';
-  }
-
   private entriesOf(bundle: FhirResource): Array<{ resource?: FhirResource; response?: { status?: string; location?: string } }> {
     return Array.isArray((bundle as Record<string, unknown>).entry)
       ? ((bundle as Record<string, unknown>).entry as Array<{ resource?: FhirResource; response?: { status?: string; location?: string } }>)
       : [];
-  }
-
-  /** 收每一型別「最後一筆」資源 + 狀態 (單數型別如 CarePlan/CareTeam 唯一)。 */
-  private collect(bundle: FhirResource): { byType: Record<string, FhirResource>; statusByType: Record<string, string> } {
-    const byType: Record<string, FhirResource> = {};
-    const statusByType: Record<string, string> = {};
-    for (const e of this.entriesOf(bundle)) {
-      const r = e?.resource;
-      const loc = e?.response?.location;
-      let rt = r?.resourceType;
-      let id = r?.id;
-      if ((!rt || !id) && typeof loc === 'string') {
-        const parts = loc.split('/');
-        rt = rt ?? parts[0];
-        id = id ?? parts[1];
-      }
-      if (rt) {
-        byType[rt] = (r && r.resourceType ? r : ({ resourceType: rt, id } as FhirResource));
-        statusByType[rt] = String(e?.response?.status ?? '');
-      }
-    }
-    return { byType, statusByType };
   }
 }
