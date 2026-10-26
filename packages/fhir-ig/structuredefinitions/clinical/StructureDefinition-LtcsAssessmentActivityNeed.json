@@ -7,7 +7,7 @@
   "title": "LTCS-NG 個別化活動需求評估表",
   "status": "draft",
   "experimental": true,
-  "date": "2026-10-24",
+  "date": "2026-10-26",
   "publisher": "LTCS-NG (vendor custom PoC)",
   "fhirVersion": "4.0.1",
   "kind": "resource",

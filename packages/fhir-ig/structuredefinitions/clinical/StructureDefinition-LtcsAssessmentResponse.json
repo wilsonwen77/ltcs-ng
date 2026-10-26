@@ -1,0 +1,131 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsAssessmentResponse",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsAssessmentResponse",
+  "version": "0.1.0",
+  "name": "LtcsAssessmentResponse",
+  "title": "LTCS-NG 評估量表(填答)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-26",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "QuestionnaireResponse",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse",
+  "derivation": "constraint",
+  "description": "評估量表填答結果；questionnaire(canonical→LtcsAssessmentQuestionnaire)、status(R4 questionnaire-response-status)、subject→個案、authored=填答時間、item 須有 linkId。分數彙總另以 Observation(既有 Barthel/CMS/34 量表 profile)表示；二者以 linkId/derivedFrom 關聯(應用層)。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 QuestionnaireResponse；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "QuestionnaireResponse",
+        "path": "QuestionnaireResponse",
+        "short": "評估量表(填答)",
+        "definition": "評估量表填答結果；questionnaire(canonical→LtcsAssessmentQuestionnaire)、status(R4 questionnaire-response-status)、subject→個案、authored=填答時間、item 須有 linkId。分數彙總另以 Observation(既有 Barthel/CMS/34 量表 profile)表示；二者以 linkId/derivedFrom 關聯(應用層)。"
+      },
+      {
+        "id": "QuestionnaireResponse.extension",
+        "path": "QuestionnaireResponse.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "QuestionnaireResponse.extension:care-setting",
+        "path": "QuestionnaireResponse.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "QuestionnaireResponse.extension:tenant",
+        "path": "QuestionnaireResponse.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "QuestionnaireResponse.questionnaire",
+        "path": "QuestionnaireResponse.questionnaire",
+        "short": "對應表單定義(canonical→LtcsAssessmentQuestionnaire)",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "canonical",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsAssessmentQuestionnaire"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "QuestionnaireResponse.status",
+        "path": "QuestionnaireResponse.status",
+        "short": "狀態(R4 questionnaire-response-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "QuestionnaireResponse.subject",
+        "path": "QuestionnaireResponse.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "QuestionnaireResponse.authored",
+        "path": "QuestionnaireResponse.authored",
+        "short": "填答時間",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "QuestionnaireResponse.item",
+        "path": "QuestionnaireResponse.item",
+        "short": "至少一填答項",
+        "min": 1
+      },
+      {
+        "id": "QuestionnaireResponse.item.linkId",
+        "path": "QuestionnaireResponse.item.linkId",
+        "short": "對應題項鍵",
+        "min": 1,
+        "max": "1"
+      }
+    ]
+  }
+}

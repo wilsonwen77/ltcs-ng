@@ -182,7 +182,7 @@ export function validateBarthelInstance(instance: any): { ok: boolean; issues: s
   const want = codeEl?.patternCodeableConcept?.coding?.[0];
   const got = instance.code?.coding?.[0];
   if (want && (got?.system !== want.system || got?.code !== want.code)) issues.push(`Observation.code must be ${want.system}#${want.code}`);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   const valEl = diff.find((e) => e.id === "Observation.value[x]");
   const vks = Object.keys(instance).filter((k) => k.startsWith("value"));
   if (vks.length !== 1 || vks[0] !== "valueInteger") issues.push(`value[x] must be a single valueInteger (got ${vks.join(",") || "none"})`);
@@ -327,11 +327,16 @@ function referenceIssue(ref: any, label: string, wantTargets: string[]): string 
   const hasLogical = idf && typeof idf === "object" && !Array.isArray(idf) && (!isBlank(idf.system) || !isBlank(idf.value));
   if (!literalOk && !hasLogical) return `${label} needs a non-empty literal reference or logical identifier`;
   if (Object.prototype.hasOwnProperty.call(ref, "type") && typeof ref.type !== "string") return `${label}.type must be a string`;
-  if (literalOk && wantTargets.length) {
-    const t = referenceTargetType(ref.reference);
-    if (!wantTargets.includes(t)) return `${label} '${ref.reference}' target ${t || "?"} ∉ ${wantTargets.join("|")}`;
-  } else if (!literalOk && hasLogical && typeof ref.type === "string" && wantTargets.length && !wantTargets.includes(ref.type)) {
-    return `${label} logical type ${ref.type} ∉ ${wantTargets.join("|")}`;
+  const declaredType = typeof ref.type === "string" ? ref.type : "";
+  if (literalOk) {
+    const urlType = referenceTargetType(ref.reference);
+    // R4: when both reference & type present they MUST be consistent (擋 {reference:"Patient/..",type:"Organization"}).
+    if (urlType && declaredType && urlType !== declaredType) return `${label}.reference 型別(${urlType}) 與 .type(${declaredType}) 衝突`;
+    // 有效型別＝URL 可解析者優先，否則採明示 type(非 REST 式絕對 URL 以 .type 表達).
+    const effective = urlType || declaredType;
+    if (wantTargets.length && (!effective || !wantTargets.includes(effective))) return `${label} '${ref.reference}' target ${effective || "?"} ∉ ${wantTargets.join("|")}`;
+  } else if (hasLogical && declaredType && wantTargets.length && !wantTargets.includes(declaredType)) {
+    return `${label} logical type ${declaredType} ∉ ${wantTargets.join("|")}`;
   }
   return null;
 }
@@ -355,7 +360,7 @@ export function validateServiceRecordInstance(instance: any): { ok: boolean; iss
   if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
   { const si = statusMembershipIssue(instance.status, "status", "event-status"); if (si) issues.push(si); }
   if (!hasCode(instance.code)) issues.push(`code required (min 1): a CodeableConcept with coding or text`);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   const perf = singleLegalChoice(instance, "performed", PERFORMED_CHOICES);
   if (!perf.ok) issues.push(`performed[x] required (single legal R4 choice ${PERFORMED_CHOICES.join("|")}; got ${perf.keys.join(",") || "none"})`);
   // 逐筆驗 actor：共用 performerActorIssues(接受相對/絕對 URL 與 R4 邏輯參照，擋空殼/錯 target)。
@@ -381,7 +386,7 @@ export function validateVitalSignInstance(instance: any): { ok: boolean; issues:
     if (!cats.some((c: any) => c?.system === wantCat.system && c?.code === wantCat.code)) issues.push(`category must include ${wantCat.system}#${wantCat.code}`);
   }
   if (!hasCode(instance.code)) issues.push(`code required (min 1): a CodeableConcept with coding or text`);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   // effective[x] required (profile 收緊，對齊 R4 vital-signs 精神)；須為合法 R4 choice 名稱.
   const effEl = diff.find((e) => e.id === "Observation.effective[x]");
   if (effEl && (effEl.min ?? 0) >= 1) {
@@ -417,7 +422,7 @@ export function validateActivityRecordInstance(instance: any): { ok: boolean; is
   if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
   { const si = statusMembershipIssue(instance.status, "status", "observation-status"); if (si) issues.push(si); }
   if (!hasCode(instance.code)) issues.push(`code required (min 1): a CodeableConcept with coding or text`);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   return { ok: issues.length === 0, issues };
 }
 
@@ -469,6 +474,8 @@ const R4_STATUS: Record<string, string[]> = {
   "measurereport-status": ["complete", "pending", "error"],
   "measurereport-type": ["individual", "subject-list", "summary", "data-collection"],
   "diagnostic-report-status": ["registered", "partial", "preliminary", "final", "amended", "corrected", "appended", "cancelled", "entered-in-error", "unknown"],
+  "questionnaire-response-status": ["in-progress", "completed", "amended", "entered-in-error", "stopped"],
+  "medication-statement-status": ["active", "completed", "entered-in-error", "intended", "stopped", "on-hold", "unknown", "not-taken"],
 };
 /** Required code present AND in the R4 value set (absent → required; ∉ set → invalid). */
 function statusMembershipIssue(v: any, label: string, vsName: string): string | null {
@@ -525,7 +532,7 @@ export function validateMedicationRequestInstance(instance: any): { ok: boolean;
   { const si = statusMembershipIssue(instance.status, "status", "medicationrequest-status"); if (si) issues.push(si); }
   { const ii = statusMembershipIssue(instance.intent, "intent", "medicationrequest-intent"); if (ii) issues.push(ii); }
   const mi = medicationIssue(instance); if (mi) issues.push(mi);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   for (const di of (Array.isArray(instance.dosageInstruction) ? instance.dosageInstruction : [])) {
     const r = routeDosageIssue(di?.route, "dosageInstruction.route"); if (r) issues.push(r);
   }
@@ -541,7 +548,7 @@ export function validateMedicationAdministrationInstance(instance: any): { ok: b
   if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
   { const si = statusMembershipIssue(instance.status, "status", "medication-admin-status"); if (si) issues.push(si); }
   const mi = medicationIssue(instance); if (mi) issues.push(mi);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   const eff = singleLegalChoice(instance, "effective", ["effectiveDateTime", "effectivePeriod"]);
   if (!eff.ok) issues.push(`effective[x] required (single legal R4 choice effectiveDateTime|effectivePeriod; got ${eff.keys.join(",") || "none"})`);
   issues.push(...performerActorIssues(Array.isArray(instance.performer) ? instance.performer : [], elementRefTargets(diff, "MedicationAdministration.performer.actor")));
@@ -642,6 +649,52 @@ export function validateOperationalMeasureReportInstance(instance: any): { ok: b
 
 /** ReportType system (diagnostic report category, extensible). */
 const RT_SYSTEM = `${IG.canonicalBase}/CodeSystem/ReportType`;
+/** AssessmentType system (Questionnaire.code is a direct Coding[], not CodeableConcept). */
+const AT_SYSTEM = `${IG.canonicalBase}/CodeSystem/AssessmentType`;
+/** R4 Questionnaire.item.type required binding value set (item-type). */
+const QUESTIONNAIRE_ITEM_TYPES = ["group", "display", "boolean", "decimal", "integer", "date", "dateTime", "time", "string", "text", "url", "choice", "open-choice", "attachment", "reference", "quantity"];
+function codingArrayIndicatorIssue(codings: any, system: string, table: string, label: string): string | null {
+  const arr = Array.isArray(codings) ? codings : (codings && typeof codings === "object" ? [codings] : []);
+  for (const c of arr) { if (c?.system === system && !validateCode(table, c?.code)) return `${label} coding '${c?.code}' claims ${table} system but ∉ ${table}`; }
+  return null;
+}
+
+/** 備料 1/3 Questionnaire $validate (SMOKE)：name/status/subjectType/code(AssessmentType extensible)/item linkId+type. */
+export function validateAssessmentQuestionnaireInstance(instance: any): { ok: boolean; issues: string[] } {
+  const issues: string[] = [];
+  const profile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsAssessmentQuestionnaire.json"));
+  if (instance.resourceType !== "Questionnaire") issues.push(`resourceType=${instance.resourceType}, expected Questionnaire`);
+  if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
+  if (isBlank(instance.name)) issues.push(`name required (non-empty)`);
+  { const si = statusMembershipIssue(instance.status, "status", "publication-status"); if (si) issues.push(si); }
+  if (!Array.isArray(instance.subjectType) || instance.subjectType.length === 0 || !instance.subjectType.every((t: any) => t === "Patient")) issues.push(`subjectType must be [Patient] only (IG 評估對象；profile patternCode 要求每一重複值=Patient)`);
+  const ci = codingArrayIndicatorIssue(instance.code, AT_SYSTEM, "AssessmentType", "code"); if (ci) issues.push(ci);
+  const items = Array.isArray(instance.item) ? instance.item : [];
+  if (items.length === 0) issues.push(`item required (min 1)`);
+  items.forEach((it: any, i: number) => {
+    if (isBlank(it?.linkId)) issues.push(`item[${i}].linkId required`);
+    if (isBlank(it?.type)) issues.push(`item[${i}].type required`);
+    else if (!QUESTIONNAIRE_ITEM_TYPES.includes(it.type)) issues.push(`item[${i}].type '${it.type}' ∉ R4 item-type`);
+  });
+  return { ok: issues.length === 0, issues };
+}
+
+/** 備料 1/3 QuestionnaireResponse $validate (SMOKE)：questionnaire(canonical→Questionnaire)/status/subject→Patient/authored/item linkId. */
+export function validateAssessmentResponseInstance(instance: any): { ok: boolean; issues: string[] } {
+  const issues: string[] = [];
+  const profile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsAssessmentResponse.json"));
+  if (instance.resourceType !== "QuestionnaireResponse") issues.push(`resourceType=${instance.resourceType}, expected QuestionnaireResponse`);
+  if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
+  if (isBlank(instance.questionnaire)) issues.push(`questionnaire required (canonical→LtcsAssessmentQuestionnaire)`);
+  else if (typeof instance.questionnaire !== "string" || referenceTargetType(instance.questionnaire) !== "Questionnaire") issues.push(`questionnaire canonical '${instance.questionnaire}' must resolve to a Questionnaire (→LtcsAssessmentQuestionnaire; 完整 profile 符合=L2)`);
+  { const si = statusMembershipIssue(instance.status, "status", "questionnaire-response-status"); if (si) issues.push(si); }
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
+  if (isBlank(instance.authored)) issues.push(`authored required (non-empty dateTime)`);
+  const items = Array.isArray(instance.item) ? instance.item : [];
+  if (items.length === 0) issues.push(`item required (min 1)`);
+  items.forEach((it: any, i: number) => { if (isBlank(it?.linkId)) issues.push(`item[${i}].linkId required`); });
+  return { ok: issues.length === 0, issues };
+}
 
 /** 健康報告歸檔 DiagnosticReport $validate (SMOKE). */
 export function validateDiagnosticReportInstance(instance: any): { ok: boolean; issues: string[] } {
@@ -652,7 +705,7 @@ export function validateDiagnosticReportInstance(instance: any): { ok: boolean; 
   { const si = statusMembershipIssue(instance.status, "status", "diagnostic-report-status"); if (si) issues.push(si); }
   const ci = topicIndicatorIssue(instance.category, RT_SYSTEM, "ReportType", "category"); if (ci) issues.push(ci); // category 綁 ReportType(extensible)
   if (!hasCode(instance.code)) issues.push(`code required (min 1): a CodeableConcept with coding or text`);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   const eff = singleLegalChoice(instance, "effective", ["effectiveDateTime", "effectivePeriod"]);
   if (!eff.ok) issues.push(`effective[x] required (single legal R4 choice effectiveDateTime|effectivePeriod; got ${eff.keys.join(",") || "none"})`);
   for (const r of (Array.isArray(instance.result) ? instance.result : [])) {
@@ -669,7 +722,7 @@ export function validateDiagnosticObservationInstance(instance: any): { ok: bool
   if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
   { const si = statusMembershipIssue(instance.status, "status", "observation-status"); if (si) issues.push(si); }
   if (!hasCode(instance.code)) issues.push(`code required (min 1): a CodeableConcept with coding or text`);
-  if (!String(instance.subject?.reference ?? "").startsWith("Patient/")) issues.push(`subject.reference must be a Patient/ reference`);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
   const eff = singleLegalChoice(instance, "effective", EFFECTIVE_CHOICES); // Observation.effective[x]=dateTime|Period|Timing|instant(4)
   if (!eff.ok) issues.push(`effective[x] required (single legal R4 choice ${EFFECTIVE_CHOICES.join("|")}; got ${eff.keys.join(",") || "none"})`);
   const vks = Object.keys(instance).filter((k) => k.startsWith("value"));
@@ -679,6 +732,37 @@ export function validateDiagnosticObservationInstance(instance: any): { ok: bool
     if (typeof q !== "object" || q === null || typeof q.value !== "number") issues.push(`valueQuantity must be an object with a numeric .value`);
     else if (q.system !== "http://unitsofmeasure.org" || isBlank(q.code)) issues.push(`valueQuantity must carry UCUM unit (system=http://unitsofmeasure.org + non-blank code)`);
   }
+  return { ok: issues.length === 0, issues };
+}
+
+/** 備料 2/3 MedicationStatement $validate (SMOKE)：status(medication-statement-status)/medication[x]/subject→Patient. */
+export function validateMedicationStatementInstance(instance: any): { ok: boolean; issues: string[] } {
+  const issues: string[] = [];
+  const profile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsMedicationStatement.json"));
+  if (instance.resourceType !== "MedicationStatement") issues.push(`resourceType=${instance.resourceType}, expected MedicationStatement`);
+  if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
+  { const si = statusMembershipIssue(instance.status, "status", "medication-statement-status"); if (si) issues.push(si); }
+  const mi = medicationIssue(instance); if (mi) issues.push(mi);
+  { const subjIssue = referenceIssue(instance.subject, "subject", ["Patient"]); if (subjIssue) issues.push(subjIssue); }
+  return { ok: issues.length === 0, issues };
+}
+
+/** 備料 3/3 AuditEvent $validate (SMOKE)：type(Coding present)/recorded/agent[*].who→人員/source.observer. */
+export function validateAuditEventInstance(instance: any): { ok: boolean; issues: string[] } {
+  const issues: string[] = [];
+  const profile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsAuditEvent.json"));
+  const diff: any[] = profile.differential?.element ?? [];
+  if (instance.resourceType !== "AuditEvent") issues.push(`resourceType=${instance.resourceType}, expected AuditEvent`);
+  if (!(instance.meta?.profile ?? []).includes(profile.url)) issues.push(`meta.profile missing ${profile.url}`);
+  if (!instance.type || typeof instance.type !== "object" || Array.isArray(instance.type) || isBlank(instance.type.code)) issues.push(`type required (R4 Coding with non-blank code)`);
+  if (isBlank(instance.recorded)) issues.push(`recorded required (non-blank instant)`);
+  const agents = Array.isArray(instance.agent) ? instance.agent : [];
+  if (agents.length === 0) issues.push(`agent required (min 1)`);
+  const whoTargets = elementRefTargets(diff, "AuditEvent.agent.who");
+  agents.forEach((a: any, i: number) => { if (a?.who !== undefined) { const wi = referenceIssue(a.who, `agent[${i}].who`, whoTargets); if (wi) issues.push(wi); } });
+  const so = instance.source?.observer;
+  if (!so || typeof so !== "object") issues.push(`source.observer required (1..1 Reference)`);
+  else { const si = referenceIssue(so, "source.observer", []); if (si) issues.push(si); }
   return { ok: issues.length === 0, issues };
 }
 
@@ -1105,7 +1189,66 @@ function run(): number {
   const doLax = doNoVal.resourceType === "Observation" && String(doNoVal.subject?.reference ?? "").startsWith("Patient/");
   log(doReal && doLax === true, "mutation: 缺 value 反例→真驗證器擋、放寬版放行(檢驗 Observation 真鎖)", `real denies=${doReal}, lax passes=${doLax}`);
 
-  console.log(`[term] ${ok ? "ALL PASS" : "FAIL"} (smoke: $lookup/$validate-code/$expand + BedAssignment/Barthel/Transport/ServiceRecord/ActivityRecord/VitalSign/MedicationRequest/MedicationAdministration/NutritionOrder/DocumentReference/QualityMeasure/QualityMeasureReport/OperationalMeasure/OperationalMeasureReport/DiagnosticReport/DiagnosticObservation profile $validate). 完整版=官方 validator/terminology server(需 java，殘留)`);
+  // GB-Q 備料 1/3 評估表單 Questionnaire/QuestionnaireResponse $validate — conformant + 反例 + mutation。
+  const qProfile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsAssessmentQuestionnaire.json"));
+  const atCode = expand("AssessmentType")[0]?.code;
+  const goodQ = { resourceType: "Questionnaire", meta: { profile: [qProfile.url] }, name: "BarthelADL", status: "active", subjectType: ["Patient"], code: [{ system: AT_SYSTEM, code: atCode }], item: [{ linkId: "q1", type: "integer", text: "進食" }] };
+  log(validateAssessmentQuestionnaireInstance(goodQ).ok, "AssessmentQuestionnaire $validate (conformant: name+status+subjectType+code+item)", validateAssessmentQuestionnaireInstance(goodQ).issues.join("; "));
+  { const { name, ...r } = goodQ as any; log(validateAssessmentQuestionnaireInstance(r).ok === false, "AssessmentQuestionnaire $validate denies missing name"); }
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, status: "bogus" }).ok === false, "AssessmentQuestionnaire $validate denies status ∉ R4 publication-status");
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, subjectType: [] }).ok === false, "AssessmentQuestionnaire $validate denies missing subjectType");
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, code: [{ system: AT_SYSTEM, code: "AssessmentType-FAKE" }] }).ok === false, "AssessmentQuestionnaire $validate denies code claims AssessmentType w/ bad code");
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, item: [{ type: "integer" }] }).ok === false, "AssessmentQuestionnaire $validate denies item missing linkId");
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, item: [{ linkId: "q1" }] }).ok === false, "AssessmentQuestionnaire $validate denies item missing type");
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, subjectType: ["Practitioner"] }).ok === false, "AssessmentQuestionnaire $validate denies subjectType without Patient");
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, subjectType: ["Patient", "Practitioner"] }).ok === false, "AssessmentQuestionnaire $validate denies subjectType mixed (須全為 Patient)");
+  log(validateAssessmentQuestionnaireInstance({ ...goodQ, item: [{ linkId: "q1", type: "bogus" }] }).ok === false, "AssessmentQuestionnaire $validate denies item.type ∉ R4 item-type");
+
+  const qrProfile2 = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsAssessmentResponse.json"));
+  const goodQR2 = { resourceType: "QuestionnaireResponse", meta: { profile: [qrProfile2.url] }, questionnaire: "https://fhir.ltcs-ng.tw/Questionnaire/barthel", status: "completed", subject: { reference: "Patient/p1" }, authored: "2026-10-26T09:00:00+08:00", item: [{ linkId: "q1", answer: [{ valueInteger: 10 }] }] };
+  log(validateAssessmentResponseInstance(goodQR2).ok, "AssessmentResponse $validate (conformant: questionnaire+status+subject+authored+item)", validateAssessmentResponseInstance(goodQR2).issues.join("; "));
+  { const { questionnaire, ...r } = goodQR2 as any; log(validateAssessmentResponseInstance(r).ok === false, "AssessmentResponse $validate denies missing questionnaire"); }
+  log(validateAssessmentResponseInstance({ ...goodQR2, questionnaire: "https://fhir.ltcs-ng.tw/Patient/p1" }).ok === false, "AssessmentResponse $validate denies questionnaire canonical → Patient (非 Questionnaire)");
+  log(validateAssessmentResponseInstance({ ...goodQR2, status: "bogus" }).ok === false, "AssessmentResponse $validate denies status ∉ R4 questionnaire-response-status");
+  { const { subject, ...r } = goodQR2 as any; log(validateAssessmentResponseInstance(r).ok === false, "AssessmentResponse $validate denies missing subject"); }
+  { const { authored, ...r } = goodQR2 as any; log(validateAssessmentResponseInstance(r).ok === false, "AssessmentResponse $validate denies missing authored"); }
+  log(validateAssessmentResponseInstance({ ...goodQR2, subject: { reference: "https://fhir.ltcs-ng.tw/Patient/p1" } }).ok, "AssessmentResponse $validate allows absolute-URL Patient subject (共用 referenceIssue)");
+  log(validateAssessmentResponseInstance({ ...goodQR2, subject: { type: "Patient", identifier: { system: "urn:ltcs:case", value: "c1" } } }).ok, "AssessmentResponse $validate allows logical Patient subject");
+  log(validateAssessmentResponseInstance({ ...goodQR2, subject: { reference: "Patient/p1", type: "Organization" } }).ok === false, "AssessmentResponse $validate denies reference/type 衝突 (Patient path + Organization type)");
+  log(validateAssessmentResponseInstance({ ...goodQR2, subject: { reference: "urn:uuid:11111111-1111-1111-1111-111111111111", type: "Patient" } }).ok, "AssessmentResponse $validate allows non-REST URL + type=Patient");
+  log(validateAssessmentResponseInstance({ ...goodQR2, item: [{ answer: [{ valueInteger: 10 }] }] }).ok === false, "AssessmentResponse $validate denies item missing linkId");
+  const qrNoQ = (() => { const { questionnaire, ...r } = goodQR2 as any; return r; })();
+  const qrQReal = validateAssessmentResponseInstance(qrNoQ).ok === false;
+  const qrQLax = qrNoQ.resourceType === "QuestionnaireResponse" && !!qrNoQ.status;
+  log(qrQReal && qrQLax === true, "mutation: 缺 questionnaire 反例→真驗證器擋、放寬版放行(評估填答真鎖)", `real denies=${qrQReal}, lax passes=${qrQLax}`);
+
+  // GB-MS 備料 2/3 MedicationStatement。
+  const msProfile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsMedicationStatement.json"));
+  const goodMS = { resourceType: "MedicationStatement", meta: { profile: [msProfile.url] }, status: "active", medicationCodeableConcept: { text: "降血壓藥" }, subject: { reference: "Patient/p1" } };
+  log(validateMedicationStatementInstance(goodMS).ok, "MedicationStatement $validate (conformant: status+medication+subject)", validateMedicationStatementInstance(goodMS).issues.join("; "));
+  { const { status, ...r } = goodMS as any; log(validateMedicationStatementInstance(r).ok === false, "MedicationStatement $validate denies missing status"); }
+  log(validateMedicationStatementInstance({ ...goodMS, status: "bogus" }).ok === false, "MedicationStatement $validate denies status ∉ R4 medication-statement-status");
+  { const { medicationCodeableConcept, ...r } = goodMS as any; log(validateMedicationStatementInstance(r).ok === false, "MedicationStatement $validate denies missing medication[x]"); }
+  log(validateMedicationStatementInstance({ ...goodMS, medicationCodeableConcept: { coding: [{}] } }).ok === false, "MedicationStatement $validate denies empty medication CodeableConcept");
+  { const { subject, ...r } = goodMS as any; log(validateMedicationStatementInstance(r).ok === false, "MedicationStatement $validate denies missing subject"); }
+  log(validateMedicationStatementInstance({ ...goodMS, subject: { reference: "https://fhir.ltcs-ng.tw/Patient/p1" } }).ok, "MedicationStatement $validate allows absolute-URL Patient subject (共用 referenceIssue)");
+
+  // GB-AE 備料 3/3 AuditEvent。
+  const aeProfile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsAuditEvent.json"));
+  const goodAE = { resourceType: "AuditEvent", meta: { profile: [aeProfile.url] }, type: { system: "http://dicom.nema.org/resources/ontology/DCM", code: "110100" }, recorded: "2026-10-26T09:00:00Z", agent: [{ who: { reference: "Practitioner/pr1" } }], source: { observer: { reference: "Device/sys1" } } };
+  log(validateAuditEventInstance(goodAE).ok, "AuditEvent $validate (conformant: type+recorded+agent.who+source.observer)", validateAuditEventInstance(goodAE).issues.join("; "));
+  { const { type, ...r } = goodAE as any; log(validateAuditEventInstance(r).ok === false, "AuditEvent $validate denies missing type"); }
+  log(validateAuditEventInstance({ ...goodAE, type: { system: "x" } }).ok === false, "AuditEvent $validate denies type without code");
+  { const { recorded, ...r } = goodAE as any; log(validateAuditEventInstance(r).ok === false, "AuditEvent $validate denies missing recorded"); }
+  { const { agent, ...r } = goodAE as any; log(validateAuditEventInstance(r).ok === false, "AuditEvent $validate denies missing agent"); }
+  log(validateAuditEventInstance({ ...goodAE, agent: [{ who: { reference: "Patient/p1" } }] }).ok === false, "AuditEvent $validate denies agent.who wrong target (Patient≠Practitioner/Role)");
+  { const { source, ...r } = goodAE as any; log(validateAuditEventInstance(r).ok === false, "AuditEvent $validate denies missing source.observer"); }
+  const aeNoRec = (() => { const { recorded, ...r } = goodAE as any; return r; })();
+  const aeReal = validateAuditEventInstance(aeNoRec).ok === false;
+  const aeLax = aeNoRec.resourceType === "AuditEvent" && !!aeNoRec.type;
+  log(aeReal && aeLax === true, "mutation: 缺 recorded 反例→真驗證器擋、放寬版放行(稽核軌跡真鎖)", `real denies=${aeReal}, lax passes=${aeLax}`);
+
+  console.log(`[term] ${ok ? "ALL PASS" : "FAIL"} (smoke: $lookup/$validate-code/$expand + 20 clinical profile $validate：…/AssessmentQuestionnaire/AssessmentResponse/MedicationStatement/AuditEvent). 完整版=官方 validator/terminology server(需 java，殘留)`);
   return ok ? 0 : 1;
 }
 

@@ -7,7 +7,7 @@
   "title": "LTCS-NG 照護品質指標定義",
   "status": "draft",
   "experimental": true,
-  "date": "2026-10-24",
+  "date": "2026-10-26",
   "publisher": "LTCS-NG (vendor custom PoC)",
   "fhirVersion": "4.0.1",
   "kind": "resource",

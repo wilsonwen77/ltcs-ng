@@ -7,7 +7,7 @@
   "title": "LTCS-NG 租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
   "status": "draft",
   "experimental": true,
-  "date": "2026-10-24",
+  "date": "2026-10-26",
   "publisher": "LTCS-NG (vendor custom PoC)",
   "fhirVersion": "4.0.1",
   "kind": "complex-type",
@@ -89,6 +89,22 @@
     {
       "type": "element",
       "expression": "MeasureReport"
+    },
+    {
+      "type": "element",
+      "expression": "Questionnaire"
+    },
+    {
+      "type": "element",
+      "expression": "QuestionnaireResponse"
+    },
+    {
+      "type": "element",
+      "expression": "MedicationStatement"
+    },
+    {
+      "type": "element",
+      "expression": "AuditEvent"
     },
     {
       "type": "element",

@@ -3,7 +3,7 @@
  * Batch3 assessments (36 Observation profiles), Batch4 care-plan, Batch5 scheduling/dispatch/handoff/transport,
  * Batch6 組A service-record/activity/vital-sign (3) + 組B medication eMAR (2) + 組C nutrition-order/document-reference (2);
  * Batch9 組1 quality-measure/measure-report (2) + 組2 operational-measure/report (2);
- * 健康報告歸檔 diagnostic-report/diagnostic-observation (2); 66 profiles total.
+ * 健康報告歸檔 diagnostic-report/diagnostic-observation (2); 備料 assessment-questionnaire/response (2) + medication-statement + audit-event (2); 70 profiles total.
  *
  * DESIGN (packet ltcs-ng-batch12-r1-g, G3 — 三子系統共用、差異以 extension):
  *   One profile per R4 resource type (NOT one per subsystem). The 居家/日照/住民
@@ -58,6 +58,7 @@ interface ElementConstraint {
   patternCoding?: { system: string; code: string }; // fixed CodeableConcept discriminator (e.g. Observation.code)
   typeCode?: string; // tighten the element type (e.g. "integer" for Observation.value[x])
   fixedQuantitySystem?: string; // require a Quantity's .system (e.g. UCUM) at profile level via patternQuantity
+  patternCodeValue?: string; // require a code element (incl. a repeating code list) to contain this value via patternCode
   minValueInteger?: number; // numeric lower bound (R4 ElementDefinition.minValue[x])
   maxValueInteger?: number; // numeric upper bound (R4 ElementDefinition.maxValue[x])
 }
@@ -81,7 +82,7 @@ const SHARED_EXTS: SharedExt[] = [
     short: "照護情境（居家/日照/住民）",
     value: "code",
     bindingValueSet: `${IG.canonicalBase}/ValueSet/CareSetting`, // required；3 碼 VS 由 generateClinical 產出
-    contexts: ["Patient", "EpisodeOfCare", "Observation", "Procedure", "MedicationRequest", "MedicationAdministration", "NutritionOrder", "DocumentReference", "DiagnosticReport", "Measure", "MeasureReport", "CarePlan", "CareTeam", "Goal", "Task", "Schedule", "Appointment", "Communication"],
+    contexts: ["Patient", "EpisodeOfCare", "Observation", "Procedure", "MedicationRequest", "MedicationAdministration", "NutritionOrder", "DocumentReference", "DiagnosticReport", "Measure", "MeasureReport", "Questionnaire", "QuestionnaireResponse", "MedicationStatement", "AuditEvent", "CarePlan", "CareTeam", "Goal", "Task", "Schedule", "Appointment", "Communication"],
   },
   {
     name: "cms-level",
@@ -150,7 +151,7 @@ const SHARED_EXTS: SharedExt[] = [
     name: "tenant",
     short: "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
     value: "string",
-    contexts: ["Organization", "Location", "Practitioner", "PractitionerRole", "Patient", "RelatedPerson", "EpisodeOfCare", "Coverage", "Observation", "Procedure", "MedicationRequest", "MedicationAdministration", "NutritionOrder", "DocumentReference", "DiagnosticReport", "Measure", "MeasureReport", "CarePlan", "CareTeam", "Goal", "Task", "Schedule", "Slot", "Appointment", "Communication"],
+    contexts: ["Organization", "Location", "Practitioner", "PractitionerRole", "Patient", "RelatedPerson", "EpisodeOfCare", "Coverage", "Observation", "Procedure", "MedicationRequest", "MedicationAdministration", "NutritionOrder", "DocumentReference", "DiagnosticReport", "Measure", "MeasureReport", "Questionnaire", "QuestionnaireResponse", "MedicationStatement", "AuditEvent", "CarePlan", "CareTeam", "Goal", "Task", "Schedule", "Slot", "Appointment", "Communication"],
   },
 ];
 
@@ -775,6 +776,80 @@ const PROFILES: ProfileSpec[] = [
     ],
     extensionSlices: ["care-setting", "tenant"],
   },
+  {
+    // 備料下批 1/3：評估量表「表單定義」以 Questionnaire 承載（36 量表的 SDC 填答層，補 Observation 分數側之外）。
+    // code 重用既有 AssessmentType(36 碼，extensible)；題項/選項官方碼(LOINC/政府)=殘留不捏造。
+    // baseDefinition=R4 base Questionnaire；SDC 3.0.0 進階特性(itemControl/計算式等)對齊為 roadmap/殘留(待官方 validator 載 SDC 驗)。
+    resourceType: "Questionnaire",
+    name: "LtcsAssessmentQuestionnaire",
+    title: "評估量表(表單定義)",
+    description:
+      "評估量表表單定義(ADL/IADL/SPMSQ…36 量表)；name=機器名、status(R4 publication-status)、subjectType 僅限 Patient(patternCode=Patient，每值須=Patient)、code 綁 AssessmentType(extensible)、item 須有 linkId+type。" +
+      "題項/選項官方碼(LOINC/政府)=殘留不捏造；SDC 3.0.0 進階對齊為殘留(baseDefinition=R4 base，待官方 validator 載 SDC)。",
+    constraints: [
+      { path: "name", min: 1, max: "1", short: "量表機器名" },
+      { path: "status", min: 1, max: "1", short: "狀態(R4 publication-status)" },
+      { path: "subjectType", min: 1, short: "適用對象(僅限 Patient；patternCode=Patient 每值須=Patient)", patternCodeValue: "Patient" },
+      { path: "code", short: "量表類別(AssessmentType)", bindingValueSet: valueSetUrl("AssessmentType"), bindingStrength: "extensible" },
+      { path: "item", min: 1, short: "至少一題項" },
+      { path: "item.linkId", min: 1, max: "1", short: "題項唯一鍵" },
+      { path: "item.type", min: 1, max: "1", short: "題項型別(R4 question item-type)" },
+    ],
+    extensionSlices: ["care-setting", "tenant"],
+  },
+  {
+    // 備料下批 1/3：評估量表「填答」以 QuestionnaireResponse 承載。
+    // questionnaire canonical→LtcsAssessmentQuestionnaire；subject→個案；authored=填答時間；item 須有 linkId。
+    resourceType: "QuestionnaireResponse",
+    name: "LtcsAssessmentResponse",
+    title: "評估量表(填答)",
+    description:
+      "評估量表填答結果；questionnaire(canonical→LtcsAssessmentQuestionnaire)、status(R4 questionnaire-response-status)、subject→個案、authored=填答時間、item 須有 linkId。" +
+      "分數彙總另以 Observation(既有 Barthel/CMS/34 量表 profile)表示；二者以 linkId/derivedFrom 關聯(應用層)。",
+    constraints: [
+      { path: "questionnaire", min: 1, max: "1", short: "對應表單定義(canonical→LtcsAssessmentQuestionnaire)", canonicalTargets: [clinicalProfileUrl("LtcsAssessmentQuestionnaire")] },
+      { path: "status", min: 1, max: "1", short: "狀態(R4 questionnaire-response-status)" },
+      { path: "subject", min: 1, max: "1", short: "個案", targetProfiles: [clinicalProfileUrl("LtcsPatient")] },
+      { path: "authored", min: 1, max: "1", short: "填答時間" },
+      { path: "item", min: 1, short: "至少一填答項" },
+      { path: "item.linkId", min: 1, max: "1", short: "對應題項鍵" },
+    ],
+    extensionSlices: ["care-setting", "tenant"],
+  },
+  {
+    // 備料下批 2/3：用藥史 以 MedicationStatement 承載（補 eMAR Request/Admin 之外的歷史用藥）。
+    // medication[x] 本地無藥品碼目錄(國家藥品碼=殘留不捏造)；status 用 R4 medication-statement-status。
+    resourceType: "MedicationStatement",
+    name: "LtcsMedicationStatement",
+    title: "用藥史",
+    description:
+      "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 文字/Reference)、subject→個案。" +
+      "本地無藥品碼目錄(國家藥品碼=殘留不捏造)；effective[x]/dateAsserted 可選，不內建給藥閉環。",
+    constraints: [
+      { path: "status", min: 1, max: "1", short: "狀態(R4 medication-statement-status)" },
+      { path: "medication[x]", min: 1, max: "1", short: "藥品(CodeableConcept 文字/Reference；本地無藥品碼目錄殘留)" },
+      { path: "subject", min: 1, max: "1", short: "個案", targetProfiles: [clinicalProfileUrl("LtcsPatient")] },
+    ],
+    extensionSlices: ["care-setting", "tenant"],
+  },
+  {
+    // 備料下批 3/3：打卡/操作記錄/稽核軌跡 以 AuditEvent 承載。
+    // type/subtype 用 R4 audit-event-type(標準碼，無本地綁定)；recorded=時間；agent.who→人員；source=來源系統。
+    resourceType: "AuditEvent",
+    name: "LtcsAuditEvent",
+    title: "稽核/打卡軌跡",
+    description:
+      "打卡/操作記錄/稽核軌跡；type(R4 audit-event-type 標準碼)、recorded=發生時間、agent.who→人員(居服員/照服員)、source=來源系統。" +
+      "type/subtype 用 R4/DICOM 標準碼不另綁本地；稽核留痕用途，不含金額/申報。",
+    constraints: [
+      { path: "type", min: 1, max: "1", short: "事件類型(R4 audit-event-type 標準碼)" },
+      { path: "recorded", min: 1, max: "1", short: "發生時間(instant)" },
+      { path: "agent", min: 1, short: "至少一名參與者" },
+      { path: "agent.who", max: "1", short: "參與者(人員/角色)", targetProfiles: [clinicalProfileUrl("LtcsPractitioner"), clinicalProfileUrl("LtcsPractitionerRole")] },
+      { path: "source.observer", min: 1, max: "1", short: "來源系統/觀察者" },
+    ],
+    extensionSlices: ["care-setting", "tenant"],
+  },
 ];
 
 // ---- Builders -------------------------------------------------------------------------
@@ -867,6 +942,7 @@ export function buildClinicalProfile(spec: ProfileSpec): Record<string, unknown>
     if (c.bindingValueSet) el.binding = { strength: c.bindingStrength ?? "required", valueSet: c.bindingValueSet };
     if (c.patternCoding) el.patternCodeableConcept = { coding: [c.patternCoding] };
     if (c.fixedQuantitySystem) el.patternQuantity = { system: c.fixedQuantitySystem }; // profile 層 UCUM 鎖
+    if (c.patternCodeValue) el.patternCode = c.patternCodeValue; // profile 層：code 清單須含此值
     if (c.minValueInteger !== undefined) el.minValueInteger = c.minValueInteger;
     if (c.maxValueInteger !== undefined) el.maxValueInteger = c.maxValueInteger;
     elements.push(el);

@@ -1,0 +1,103 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsMedicationStatement",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationStatement",
+  "version": "0.1.0",
+  "name": "LtcsMedicationStatement",
+  "title": "LTCS-NG 用藥史",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-26",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "MedicationStatement",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/MedicationStatement",
+  "derivation": "constraint",
+  "description": "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 文字/Reference)、subject→個案。本地無藥品碼目錄(國家藥品碼=殘留不捏造)；effective[x]/dateAsserted 可選，不內建給藥閉環。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 MedicationStatement；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "MedicationStatement",
+        "path": "MedicationStatement",
+        "short": "用藥史",
+        "definition": "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 文字/Reference)、subject→個案。本地無藥品碼目錄(國家藥品碼=殘留不捏造)；effective[x]/dateAsserted 可選，不內建給藥閉環。"
+      },
+      {
+        "id": "MedicationStatement.extension",
+        "path": "MedicationStatement.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "MedicationStatement.extension:care-setting",
+        "path": "MedicationStatement.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationStatement.extension:tenant",
+        "path": "MedicationStatement.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "MedicationStatement.status",
+        "path": "MedicationStatement.status",
+        "short": "狀態(R4 medication-statement-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationStatement.medication[x]",
+        "path": "MedicationStatement.medication[x]",
+        "short": "藥品(CodeableConcept 文字/Reference；本地無藥品碼目錄殘留)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "MedicationStatement.subject",
+        "path": "MedicationStatement.subject",
+        "short": "個案",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "Reference",
+            "targetProfile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsPatient"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

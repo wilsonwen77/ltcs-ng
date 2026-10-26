@@ -77,7 +77,9 @@ function main(): void {
       "Batch6 組C 伙食/文件(NutritionOrder/DocumentReference)、" +
       "Batch9 組1 品質報表(QualityMeasure[Measure]/QualityMeasureReport[MeasureReport])、" +
       "Batch9 組2 營運報表(OperationalMeasure/OperationalMeasureReport)、" +
-      "健康報告歸檔(DiagnosticReport/DiagnosticObservation) + shared extensions。" +
+      "健康報告歸檔(DiagnosticReport/DiagnosticObservation)、" +
+      "評估表單(AssessmentQuestionnaire[Questionnaire]/AssessmentResponse[QuestionnaireResponse])、" +
+      "用藥史/稽核(MedicationStatement/AuditEvent) + shared extensions。" +
       "三子系統共用、差異以 extension(交通車 LtcsTransport 為日照子系統特定)。" +
       "BedAssignment 為 Basic profile(見上層 structuredefinitions/)，不重造。對齊 twcore/tw.iii.ltc 為殘留(待官方 validator)。",
     ig: { id: IG.id, version: IG.version },

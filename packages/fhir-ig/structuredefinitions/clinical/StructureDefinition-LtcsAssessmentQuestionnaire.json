@@ -1,0 +1,124 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-LtcsAssessmentQuestionnaire",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/LtcsAssessmentQuestionnaire",
+  "version": "0.1.0",
+  "name": "LtcsAssessmentQuestionnaire",
+  "title": "LTCS-NG 評估量表(表單定義)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-26",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "resource",
+  "abstract": false,
+  "type": "Questionnaire",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Questionnaire",
+  "derivation": "constraint",
+  "description": "評估量表表單定義(ADL/IADL/SPMSQ…36 量表)；name=機器名、status(R4 publication-status)、subjectType 僅限 Patient(patternCode=Patient，每值須=Patient)、code 綁 AssessmentType(extensible)、item 須有 linkId+type。題項/選項官方碼(LOINC/政府)=殘留不捏造；SDC 3.0.0 進階對齊為殘留(baseDefinition=R4 base，待官方 validator 載 SDC)。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 Questionnaire；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Questionnaire",
+        "path": "Questionnaire",
+        "short": "評估量表(表單定義)",
+        "definition": "評估量表表單定義(ADL/IADL/SPMSQ…36 量表)；name=機器名、status(R4 publication-status)、subjectType 僅限 Patient(patternCode=Patient，每值須=Patient)、code 綁 AssessmentType(extensible)、item 須有 linkId+type。題項/選項官方碼(LOINC/政府)=殘留不捏造；SDC 3.0.0 進階對齊為殘留(baseDefinition=R4 base，待官方 validator 載 SDC)。"
+      },
+      {
+        "id": "Questionnaire.extension",
+        "path": "Questionnaire.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "rules": "open"
+        }
+      },
+      {
+        "id": "Questionnaire.extension:care-setting",
+        "path": "Questionnaire.extension",
+        "sliceName": "care-setting",
+        "short": "照護情境（居家/日照/住民）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Questionnaire.extension:tenant",
+        "path": "Questionnaire.extension",
+        "sliceName": "tenant",
+        "short": "租戶隔離鍵（與伺服器 partition 對齊；顯式標記）",
+        "min": 0,
+        "max": "1",
+        "type": [
+          {
+            "code": "Extension",
+            "profile": [
+              "https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "Questionnaire.name",
+        "path": "Questionnaire.name",
+        "short": "量表機器名",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Questionnaire.status",
+        "path": "Questionnaire.status",
+        "short": "狀態(R4 publication-status)",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Questionnaire.subjectType",
+        "path": "Questionnaire.subjectType",
+        "short": "適用對象(僅限 Patient；patternCode=Patient 每值須=Patient)",
+        "min": 1,
+        "patternCode": "Patient"
+      },
+      {
+        "id": "Questionnaire.code",
+        "path": "Questionnaire.code",
+        "short": "量表類別(AssessmentType)",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/AssessmentType"
+        }
+      },
+      {
+        "id": "Questionnaire.item",
+        "path": "Questionnaire.item",
+        "short": "至少一題項",
+        "min": 1
+      },
+      {
+        "id": "Questionnaire.item.linkId",
+        "path": "Questionnaire.item.linkId",
+        "short": "題項唯一鍵",
+        "min": 1,
+        "max": "1"
+      },
+      {
+        "id": "Questionnaire.item.type",
+        "path": "Questionnaire.item.type",
+        "short": "題項型別(R4 question item-type)",
+        "min": 1,
+        "max": "1"
+      }
+    ]
+  }
+}
