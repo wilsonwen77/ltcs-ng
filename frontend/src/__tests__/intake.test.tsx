@@ -166,7 +166,7 @@ describe('F2 草稿白名單（姓名與自由文字一律不落 storage）', ()
 
 describe('F3 submitIntake fail-closed + opaque id + 穩定冪等鍵', () => {
   it('未通過驗證 → 拋錯、不打後端', async () => {
-    const fn = stubFetch({ ok: true, status: 200, json: async () => ({ patientId: 'p1' }) });
+    const fn = stubFetch({ ok: true, status: 200, json: async () => ({ patientId: 'pat-1' }) });
     await expect(submitIntake(EMPTY, 'k1')).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
@@ -191,10 +191,10 @@ describe('F3 submitIntake fail-closed + opaque id + 穩定冪等鍵', () => {
     await expect(submitIntake(validForm(), 'k1')).rejects.toThrow();
   });
   it('成功(opaque id) → 契約 body + caseId/created + 遮罩姓名；credentials/POST/冪等鍵', async () => {
-    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'case-1', patientId: 'pat-001', displayName: '王大明' }) });
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-1', patientId: 'pat-001', displayName: '王大明' }) });
     const r = await submitIntake(validForm(), 'KEY-123');
     expect(r.patientId).toBe('pat-001');
-    expect(r.caseId).toBe('case-1');
+    expect(r.caseId).toBe('pat-1');
     expect(r.created).toBe(true);
     expect(r.displayName).toBe('王○○');
     expect(r.displayName).not.toBe('王大明');
@@ -216,7 +216,7 @@ describe('F3 submitIntake fail-closed + opaque id + 穩定冪等鍵', () => {
   });
 
   it('契約擴欄：送居住/語言/服務型態/福利/聯絡人；巴氏/身障不送(Batch3)', async () => {
-    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'c1', patientId: 'p1' }) });
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-2', patientId: 'pat-1' }) });
     const full = validForm({
       language: '國語,台語', livingStatus: '獨居', welfare: '中低收入戶', agencyType: '居家服務',
       primaryContactRelation: '女兒', contactName: '王聯絡', contactPhone: '0912345678',
@@ -236,10 +236,10 @@ describe('F3 submitIntake fail-closed + opaque id + 穩定冪等鍵', () => {
   });
 
   it('200 冪等重放 → created=false', async () => {
-    stubFetch({ ok: true, status: 200, json: async () => ({ created: false, caseId: 'case-1', patientId: 'pat-001' }) });
+    stubFetch({ ok: true, status: 200, json: async () => ({ created: false, caseId: 'pat-1', patientId: 'pat-001' }) });
     const r = await submitIntake(validForm(), 'KEY-123');
     expect(r.created).toBe(false);
-    expect(r.caseId).toBe('case-1');
+    expect(r.caseId).toBe('pat-1');
   });
 
   it('2xx 但 caseId 非 opaque → 拋錯', async () => {
@@ -320,13 +320,13 @@ describe('F1/F2 IntakePage 渲染/即時驗證/去敏', () => {
     fill();
     await submit(); // 失敗
     await submit(); // 重試（仍失敗）
-    resp = { ok: true, status: 201, json: async () => ({ created: true, caseId: 'case-9', patientId: 'pat-9', displayName: '王大明' }) };
+    resp = { ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-9', patientId: 'pat-9', displayName: '王大明' }) };
     await submit(); // 成功
     expect(fetchFn.mock.calls.length).toBe(3);
     expect(keyOf(0)).toBe(keyOf(1)); // 失敗沿用同鍵
     expect(keyOf(1)).toBe(keyOf(2)); // 成功該次仍同鍵
 
-    resp = { ok: true, status: 201, json: async () => ({ created: true, caseId: 'case-10', patientId: 'pat-10', displayName: '李四' }) };
+    resp = { ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-10', patientId: 'pat-10', displayName: '李四' }) };
     fill(); // 成功後 reset 清表單 → 重填
     await submit();
     expect(fetchFn.mock.calls.length).toBe(4);
@@ -336,7 +336,7 @@ describe('F1/F2 IntakePage 渲染/即時驗證/去敏', () => {
   it('成功導向 URL 只含 opaque patientId、不含姓名（Codex R3 m2）', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'case-9', patientId: 'pat-9', displayName: '王大明' }) })),
+      vi.fn(() => Promise.resolve({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-9', patientId: 'pat-9', displayName: '王大明' }) })),
     );
     renderPage(true);
     fireEvent.change(screen.getByLabelText('子系統'), { target: { value: 'homecare' } });
@@ -443,7 +443,7 @@ describe('i18n Wave2-B：IntakePage 切語言 fallback 與 enum wire 值不變�
   });
 
   it('🔴 鐵規A：label≠wire 語系下由頁面送出 → body 仍帶 wire（第4級→CMS-4、居住/福利/關係原值）', async () => {
-    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'c1', patientId: 'p1' }) });
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-2', patientId: 'pat-1' }) });
     renderPage();
     await screen.findByLabelText('CMS 失能等級');
     try {
@@ -548,7 +548,7 @@ describe('D2 CMS 等級 7→10（對齊 backend SSOT、不破既有）', () => {
     expect(cmsCode('CMS-4')).toBeUndefined();
   });
   it('🔴 submit：cmsLevel 第1a級 → episodeOfCare.cmsLevel=CMS-1a（不被靜默丟）', async () => {
-    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'c1', patientId: 'p1' }) });
+    const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-2', patientId: 'pat-1' }) });
     await submitIntake(validForm({ cmsLevel: '第1a級' }), 'k1');
     const body = JSON.parse(String((fn.mock.calls[0][1] as RequestInit).body));
     expect(body.episodeOfCare.cmsLevel).toBe('CMS-1a');

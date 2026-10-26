@@ -9,8 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { validateSchedule, isScheduleValid } from '../state/useScheduleForm';
 import type { ScheduleForm } from '../state/useScheduleForm';
 import { submitSchedule } from '../api/schedule';
-import { CARE_TEAM_ROSTER } from '../data/careTeamRoster';
-import { isOpaquePatientId } from '../api/fhir';
+import { CARE_TEAM_ROSTER, isRosterMember, isOpaqueRosterId } from '../data/careTeamRoster';
 import SchedulePage from '../pages/SchedulePage';
 import i18n from '../i18n';
 
@@ -68,20 +67,20 @@ describe('FB5-2/FB5-3 submitSchedule 去敏 + fail-closed', () => {
   it('非 opaque caseId / 驗證不過 → 拋錯、不打後端', async () => {
     const fn = stubFetch({ ok: true, status: 200, json: async () => ({}) });
     await expect(submitSchedule('王大明', validForm())).rejects.toThrow();
-    await expect(submitSchedule('case-1', validForm({ assigneeId: '' }))).rejects.toThrow();
+    await expect(submitSchedule('pat-1', validForm({ assigneeId: '' }))).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
   it('503 / 非 opaque scheduleId / created 非布林 → 拋錯', async () => {
     stubFetch({ ok: false, status: 503, json: async () => ({}) });
-    await expect(submitSchedule('case-1', validForm())).rejects.toThrow();
+    await expect(submitSchedule('pat-1', validForm())).rejects.toThrow();
     stubFetch({ ok: true, status: 201, json: async () => ({ scheduleId: '王大明', created: true }) });
-    await expect(submitSchedule('case-1', validForm())).rejects.toThrow();
+    await expect(submitSchedule('pat-1', validForm())).rejects.toThrow();
     stubFetch({ ok: true, status: 201, json: async () => ({ scheduleId: 'sch-1', created: 'yes' }) });
-    await expect(submitSchedule('case-1', validForm())).rejects.toThrow();
+    await expect(submitSchedule('pat-1', validForm())).rejects.toThrow();
   });
   it('成功 → body 只含 opaque roster id；credentials；內容導向冪等鍵；同內容同鍵/異內容異鍵', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, scheduleId: 'sch-1' }) });
-    const r = await submitSchedule('case-1', validForm({ tasks: [{ key: 't1', text: '洗澡', assigneeId: 'prac-22b9' }], handover: '血壓偏高' }));
+    const r = await submitSchedule('pat-1', validForm({ tasks: [{ key: 't1', text: '洗澡', assigneeId: 'prac-22b9' }], handover: '血壓偏高' }));
     expect(r.scheduleId).toBe('sch-1');
     expect(r.created).toBe(true);
     const [url, opts] = fn.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
@@ -89,35 +88,37 @@ describe('FB5-2/FB5-3 submitSchedule 去敏 + fail-closed', () => {
     expect(opts.credentials).toBe('include');
     expect(opts.headers['Idempotency-Key']).toMatch(/^sch-[0-9a-f]{64}$/); // SHA-256，無降級
     const body = JSON.parse(String(opts.body));
-    expect(body.caseId).toBe('case-1');
+    expect(body.caseId).toBe('pat-1');
     expect(body.assigneeId).toBe('prac-7f3a');
     expect(body.tasks[0].assigneeId).toBe('prac-22b9');
     expect(JSON.stringify(body)).not.toContain('王');
   });
   it('冪等鍵內容導向：同內容同鍵、內容變換鍵（真比對）', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, scheduleId: 'sch-1' }) });
-    await submitSchedule('case-1', validForm()); // 內容 A
-    await submitSchedule('case-1', validForm()); // 內容 A（相同）
-    await submitSchedule('case-1', validForm({ startTime: '08:00' })); // 內容 B
+    await submitSchedule('pat-1', validForm()); // 內容 A
+    await submitSchedule('pat-1', validForm()); // 內容 A（相同）
+    await submitSchedule('pat-1', validForm({ startTime: '08:00' })); // 內容 B
     const k = (i: number) => (fn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
     expect(k(0)).toBe(k(1)); // 同內容→同鍵
     expect(k(2)).not.toBe(k(0)); // 內容變→換鍵
   });
   it('非 roster 指派 → 驗證擋、submit 拋錯不送出（防注入）', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, scheduleId: 'sch-1' }) });
-    await expect(submitSchedule('case-1', validForm({ tasks: [{ key: 't1', text: '洗澡', assigneeId: '王大明' }] }))).rejects.toThrow();
+    await expect(submitSchedule('pat-1', validForm({ tasks: [{ key: 't1', text: '洗澡', assigneeId: '王大明' }] }))).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
   it('opaque-shaped 但非 roster 的指派 id → 驗證擋（真白名單，非僅字元格式）', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, scheduleId: 'sch-1' }) });
-    // prac-zzzzzz 通過 opaque 字元檢查但不在 roster → 應被白名單擋下。
-    await expect(submitSchedule('case-1', validForm({ assigneeId: 'prac-zzzzzz' }))).rejects.toThrow();
+    // prac-deadbeef：格式合法(hex) 但不在 roster → 白名單須擋（Codex Minor：用真 hex 才能證「格式合法 yet 非成員」）。
+    expect(isOpaqueRosterId('prac-deadbeef')).toBe(true); // 格式層通過
+    expect(isRosterMember('prac-deadbeef')).toBe(false); // 但非成員
+    await expect(submitSchedule('pat-1', validForm({ assigneeId: 'prac-deadbeef' }))).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
   it('無 crypto.subtle → fail-closed 拋錯（不以弱鍵送出）', async () => {
     vi.stubGlobal('crypto', {}); // 移除 subtle
     stubFetch({ ok: true, status: 201, json: async () => ({ created: true, scheduleId: 'sch-1' }) });
-    await expect(submitSchedule('case-1', validForm())).rejects.toThrow(/SHA-256|crypto/);
+    await expect(submitSchedule('pat-1', validForm())).rejects.toThrow(/SHA-256|crypto/);
   });
 });
 
@@ -227,7 +228,11 @@ describe('i18n Wave2-E：SchedulePage 切語言 fallback 與 roster 去敏不進
         expect(realOpts.map((o) => o.textContent)).toEqual(
           CARE_TEAM_ROSTER.map((m) => `${m.alias} · ${m.roleLabel}`), // label=roster 原值（未進 i18n）
         );
-        for (const o of realOpts) expect(isOpaquePatientId(o.value)).toBe(true);
+        // roster（Practitioner）id 自成 id-space：獨立格式＋白名單雙驗（Codex Minor，不以同集合自證）
+        for (const o of realOpts) {
+          expect(isOpaqueRosterId(o.value)).toBe(true);
+          expect(isRosterMember(o.value)).toBe(true);
+        }
       }
     } finally {
       resetEn();

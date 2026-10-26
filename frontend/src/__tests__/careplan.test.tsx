@@ -7,7 +7,7 @@ import { validateCarePlan, isCarePlanValid } from '../state/useCarePlanForm';
 import type { CarePlanForm } from '../state/useCarePlanForm';
 import { submitCarePlan } from '../api/careplan';
 import { isOpaquePatientId } from '../api/fhir';
-import { CARE_TEAM_ROSTER } from '../data/careTeamRoster';
+import { CARE_TEAM_ROSTER, isRosterMember, isOpaqueRosterId } from '../data/careTeamRoster';
 import CarePlanPage from '../pages/CarePlanPage';
 import i18n from '../i18n';
 // (B) 照顧計畫檢視模組（同域、合併於本檔避免 sibling 測試檔）
@@ -69,8 +69,16 @@ describe('FB4-1 validateCarePlan', () => {
     expect(validateCarePlan(f).tasks?.['__proto__']).toBeTruthy();
     expect(isCarePlanValid(f)).toBe(false);
   });
-  it('ASCII 真名當 id（如 Alice_Wang）前端無法與 opaque 區分 → 列後端契約依賴', () => {
-    expect(isOpaquePatientId('Alice_Wang')).toBe(true); // 已知依賴：待後端鎖 id 格式(UUID)
+  it('🔴 整合 task 1 分層正解：前端守衛＝語法層（防注入/CJK）；真名辨識歸後端 compartment', () => {
+    // 語法層 fail-closed：注入字元/底線/CJK/路徑穿越一律擋（防真名或惡意字串進 URL）。
+    expect(isOpaquePatientId('Alice_Wang')).toBe(false); // 底線非 server 字符集
+    expect(isOpaquePatientId('王大明')).toBe(false); // CJK
+    expect(isOpaquePatientId('../etc/passwd')).toBe(false); // 路徑穿越
+    expect(isOpaquePatientId('a/b?x=1')).toBe(false); // 注入字元
+    // server 字符集合法 id（含 fixtures 的 pat-A1，及看似名字的 pat-AliceWang）＝語法通過；
+    // 「id 不得是真名」由後端 opaque token 鑄造＋patient-compartment（非本人 403）保證，前端不以正則辨識名字。
+    expect(isOpaquePatientId('pat-A1')).toBe(true); // fixtures 合法 seed id，不得誤擋
+    expect(isOpaquePatientId('pat-AliceWang')).toBe(true); // 語法合法 → 交後端語意層把關
   });
 });
 
@@ -82,14 +90,14 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
   });
   it('表單未通過驗證 → 拋錯、不打後端', async () => {
     const fn = stubFetch({ ok: true, status: 200, json: async () => ({}) });
-    await expect(submitCarePlan('case-1', validForm({ title: '' }))).rejects.toThrow();
+    await expect(submitCarePlan('pat-1', validForm({ title: '' }))).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
   it('後端 503 → 拋錯；非 opaque carePlanId → 拋錯', async () => {
     stubFetch({ ok: false, status: 503, json: async () => ({}) });
-    await expect(submitCarePlan('case-1', validForm())).rejects.toThrow();
+    await expect(submitCarePlan('pat-1', validForm())).rejects.toThrow();
     stubFetch({ ok: true, status: 201, json: async () => ({ carePlanId: '王大明' }) });
-    await expect(submitCarePlan('case-1', validForm())).rejects.toThrow();
+    await expect(submitCarePlan('pat-1', validForm())).rejects.toThrow();
   });
   it.each([
     ['字串 yes', { carePlanId: 'cp-1', created: 'yes' }],
@@ -97,17 +105,17 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     ['數字 1', { carePlanId: 'cp-1', created: 1 }],
   ])('2xx 但 created %s（非布林）→ 拋錯（fail-closed 拒模糊回應）', async (_l, body) => {
     stubFetch({ ok: true, status: 201, json: async () => body });
-    await expect(submitCarePlan('case-1', validForm())).rejects.toThrow();
+    await expect(submitCarePlan('pat-1', validForm())).rejects.toThrow();
   });
   it('__proto__ 注入活動 → submit 拋錯、不送（驗證擋）', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
     const tampered = validForm({ tasks: [{ key: '__proto__', text: '復健', assigneeId: '王大明' }] });
-    await expect(submitCarePlan('case-1', tampered)).rejects.toThrow();
+    await expect(submitCarePlan('pat-1', tampered)).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
   it('成功 → body 只含 opaque roster id/非空目標；created 嚴格；credentials/Idempotency-Key', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
-    const r = await submitCarePlan('case-1', validForm({ goals: [{ key: 'g1', text: '目標A' }, { key: 'g2', text: '' }] }));
+    const r = await submitCarePlan('pat-1', validForm({ goals: [{ key: 'g1', text: '目標A' }, { key: 'g2', text: '' }] }));
     expect(r.carePlanId).toBe('cp-1');
     expect(r.created).toBe(true);
     const [url, opts] = fn.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }];
@@ -115,7 +123,7 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
     expect(opts.credentials).toBe('include');
     expect(opts.headers['Idempotency-Key']).toMatch(/^cp-[0-9a-f]{32,}$/); // 內容導向鍵(SHA-256/128-bit)
     const body = JSON.parse(String(opts.body));
-    expect(body.caseId).toBe('case-1');
+    expect(body.caseId).toBe('pat-1');
     expect(body.goals).toEqual(['目標A']); // 空目標被濾除
     expect(body.tasks[0].assigneeId).toBe('prac-7f3a');
     expect(body.teamIds).toEqual(['prac-22b9']);
@@ -125,10 +133,10 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
 
   it('冪等鍵內容導向（Codex R2 Major）：同內容同鍵、內容變換鍵', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
-    await submitCarePlan('case-1', validForm());
-    await submitCarePlan('case-1', validForm()); // 相同內容
-    await submitCarePlan('case-1', validForm({ title: '不同標題' })); // 內容改變
-    await submitCarePlan('case-2', validForm()); // caseId 改變
+    await submitCarePlan('pat-1', validForm());
+    await submitCarePlan('pat-1', validForm()); // 相同內容
+    await submitCarePlan('pat-1', validForm({ title: '不同標題' })); // 內容改變
+    await submitCarePlan('pat-2', validForm()); // caseId 改變
     const key = (i: number) => (fn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
     expect(key(0)).toBe(key(1)); // 同內容→同鍵（後端去重）
     expect(key(2)).not.toBe(key(0)); // 內容變→換鍵
@@ -137,8 +145,8 @@ describe('FB4-2/FB4-3 submitCarePlan 去敏 + fail-closed', () => {
 
   it('冪等鍵抗碰撞回歸（Codex R3 Major：舊 32-bit FNV 於此碰撞）', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-1' }) });
-    await submitCarePlan('case-1', validForm({ title: 'Thj361x' }));
-    await submitCarePlan('case-1', validForm({ title: 'T18qodpy' }));
+    await submitCarePlan('pat-1', validForm({ title: 'Thj361x' }));
+    await submitCarePlan('pat-1', validForm({ title: 'T18qodpy' }));
     const key = (i: number) => (fn.mock.calls[i][1] as { headers: Record<string, string> }).headers['Idempotency-Key'];
     expect(key(0)).not.toBe(key(1)); // 不同標題必須不同鍵（舊 FNV 會相同）
   });
@@ -267,7 +275,12 @@ describe('i18n Wave2-D：CarePlanPage 切語言 fallback 與 roster 去敏不進
       expect(realOpts.map((o) => o.textContent)).toEqual(
         CARE_TEAM_ROSTER.map((m) => `${m.alias} · ${m.roleLabel}`), // label=roster 原值（未進 i18n/未翻譯）
       );
-      for (const o of realOpts) expect(isOpaquePatientId(o.value)).toBe(true); // 皆為 opaque 格式
+      // roster（Practitioner）id 自成 id-space：用 roster 專屬守衛驗，不混用病患 id 守衛（整合 task1 收緊後 patient 守衛拒 prac- 碼）
+      // 獨立格式(isOpaqueRosterId)＋成員白名單(isRosterMember) 雙驗：擋未來把 roster id 改成真名（Codex Minor，不以同集合自證）
+      for (const o of realOpts) {
+        expect(isOpaqueRosterId(o.value)).toBe(true); // 格式＝prac-<hex>，不含真名
+        expect(isRosterMember(o.value)).toBe(true); // 且在白名單內
+      }
       // 團隊 checkbox 區：scope 到 fieldset，逐一精確斷言 aria-label 與可見文字（擋 checkbox 專屬破壞）
       const teamGroup = screen.getByRole('group', { name: '照護團隊成員（代號）' });
       for (const m of CARE_TEAM_ROSTER) {

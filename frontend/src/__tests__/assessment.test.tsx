@@ -94,20 +94,20 @@ describe('FB3-2/FB3-3 submitAssessment 去敏 + fail-closed', () => {
   });
   it('表單未通過驗證 → 拋錯、不打後端', async () => {
     const fn = stubFetch({ ok: true, status: 200, json: async () => ({}) });
-    await expect(submitAssessment('case-1', emptyForm(), 'k1')).rejects.toThrow();
+    await expect(submitAssessment('pat-1', emptyForm(), 'k1')).rejects.toThrow();
     expect(fn).not.toHaveBeenCalled();
   });
   it('後端 503 → 拋錯（不假成功）', async () => {
     stubFetch({ ok: false, status: 503, json: async () => ({}) });
-    await expect(submitAssessment('case-1', fullForm(), 'k1')).rejects.toThrow();
+    await expect(submitAssessment('pat-1', fullForm(), 'k1')).rejects.toThrow();
   });
   it('2xx 但回應 Observation id 非 opaque → 拋錯', async () => {
     stubFetch({ ok: true, status: 201, json: async () => ({ id: '王大明' }) });
-    await expect(submitAssessment('case-1', fullForm(), 'k1')).rejects.toThrow();
+    await expect(submitAssessment('pat-1', fullForm(), 'k1')).rejects.toThrow();
   });
   it('🔴 對齊 /fhir/Observation：barthel=valueQuantity、cms=valueCodeableConcept(CMSLevel 碼)、不送 disability', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ id: 'asm-1' }) });
-    const r = await submitAssessment('case-1', fullForm(), 'KEY-9'); // fullForm cmsLevel 第4級、身障 重度
+    const r = await submitAssessment('pat-1', fullForm(), 'KEY-9'); // fullForm cmsLevel 第4級、身障 重度
     expect(r.created).toBe(true);
     expect(r.observationIds).toEqual(['asm-1', 'asm-1']); // barthel + cms 兩筆
     expect(fn).toHaveBeenCalledTimes(2);
@@ -122,7 +122,7 @@ describe('FB3-2/FB3-3 submitAssessment 去敏 + fail-closed', () => {
     const b1 = JSON.parse(String(o1.body));
     // Barthel：valueQuantity 總分 100、subject 綁個案、評估型別碼
     expect(b0.resourceType).toBe('Observation');
-    expect(b0.subject.reference).toBe('Patient/case-1');
+    expect(b0.subject.reference).toBe('Patient/pat-1');
     expect(JSON.stringify(b0.code)).toContain('barthel');
     expect(b0.valueQuantity.value).toBe(100);
     expect(b0.valueQuantity.unit).toBe('score');
@@ -141,7 +141,7 @@ describe('FB3-2/FB3-3 submitAssessment 去敏 + fail-closed', () => {
     vi.setSystemTime(new Date('2026-10-25T20:00:00Z')); // = 2026-10-26 04:00 Asia/Taipei
     try {
       const fn = stubFetch({ ok: true, status: 201, json: async () => ({ id: 'asm-1' }) });
-      await submitAssessment('case-1', fullForm(), 'k1');
+      await submitAssessment('pat-1', fullForm(), 'k1');
       const b = JSON.parse(String((fn.mock.calls[0][1] as RequestInit).body));
       expect(b.effectiveDateTime).toBe('2026-10-26'); // 臺北日期；UTC toISOString 會錯成 2026-10-25
     } finally {
@@ -151,7 +151,7 @@ describe('FB3-2/FB3-3 submitAssessment 去敏 + fail-closed', () => {
   it('🔴 CMS 顯示未對齊 SSOT 碼（捏造防線）→ 拋錯、不送', async () => {
     const fn = stubFetch({ ok: true, status: 201, json: async () => ({ id: 'asm-1' }) });
     // 竄改 cmsLevel 為不在 SSOT 的顯示 → cmsLevelCode 回 null → 拋錯（barthel 已送、cms 拒建；fail-closed 由頁面層處理）
-    await expect(submitAssessment('case-1', fullForm({ cmsLevel: '第99級' as never }), 'k1')).rejects.toThrow();
+    await expect(submitAssessment('pat-1', fullForm({ cmsLevel: '第99級' as never }), 'k1')).rejects.toThrow();
     // barthel 可能已送一筆，但 cms 不得以捏造碼送出
     for (const call of fn.mock.calls) {
       const b = JSON.parse(String((call[1] as RequestInit).body));
@@ -207,7 +207,7 @@ describe('FB3-1/FB3-3 竄改防護與頁面層冪等', () => {
       (tampered.barthel as Record<string, string>)[badKey] = '10';
       expect(validateAssessment(tampered).barthel?.[badKey]).toBeTruthy(); // 原型屬性不得被當合法
       const fn = stubFetch({ ok: true, status: 201, json: async () => ({ id: 'asm-1' }) });
-      await expect(submitAssessment('case-1', tampered, 'k1')).rejects.toThrow();
+      await expect(submitAssessment('pat-1', tampered, 'k1')).rejects.toThrow();
       expect(fn).not.toHaveBeenCalled();
     },
   );

@@ -3,11 +3,24 @@
 import type { PatientCase, Observation, Subsystem } from '../types';
 import { DISPLAY_MASK_NAMES } from '../config';
 
-// 🔴 去敏鐵規：個案 id 進 URL 前必須是 opaque（僅英數底線連字號），擋真名(CJK)/空白/斜線/「.」「..」
-//    等被瀏覽器正規化或把真名帶進網址列的情況。與入案 submitIntake 共用同一判定。
-const OPAQUE_PATIENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
+// 🔴 去敏鐵規（整合 task 1，控制中樞分層裁定 2026-10-26）：前端守衛只做「語法層」——以 server-id 字符集白名單
+//    防 URL 注入／路徑穿越；anchored 字符集即白名單，天然擋 CJK、斜線、「?」「.」「..」、空白、控制字元、底線、超長 id。
+//    「id 不得是真名」屬「語意層」，由後端 opaque token 鑄造＋patient-compartment（非本人一律 403）保證；
+//    前端不以正則辨識名字——pat-A1（合法 seed id）與 pat-AliceWang 語法上無法乾淨區分，硬分必誤傷合法 id 或漏網（打地鼠）。
+//    id-space 分離（Codex Major）：
+//      - isServerAssignedId：資源回應 id（Observation/CarePlan/Schedule）＝server 字符集（英數起首＋英數/連字號），不假設純數字。
+//      - isOpaquePatientId：病患個案 id＝pat-<英數>（seed）、純數字（HAPI）、或 UUID 外形。
+//    兩者皆有長度上限，防異常長 id 進路由／查詢 URL。與 intake/assessment/careplan 等共用同一判定。
+const SERVER_ASSIGNED_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
+const PATIENT_ID =
+  /^(?:pat-[A-Za-z0-9]{1,63}|\d{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
+/** 資源回應 id 守衛（語法層）：server 字符集（英數起首＋英數/連字號、長度上限），非病患專屬；語意由後端把關。 */
+export function isServerAssignedId(id: unknown): id is string {
+  return typeof id === 'string' && SERVER_ASSIGNED_ID.test(id);
+}
+/** 病患個案 id 守衛（語法層）：pat-<英數>、純數字、或 UUID 外形；防注入/穿越，不辨識真名（語意歸後端 compartment）。 */
 export function isOpaquePatientId(id: unknown): id is string {
-  return typeof id === 'string' && OPAQUE_PATIENT_ID.test(id);
+  return typeof id === 'string' && PATIENT_ID.test(id);
 }
 
 /** 姓名顯示遮罩（隱私優先）：保留姓、其餘以 ○ 遮罩；空值回「（去敏）」。授權全覽可關閉。 */

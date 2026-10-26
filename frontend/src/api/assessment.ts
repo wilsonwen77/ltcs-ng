@@ -3,7 +3,7 @@
 // 🔴 Gate#11 fail-closed：失敗一律拋錯、不假成功；caseId 與回應 id 皆過 opaque 守衛（防真名進 URL/log）。
 // 🔴 D3（控制中樞凍結）：disabilityDegree 後端無對應碼 → 本輪不送（不捏造碼）。
 import { API_BASE } from '../config';
-import { isOpaquePatientId } from './fhir';
+import { isOpaquePatientId, isServerAssignedId } from './fhir';
 import { newIdempotencyKey } from './intake';
 import {
   ASSESSMENT_SYSTEM, BARTHEL_CODE, CMS_CODE, CMS_LEVEL_SYSTEM, cmsLevelCode,
@@ -76,7 +76,7 @@ export async function submitAssessment(
     });
     if (!res.ok) throw new Error(`assessment ${p.suffix} ${res.status}`); // fail-closed
     const data = (await res.json()) as { id?: unknown };
-    if (!isOpaquePatientId(data.id)) throw new Error('assessment: 回應 Observation id 非合法識別碼');
+    if (!isServerAssignedId(data.id)) throw new Error('assessment: 回應 Observation id 非合法識別碼');
     ids.push(data.id);
   }
   return { created: true, observationIds: ids };

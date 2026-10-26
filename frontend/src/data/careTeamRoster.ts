@@ -19,6 +19,12 @@ const ROSTER_IDS = new Set(CARE_TEAM_ROSTER.map((m) => m.id));
 export function isRosterMember(id: string): boolean {
   return ROSTER_IDS.has(id);
 }
+// 🔴 去敏：roster id 獨立「opaque 格式」守衛＝prac-<hex>，與成員白名單分離。
+//    供測試獨立驗證「roster id 不含真名成分」，不以 CARE_TEAM_ROSTER 自證（Codex Minor）。
+const ROSTER_ID_SHAPE = /^prac-[0-9a-f]{4,32}$/;
+export function isOpaqueRosterId(id: unknown): id is string {
+  return typeof id === 'string' && ROSTER_ID_SHAPE.test(id);
+}
 export function rosterAlias(id: string): string {
   return CARE_TEAM_ROSTER.find((m) => m.id === id)?.alias ?? '—';
 }

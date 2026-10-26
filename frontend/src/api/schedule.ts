@@ -4,7 +4,7 @@
 //    人員只送合法 roster opaque id（擋真名/非法 id）；冪等鍵內容導向(SHA-256)。
 // ⚠️ 依賴：ASCII 真名當 id 需後端鎖格式(UUID)；交班自由文字去識別屬後端 ingestion（同 Observation 自由文字）。
 import { API_BASE } from '../config';
-import { isOpaquePatientId } from './fhir';
+import { isOpaquePatientId, isServerAssignedId } from './fhir';
 import { contentIdempotencyKey } from '../lib/idempotency';
 import { isScheduleValid } from '../state/useScheduleForm';
 import type { ScheduleForm } from '../state/useScheduleForm';
@@ -46,7 +46,7 @@ export async function submitSchedule(caseId: string, form: ScheduleForm): Promis
   });
   if (!res.ok) throw new Error(`schedule ${res.status}`);
   const data = (await res.json()) as { created?: unknown; scheduleId?: unknown };
-  if (!isOpaquePatientId(data.scheduleId)) {
+  if (!isServerAssignedId(data.scheduleId)) {
     throw new Error('schedule: 回應 scheduleId 非合法識別碼');
   }
   if (typeof data.created !== 'boolean') {

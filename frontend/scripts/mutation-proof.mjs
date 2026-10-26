@@ -19,13 +19,32 @@ import { tmpdir } from 'node:os';
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, '..');
 const CONFIG = resolve(here, '../src/config.ts');
-const ORIG_LINE = "export const NO_FALLBACK = MOCK_MODE === 'false';";
-const MUTATED_LINE = 'export const NO_FALLBACK = false; /* QF-08 MUTATION */';
-const TARGET_SUITE = 'fail-closed.test.ts';
+const FHIR = resolve(here, '../src/api/fhir.ts');
 const ASSERTION_MARK = /AssertionError|expected|toBe|toThrow|rejects/i;
-// 綁定「預期被 mutation 擊殺」的測試（Codex 退修 M-1）：NO_FALLBACK=false 應讓 PROD 禁退 mock 的
-// fail-closed 守門測試失敗；用祖先/標題關鍵字鎖定，避免把無關失敗錯誤歸因為擊殺。
-const EXPECTED_KILL = /fail-closed|禁退 mock|拋錯/;
+
+// 多個「故意破壞 → 必被明確斷言擊殺」的 case（Codex 退修 Major 3：去敏守衛也要有對題 mutation）。
+//  每個 case 綁定自己的目標檔、原始片段、破壞後片段、預期擊殺的測試檔與標題關鍵字，
+//  避免把無關失敗錯誤歸因為擊殺。
+const CASES = [
+  {
+    name: 'fallback 守衛（NO_FALLBACK）',
+    file: CONFIG,
+    orig: "export const NO_FALLBACK = MOCK_MODE === 'false';",
+    mutated: 'export const NO_FALLBACK = false; /* QF-08 MUTATION */',
+    killSuite: 'fail-closed.test.ts',
+    killTitle: /fail-closed|禁退 mock|拋錯/,
+  },
+  {
+    // 整合 task1 去敏（分層）：把病患 id 語法守衛鬆成 catch-all → CJK/注入字元放行 → name-mask fail-closed deny 測試須擊殺。
+    name: '病患 id 語法守衛（PATIENT_ID 正則）',
+    file: FHIR,
+    orig: 'pat-[A-Za-z0-9]{1,63}',
+    mutated: '[^]*',
+    killSuite: 'name-mask.test.ts',
+    // 精確綁定 deny it.each 標題（只有 deny 測試含「fail-closed）」；describe 的「注入」字樣不算，避免誤算擊殺）。
+    killTitle: /false（fail-closed）/,
+  },
+];
 
 /** 跑 vitest 並取結構化 JSON 報告。回傳 {ran, status, report}。 */
 function runVitestJson(label) {
@@ -61,70 +80,93 @@ function isCleanGreen(report) {
   return report.numFailedTests === 0 && report.numPassedTests > 0;
 }
 
-/** 真斷言擊殺：目標測試檔內有 status=failed 且 failureMessages 帶明確斷言標記。 */
-function isGenuineAssertionKill(report) {
+/** 真斷言擊殺：指定測試檔內有 status=failed 且 failureMessages 帶明確斷言標記、且命中預期標題。 */
+function isGenuineAssertionKill(report, killSuite, killTitle) {
   const suites = Array.isArray(report.testResults) ? report.testResults : [];
   for (const suite of suites) {
     const name = String(suite.name ?? '');
-    if (!name.includes(TARGET_SUITE)) continue;
+    if (!name.includes(killSuite)) continue;
     const asserts = Array.isArray(suite.assertionResults) ? suite.assertionResults : [];
     for (const a of asserts) {
       if (a.status !== 'failed') continue;
       const msg = (a.failureMessages ?? []).join('\n');
       const titleCtx = [...(a.ancestorTitles ?? []), a.title ?? '', a.fullName ?? ''].join(' ');
-      // 必須：有明確斷言標記 且 命中預期的 fail-closed 守門測試（非任一無關失敗）。
-      if (ASSERTION_MARK.test(msg) && EXPECTED_KILL.test(titleCtx)) return true;
+      // 必須：有明確斷言標記 且 命中預期的守門測試（非任一無關失敗）。
+      if (ASSERTION_MARK.test(msg) && killTitle.test(titleCtx)) return true;
     }
   }
   return false;
 }
 
-const original = readFileSync(CONFIG, 'utf8');
-if (!original.includes(ORIG_LINE)) {
-  console.error('[mutation-proof] 找不到預期的 fail-closed 原始行，請確認 config.ts 未被改動。');
-  process.exit(1);
+// 預讀各 case 原檔並驗證原始片段存在（fail-closed：找不到片段＝檔案已改動，不可冒充）。
+const originals = new Map();
+for (const c of CASES) {
+  const content = readFileSync(c.file, 'utf8');
+  if (!content.includes(c.orig)) {
+    console.error(`[mutation-proof] 找不到 case「${c.name}」的原始片段，請確認 ${c.file} 未被改動。`);
+    process.exit(1);
+  }
+  originals.set(c.file, content);
+}
+
+/** 還原所有 case 檔案到原始內容。 */
+function restoreAll() {
+  for (const [file, content] of originals) writeFileSync(file, content, 'utf8');
 }
 
 let exitCode = 1;
 try {
-  // (A) 中性對照：未 mutation 必須乾淨綠。
+  // (A) 基線：未 mutation 必須乾淨綠。
   const base = runVitestJson('基線 / 中性對照，應 0 失敗');
   if (!base.ran) {
     console.error('[mutation-proof] ❌ 證明不成立：基線無法產生 JSON 報告（基礎設施問題），不等於守門有效。');
   } else if (!isCleanGreen(base.report)) {
     console.error(`[mutation-proof] ❌ 證明不成立：基線非乾淨綠（failed=${base.report.numFailedTests}, passed=${base.report.numPassedTests}）。`);
   } else {
-    // (B) 注入破壞性 mutation，應因「明確斷言失敗」而被擊殺。
-    writeFileSync(CONFIG, original.replace(ORIG_LINE, MUTATED_LINE), 'utf8');
-    const mut = runVitestJson('已注入破壞性 mutation（NO_FALLBACK=false），應真斷言擊殺');
-    writeFileSync(CONFIG, original, 'utf8'); // 還原後再做中性對照
-    const killed = mut.ran && mut.report.numFailedTests > 0 && isGenuineAssertionKill(mut.report);
+    // (B) 逐一注入破壞性 mutation，每個都必須被其目標測試「明確斷言失敗」擊殺。
+    let allKilled = true;
+    for (const c of CASES) {
+      const content = originals.get(c.file);
+      writeFileSync(c.file, content.replace(c.orig, c.mutated), 'utf8');
+      const mut = runVitestJson(`已注入破壞性 mutation（${c.name}），應真斷言擊殺`);
+      writeFileSync(c.file, content, 'utf8'); // 立即還原
+      const killed = mut.ran && mut.report.numFailedTests > 0 && isGenuineAssertionKill(mut.report, c.killSuite, c.killTitle);
+      if (!mut.ran) {
+        console.error(`[mutation-proof] ❌ 證明不成立：case「${c.name}」mutation 後無法產生 JSON 報告（spawn/執行器失敗）。`);
+        allKilled = false;
+        break;
+      }
+      if (!killed) {
+        console.error(
+          `\n[mutation-proof] ❌ 證明不成立：case「${c.name}」未見 ${c.killSuite} 的明確斷言失敗（failed=${mut.report.numFailedTests}）。`,
+        );
+        allKilled = false;
+        break;
+      }
+      console.log(`[mutation-proof] ✓ case「${c.name}」被 ${c.killSuite} 明確斷言擊殺（failed=${mut.report.numFailedTests}）。`);
+    }
 
     // (C) 中性對照（Codex 最終驗證 FAIL#4-3）：注入「無害 mutation」（純註解，不改行為），
     //     測試應維持乾淨綠；若反而被擊殺，表示判定會錯殺＝永遠紅的假證明。
-    writeFileSync(CONFIG, `${original}\n// neutral-mutation-control: 行為中性，不應觸發擊殺\n`, 'utf8');
+    const neutralBase = originals.get(CONFIG);
+    writeFileSync(CONFIG, `${neutralBase}\n// neutral-mutation-control: 行為中性，不應觸發擊殺\n`, 'utf8');
     const neutral = runVitestJson('中性 mutation（純註解），應維持 0 失敗');
+    writeFileSync(CONFIG, neutralBase, 'utf8');
     const neutralClean = neutral.ran && isCleanGreen(neutral.report);
 
-    if (!mut.ran) {
-      console.error('[mutation-proof] ❌ 證明不成立：破壞性 mutation 後無法產生 JSON 報告（spawn/執行器失敗）。');
-    } else if (!killed) {
-      console.error(
-        `\n[mutation-proof] ❌ 證明不成立：破壞性 mutation 未見目標測試的明確斷言失敗（failed=${mut.report.numFailedTests}）。`,
+    if (allKilled && neutral.ran && neutralClean) {
+      console.log(
+        `\n[mutation-proof] ✅ 證明成立：基線乾淨綠 + ${CASES.length} 個破壞性 mutation 皆被對應測試明確斷言擊殺 + 中性 mutation 不被擊殺（failed=0）。守門 load-bearing、判定非永遠紅。`,
       );
-    } else if (!neutral.ran || !neutralClean) {
+      exitCode = 0;
+    } else if (allKilled && (!neutral.ran || !neutralClean)) {
       console.error(
         `\n[mutation-proof] ❌ 證明不成立：中性 mutation 不應被擊殺，卻出現失敗（failed=${neutral.report?.numFailedTests ?? 'n/a'}）＝判定會錯殺。`,
       );
-    } else {
-      console.log(
-        `\n[mutation-proof] ✅ 證明成立：基線乾淨綠 + 破壞性 mutation 被 ${TARGET_SUITE} 明確斷言擊殺（failed=${mut.report.numFailedTests}）+ 中性 mutation 不被擊殺（failed=0）。守門 load-bearing、判定非永遠紅。`,
-      );
-      exitCode = 0;
     }
   }
 } finally {
-  writeFileSync(CONFIG, original, 'utf8');
-  console.log('[mutation-proof] 已還原 config.ts 原檔。');
+  restoreAll();
+  console.log('[mutation-proof] 已還原所有 case 原檔。');
 }
 process.exit(exitCode);

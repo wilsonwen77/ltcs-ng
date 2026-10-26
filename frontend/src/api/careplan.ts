@@ -7,7 +7,7 @@
 // 🔑 冪等鍵（Codex R2 Major）：由「caseId＋正規化送出內容」推導——相同內容重試沿用同鍵(後端去重)，
 //    內容/個案變動即換新鍵，避免不同 payload 誤用同鍵。
 import { API_BASE } from '../config';
-import { isOpaquePatientId } from './fhir';
+import { isOpaquePatientId, isServerAssignedId } from './fhir';
 import { isCarePlanValid } from '../state/useCarePlanForm';
 import type { CarePlanForm } from '../state/useCarePlanForm';
 import { isRosterMember } from '../data/careTeamRoster';
@@ -85,7 +85,7 @@ export async function submitCarePlan(caseId: string, form: CarePlanForm): Promis
   });
   if (!res.ok) throw new Error(`careplan ${res.status}`);
   const data = (await res.json()) as { created?: unknown; carePlanId?: unknown };
-  if (!isOpaquePatientId(data.carePlanId)) {
+  if (!isServerAssignedId(data.carePlanId)) {
     throw new Error('careplan: 回應 carePlanId 非合法識別碼');
   }
   // created 須為明確布林；缺漏/'yes'/數字等模糊值視為回應異常 → 拋錯（fail-closed）。

@@ -93,7 +93,7 @@ describe('PROD 忽略 VITE_USE_MOCK（旁路被擋）', () => {
 const FUTURE = Math.floor(Date.now() / 1000) + 3600; // 未過期時戳（秒）
 const PAST = Math.floor(Date.now() / 1000) - 10;
 function validSessionBody(over: Record<string, unknown> = {}) {
-  return { authenticated: true, tenant: 'tenant-A', patient: 'p1', scope: 'user/*.rs', expiresAt: FUTURE, ...over };
+  return { authenticated: true, tenant: 'tenant-A', patient: 'pat-1', scope: 'user/*.rs', expiresAt: FUTURE, ...over };
 }
 
 describe('cookie 模型：前端零憑證儲存 + 建立/復水 fail-closed（storage:A）', () => {
