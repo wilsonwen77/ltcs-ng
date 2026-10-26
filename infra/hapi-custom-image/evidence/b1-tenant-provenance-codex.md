@@ -15,6 +15,9 @@
 ## NEW VECTOR（Minor、範圍外、另案）
 - **`AuditEvent.entity.what`** 可同時帶本人 Patient 與他資源（如 `Observation/他人`）；現有深掃忽略非 Patient 參照 → 同 Major1 類型的縫。FHIR R4 確認該欄位可指任意資源。
 - 建議：控制中樞另開小任務補 `AuditEvent.entity.what` 專屬檢查（比照 checkProvenanceTargets）。
+- **已補（2026-10-26，commit `9ef97b5`）**：`PatientCompartmentGuard.checkAuditEventEntities`，patient-scope 下 entity.what 非 `Patient/launch`（他病人/非 Patient 他資源/無 literal）→fail-closed；maven 97/97 綠（+3 故意違規測試）。
+- **Codex delta 審（task `bhpxht77h`）＝PASS WITH MINOR｜Critical 0／Major 0／Minor 1／NEW VECTOR 0**：entity.what 歸屬閉合；AuditEvent 其他 Reference（agent.who/agent.location/source.observer）屬行為者/來源脈絡，Patient 型已由主深掃擋、非 Patient 歸 Major2 殘留，無新跨病人資料面。
+  - **Minor（新、待裁）**：合法本人**版本參照** `Patient/<launch>/_history/<vid>` 被 `normalizePatientLiteral`（id regex 不含 `/`）誤擋＝過嚴誤殺（非洩漏）；**同根影響 checkProvenanceTargets 與 compartment 主深掃**。修法＝normalize 前安全去除結尾 `/_history/<vid>` 版本段＋補本人版本參照正向測試（比照 BFF tenant-authz `normalizePatientRef`）。因動既有共用 `normalizePatientLiteral` 行為、p0b Stage2 依賴中，處置待控制中樞裁（順手修 vs 列殘留）。
 
 ## 自測佐證
 - maven（node 無關，真 FhirContext.forR4 parse，不起容器）：`mvn -o -B test` → **94/94 綠、0 failure/0 error、BUILD SUCCESS**（作者親跑）。
