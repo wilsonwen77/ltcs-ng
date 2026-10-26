@@ -1,7 +1,0 @@
-com/ltcsng/fhir/PatientCompartmentGuardTest.class
-com/ltcsng/fhir/LtcsngSearchNarrowingInterceptorTest.class
-com/ltcsng/fhir/SmartScopeMapperTest.class
-com/ltcsng/fhir/TestJwt.class
-com/ltcsng/fhir/LtcsngAuthorizationInterceptorTest.class
-com/ltcsng/fhir/InterceptorRuleExecutionTest.class
-com/ltcsng/fhir/SmartJwtValidatorTest.class

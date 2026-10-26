@@ -1,6 +1,0 @@
-/work/src/main/java/com/ltcsng/fhir/LtcsngAuthorizationInterceptor.java
-/work/src/main/java/com/ltcsng/fhir/LtcsngSearchNarrowingInterceptor.java
-/work/src/main/java/com/ltcsng/fhir/PatientCompartmentGuard.java
-/work/src/main/java/com/ltcsng/fhir/SmartAuthConfig.java
-/work/src/main/java/com/ltcsng/fhir/SmartJwtValidator.java
-/work/src/main/java/com/ltcsng/fhir/SmartScopeMapper.java
