@@ -40,6 +40,8 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     private final SmartScopeMapper mapper = new SmartScopeMapper();
     // Gate5 §7：patient-scope 伺服器層深掃 guard（第二層，補 HAPI 原生 compartment 的多參照/Bundle 槽縫）。
     private final PatientCompartmentGuard compartmentGuard = new PatientCompartmentGuard();
+    // 整合輪 Stage 1：per-entry 租戶歸屬 guard（所有 token；transaction 每筆 entry 落地前驗 meta.security 租戶）。
+    private final TenantProvenanceGuard tenantGuard = new TenantProvenanceGuard();
     /** RequestDetails.userData key：patient-scope 的 launch patient 裸 id（buildRuleList 存、storage hook 讀）。 */
     static final String UD_LAUNCH_PATIENT = "ltcsng.patientScope.launchPatient";
 
@@ -142,6 +144,26 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
                                             RequestDetails theRequestDetails) {
         String launch = launchPatient(theRequestDetails);
         if (launch != null) compartmentGuard.assertSinglePatient(theResource, launch);
+    }
+
+    // ── 整合輪 Stage 1：per-entry 租戶歸屬 hook（所有 token，不限 patient-scope）──
+    // transaction/batch Bundle 內每筆寫入 entry 落地前各自觸發；偽造他租戶 tag／無 tag／多 tag → 403（零落地）。
+    @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_CREATED)
+    public void tenantGuardPreCreate(IBaseResource theResource, RequestDetails theRequestDetails) {
+        tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
+    }
+
+    @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_UPDATED)
+    public void tenantGuardPreUpdate(IBaseResource theOldResource, IBaseResource theResource,
+                                     RequestDetails theRequestDetails) {
+        tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
+    }
+
+    // Minor2(Codex)：補 DELETE——防 user/system transaction 跨租戶刪。被刪資源由 HAPI 從 DB 載入(帶本租戶 tag)；
+    // 其租戶≠請求租戶 → 403（partition 之上的縱深）。theResource 為 null（按 id 刪未載入）時 guard 自然略過。
+    @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_DELETED)
+    public void tenantGuardPreDelete(IBaseResource theResource, RequestDetails theRequestDetails) {
+        tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
     }
 
     // 讀出後備（Codex 退修 Major）：STORAGE_PRESHOW 在快取/RequestDetails null 情境可能不觸發，

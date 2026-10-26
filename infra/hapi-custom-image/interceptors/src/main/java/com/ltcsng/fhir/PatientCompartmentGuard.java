@@ -4,6 +4,7 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.util.FhirTerser;
 import org.hl7.fhir.instance.model.api.IBaseResource;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Subscription;
 
@@ -67,6 +68,9 @@ public final class PatientCompartmentGuard {
             }
             if (r instanceof Subscription) {
                 checkSubscriptionCriteria((Subscription) r, launchPatientId, foreign);
+            }
+            if (r instanceof Provenance) {
+                checkProvenanceTargets((Provenance) r, launchRef, foreign);
             }
         }
 
@@ -147,6 +151,22 @@ public final class PatientCompartmentGuard {
                 if (!id.isEmpty() && !id.equals(launchId)) {
                     foreign.add("Subscription.criteria:" + k + "=" + v);
                 }
+            }
+        }
+    }
+
+    /**
+     * Major1／NEW VECTOR（Codex Stage1）：patient-scope 下 {@code Provenance.target} 每個參照必須為
+     * {@code Patient/launch} literal；他病人、**非 Patient 資源**（如 Observation/other）、無 literal(logical)
+     * 皆「無法靜態證明屬本人」→ fail-closed（server 層不做 DB lookup，寧嚴不漏）。
+     * agent 的非 Patient（使用者）歸屬屬 Major2 殘留，本輪不在此擋；agent 的 Patient 參照由主深掃涵蓋。
+     */
+    private void checkProvenanceTargets(Provenance prov, String launchRef, Set<String> foreign) {
+        for (Reference t : prov.getTarget()) {
+            String lit = t.getReference();
+            String norm = (lit == null || lit.isBlank()) ? null : normalizePatientLiteral(lit);
+            if (norm == null || !norm.equals(launchRef)) {
+                foreign.add("provenance-target");   // 固定標籤，不洩漏實際參照
             }
         }
     }
