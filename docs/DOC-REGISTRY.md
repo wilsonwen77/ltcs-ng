@@ -63,6 +63,7 @@
 - 2026-10-26 建立本中樞；工作法落 WORKFLOW-11、修 PROGRESS 舊政策矛盾、路徑統一登記。待：AGENTS.md 指標（L 閘，待 Wilson 授權）。
 - 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026`：Wilson 授權把 11 條與變更廣播升為全域＋各專案統一工作法；kernel=`qf-v8.1.0`，SHA-256=`0957ca1b58b6840eebef2ccfbd9d7ba9fc89e6c2ccb6e8e99906e6b7544bf884`。本專案 `AGENTS.md` 已接 `DOC-REGISTRY.md`＋`WORKFLOW-11.md`；各 lane 在下一次接工／安全交接點重載，不中斷現行工作。
 - 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026` R2：依非作者審查消除審查深度、QF-17 自動修補、Session 重試與 PROGRESS 舊三時機殘響；kernel 仍為 `qf-v8.1.0`，新 SHA-256=`f8675d1a229d96c5d0b1dbeefe605b1b6508b1b2f232f7758998e41460252767`。前一行 hash 保留作歷史，不再代表現行內容。
+- 2026-10-26 `QF-REPOSITORY-DURABILITY-20261026`：全域新增 QF-05a 與雙閘門 repository durability 檢查；本專案 Git 根=`D:/life/ltcs-ng`、首次基準=`7b0c9232eedeeb0b6ee864207041c61e812058a7`。後續 M/L 模組必須先過版本庫預檢，驗收後以明確路徑 commit；現存 `STATUS.md`、`docs/PROGRESS.md` 變更屬其他 writer，本次保留且不混入提交。各 lane 在下一次接工／安全交接點重載。
 
 ---
 

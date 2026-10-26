@@ -4,6 +4,7 @@ Canonical policy: `C:/Users/Administrator/.claude/HIGHEST-CONSTITUTION.md`
 Project root: `D:/life/ltcs-ng`
 Project ID: `ltcs-ng`
 Active authority: `D:/life/ltcs-ng/.claude/intent/ACTIVE.md`
+Repository baseline: `7b0c9232eedeeb0b6ee864207041c61e812058a7`
 
 ## Unified project workflow
 
@@ -22,6 +23,8 @@ Active authority: `D:/life/ltcs-ng/.claude/intent/ACTIVE.md`
 
 ## Delivery
 
+- Before M/L work, run `node C:/Users/Administrator/.claude/scripts/verify-repository-durability.mjs --phase preflight --project-root D:/life/ltcs-ng`.
+- At module acceptance, stage and commit only the intent's explicit paths. Record the baseline and delivery commits plus fresh secret-path scan evidence. Existing unrelated changes such as `STATUS.md` or `docs/PROGRESS.md` remain with their current writer and must not be swept into another task.
 - Preserve existing files and other writers' changes. Do not reset, checkout or stash their work.
 - M/L work adds a task-linked test and returns a result receipt. The controller independently reruns material checks and resolves Critical/Major findings before acceptance.
 - Follow the global communication protocol and close with verified work, residuals and next action.

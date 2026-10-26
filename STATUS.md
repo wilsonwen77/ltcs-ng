@@ -6,17 +6,19 @@
 
 ---
 
-## 現在狀態：⏳ 三個 Codex 複審背景跑中 — 全隊待回
+## 現在狀態：🟢 全力推進 — 四線同時開跑（Lane-I 地基修／G 備料／p0b M3 打包／F 收緊 id 守衛）
 
 | Lane | 現在在做 | 狀態 |
 |---|---|---|
-| **p0b 後端** | careplan 端點 QF-20 同根止損（明確漏洞已關、369 測；provenance/compartment 殘留＝server 層待 Lane-I）；M3 待親驗 | 💤 待命 |
-| **F 前端** | careplan 檢視頁 R1：3 Minor 修完、以 B 收（Major＝跨模組 id 守衛殘留，整合期 A 解）；共 4 前端模組待整合 | 💤 待命 |
-| **Lane-I 基礎設施** | 🔴🔴 金鑰暴露事件（compose config 印出 key）→已清 infra/.env、OCR 退 stub；OCR 第3輪 FAIL（重試漏算 Critical＋定價未綁）→QF-20 止損待 Wilson | 🔴 止損待命 |
-| **G FHIR-IG** | IG 官方 L2 收工（66/66） | 💤 待命 |
+| **p0b 後端** | ✅M3 prod 打包硬化（Dockerfile 缺表即 fail、374 測、build 實證 dist 含型別表）；Stage2 careplan 待 Lane-I 地基 | 💤 待命 |
+| **F 前端** | ✅Task1 已交付 `a84a000`；🛠️Task2 讀路徑接真後端（健康/評估/intake/careplan 檢視；寫路徑/submit 等 B1） | 🛠️ 施工中 |
+| **Lane-I 基礎設施** | 地基 B1 程式已落地＋maven 90 測綠（控制者讀 surefire 親驗，含 TenantProvenanceGuard 10 測）；待確認 Codex 安全複審＋提交 | ⏳ 待審確認 |
+| **G FHIR-IG** | ✅三件備料升綠（Questionnaire/QR＋MedicationStatement＋AuditEvent，Codex R3 通過＋控制者親驗 validate/selftest/term 全綠，commit dec9921）；L2 62→70 待 java | 💤 待命 |
 | **R 可靠性** | 整條收束 | 💤 待命（live 待部署階段） |
 
-**一句話**：評估前端＋OCR 金流修都做完自測、送 Codex 複審（背景跑）；p0b M3 待我親驗。**沒做完、正在審。**
+**一句話**：✅專案首次落版（git 基線 `7b0c923`，此前零 commit＝重大風險已解）＋控制者親驗後端 369／前端 256 全綠。OCR 凍結等金鑰；careplan server 層硬化待整合。
+
+> 📦 **版本控制**：2026-10-27 建立 git 基線（此前整個專案無 git）。密鑰 `infra/secrets/bff.env` 已排除未入版。
 
 ---
 
@@ -24,11 +26,9 @@
 兩個 Codex 大審回來 → 控制者親驗升綠 → OCR 真辨識（**需 Wilson 先給 Gemini 月費上限**才啟用）。
 
 ## 🔴 等 Wilson（碰到才停）
-- 🔴🔴 **立即撤銷+輪替 Gemini 金鑰**（Google console；暴露於 compose config 工具輸出；**此 key 也是 Starship 在用的、輪替後要同步更新 Starship**）
-- 🔴 OCR 真接線＝暫停：成本控制改走「Google Cloud 帳單側硬 quota/budget 綁 key」(成熟層)＋驗證現行 Gemini 定價＋金鑰改 docker secrets 注入——待你定
-- **AGENTS.md 文件索引指標**（L 閘，回「授權登記」即補）
-- 24h 獨立稽核授權(task_88ac696b)、自訂資源物理表示/切換窗口授權(p0 提)
-- Batch7-8 申報/薪資（金流紅線）、官方政府碼表來源、配色(A/B)、後端安全可選收尾
+- 🕒 **Gemini 金鑰輪替＝最後再改（Wilson 2026-10-27 指示「不急」）**；OCR 維持凍結、不擋其他。輪替時連同成本改 Google 帳單側硬 quota＋金鑰改 docker secrets。
+- 24h 獨立稽核授權(task_88ac696b)、Batch7-8 申報/薪資（金流紅線）、官方政府碼表來源、配色(A/B)
+- （文件索引 AGENTS.md 指標已於磁碟補上、解除）
 
 ## 圖例
 🛠️ 施工中 ｜ ⏳ 審查/驗證中 ｜ 💤 待命 ｜ ✅ 完成升綠 ｜ 🔴 卡住/等人
