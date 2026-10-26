@@ -203,4 +203,32 @@ class PatientCompartmentGuardTest {
             "\"target\":[{\"reference\":\"Patient/pat-A1\"}]," +
             "\"agent\":[{\"who\":{\"reference\":\"Practitioner/prac-1\"}}]}"));
     }
+
+    // ═════════ Stage1 NEW VECTOR 同根硬化：AuditEvent.entity.what 歸屬 ═════════
+
+    // entity.what 含非 Patient 他人資源(Observation/other)→fail-closed CROSS_PATIENT。
+    @Test
+    void block_auditEventEntityForeignNonPatientResource() {
+        ForbiddenOperationException ex = assertThrows(ForbiddenOperationException.class, () -> run(
+            "{\"resourceType\":\"AuditEvent\"," +
+            "\"entity\":[{\"what\":{\"reference\":\"Patient/pat-A1\"}}," +
+            "{\"what\":{\"reference\":\"Observation/obs-OTHER\"}}]}"));
+        assertTrue(ex.getMessage().contains(PatientCompartmentGuard.CODE_CROSS_PATIENT));
+    }
+
+    // entity.what 指他病人 Patient→擋。
+    @Test
+    void block_auditEventEntityForeignPatient() {
+        assertThrows(ForbiddenOperationException.class, () -> run(
+            "{\"resourceType\":\"AuditEvent\"," +
+            "\"entity\":[{\"what\":{\"reference\":\"Patient/pat-OTHER\"}}]}"));
+    }
+
+    // 反向不誤殺：entity.what 僅本人→通過。
+    @Test
+    void reverse_auditEventEntitySelfOnly_pass() {
+        assertDoesNotThrow(() -> run(
+            "{\"resourceType\":\"AuditEvent\"," +
+            "\"entity\":[{\"what\":{\"reference\":\"Patient/pat-A1\"}}]}"));
+    }
 }

@@ -4,6 +4,7 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.util.FhirTerser;
 import org.hl7.fhir.instance.model.api.IBaseResource;
+import org.hl7.fhir.r4.model.AuditEvent;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Subscription;
@@ -71,6 +72,9 @@ public final class PatientCompartmentGuard {
             }
             if (r instanceof Provenance) {
                 checkProvenanceTargets((Provenance) r, launchRef, foreign);
+            }
+            if (r instanceof AuditEvent) {
+                checkAuditEventEntities((AuditEvent) r, launchRef, foreign);
             }
         }
 
@@ -167,6 +171,24 @@ public final class PatientCompartmentGuard {
             String norm = (lit == null || lit.isBlank()) ? null : normalizePatientLiteral(lit);
             if (norm == null || !norm.equals(launchRef)) {
                 foreign.add("provenance-target");   // 固定標籤，不洩漏實際參照
+            }
+        }
+    }
+
+    /**
+     * Codex Stage1 NEW VECTOR（同 Major1 同根）：patient-scope 下 {@code AuditEvent.entity.what} 可指任意資源
+     * （FHIR R4），現有深掃忽略非 Patient 參照 → 可夾 {@code Patient/launch} ＋ {@code Observation/他人}。
+     * 比照 {@link #checkProvenanceTargets}：entity.what 每筆須 normalize 為 {@code Patient/launch}，
+     * 否則（他病人／非 Patient 他資源／無 literal）→ fail-closed（server 層不做 DB lookup，寧嚴不漏）。
+     * agent.who 的非 Patient（使用者）歸屬屬 Major2 殘留，不在此擋；其 Patient 參照由主深掃涵蓋。
+     */
+    private void checkAuditEventEntities(AuditEvent ae, String launchRef, Set<String> foreign) {
+        for (AuditEvent.AuditEventEntityComponent e : ae.getEntity()) {
+            if (!e.hasWhat()) continue;
+            String lit = e.getWhat().getReference();
+            String norm = (lit == null || lit.isBlank()) ? null : normalizePatientLiteral(lit);
+            if (norm == null || !norm.equals(launchRef)) {
+                foreign.add("auditevent-entity");   // 固定標籤，不洩漏實際參照
             }
         }
     }
