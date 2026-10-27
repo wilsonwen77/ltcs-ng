@@ -1,0 +1,12 @@
+{
+  "resourceType": "MedicationStatement",
+  "meta": { "profile": ["https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationStatement"] },
+  "status": "active",
+  "medicationCodeableConcept": {
+    "coding": [
+      { "system": "https://fhir.ltcs-ng.tw/CodeSystem/TFDALicense", "code": "內衛成製字第000039號", "display": "黃藥水０．２％" }
+    ],
+    "text": "黃藥水 0.2%"
+  },
+  "subject": { "reference": "Patient/example" }
+}

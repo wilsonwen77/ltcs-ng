@@ -1,0 +1,65 @@
+{
+  "_comment": "Task D L2 離線驗證資產鎖。已知 sha256 為本機實測/README 記錄；缺的 4 套件在 Wilson 授權連網下載後由 provision-cache.sh 以 trust-on-first-use 寫入 obtainedSha256，再由人工/hub 對官方公布值覆核。切勿手填臆測 hash。",
+  "generatedBy": "worker-g / ltcs-ng-10pm-d-l2",
+  "generatedAt": "2026-10-27T15:45+08:00",
+  "validator": {
+    "image": "ltcsng-validator:7.0.3",
+    "version": "7.0.3 (Git# 28e9fac6, built 2026-10-21T16:46:58Z)",
+    "jarPathInImage": "/validator/validator_cli.jar",
+    "jarSha256": "57aa43fb40cec5de41def81c927725fd85908eeb71509b7f9313e04d9b8ec79b",
+    "jarSha256Source": "本機 docker run --network none sha256sum（2026-10-27 實測）",
+    "fhirVersion": "4.0.1"
+  },
+  "igPackages": [
+    {
+      "name": "tw.iii.ltc",
+      "version": "1.1.0",
+      "present": true,
+      "localPath": "infra/ig-packages/tw.iii.ltc.tgz",
+      "sha256": "6c6598da7610412821a5f3e9608322865d62d0a3b5e41571483aad021049b842",
+      "sha256Source": "infra/ig-packages/README.md + 本機實測",
+      "source": "https://ltc-ig.fhir.tw/package.tgz"
+    },
+    {
+      "name": "hl7.fhir.r4.core",
+      "version": "4.0.1",
+      "present": false,
+      "sha256": null,
+      "status": "unknown-pending-authorized-download",
+      "source": "https://packages.fhir.org/hl7.fhir.r4.core/4.0.1"
+    },
+    {
+      "name": "hl7.terminology.r4",
+      "version": "7.4.0",
+      "present": false,
+      "sha256": null,
+      "status": "unknown-pending-authorized-download",
+      "source": "https://packages.fhir.org/hl7.terminology.r4/7.4.0"
+    },
+    {
+      "name": "hl7.fhir.uv.extensions.r4",
+      "version": "5.3.0",
+      "present": false,
+      "sha256": null,
+      "status": "unknown-pending-authorized-download",
+      "source": "https://packages.fhir.org/hl7.fhir.uv.extensions.r4/5.3.0"
+    },
+    {
+      "name": "tw.gov.mohw.twcore",
+      "version": "1.0.0",
+      "present": false,
+      "sha256": null,
+      "status": "unknown-pending-authorized-download",
+      "source": "https://packages.fhir.org/tw.gov.mohw.twcore/1.0.0"
+    }
+  ],
+  "validationTargets": {
+    "profiles": { "glob": "structuredefinitions/clinical/StructureDefinition-*.json", "expectedCount": 70 },
+    "extensions": { "glob": "structuredefinitions/clinical/extensions/StructureDefinition-*.json", "expectedCount": 17 },
+    "drugTerminology": {
+      "codeSystems": ["output/CodeSystem-NHIDrugCode.json", "output/CodeSystem-TFDALicense.json"],
+      "valueSets": ["output/ValueSet-NHIDrugCode.json", "output/ValueSet-TFDALicense.json", "output/ValueSet-MedicationCode.json"],
+      "allowDenyMutationFixtures": "l2/fixtures/"
+    }
+  }
+}

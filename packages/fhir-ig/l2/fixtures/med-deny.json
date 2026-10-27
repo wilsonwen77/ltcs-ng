@@ -1,0 +1,7 @@
+{
+  "_fixtureIntent": "DENY：缺必填 medication[x]（profile min 1）→ 官方 validator 應報 error、exit 非 0。",
+  "resourceType": "MedicationStatement",
+  "meta": { "profile": ["https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationStatement"] },
+  "status": "active",
+  "subject": { "reference": "Patient/example" }
+}
