@@ -8,6 +8,7 @@ import {
   toMedicationCandidateDto,
   toMedicationDetailDto,
 } from './medication.contract';
+import { toPhoneticKeys, isZhuyinQuery, isPinyinQuery } from './phonetic';
 
 /**
  * 藥品主檔快選服務（P1 ③）：載入 ETL 產出的 master.ndjson 到記憶體，建索引供
@@ -56,6 +57,7 @@ export class MedicationMasterService implements OnModuleInit {
       const effectiveFrom = parseRocDate(c.validFrom);
       const effectiveTo = parseRocDate(c.validTo);
       if (!c.nhiCode.trim() || !c.nameZh.trim() || effectiveFrom === undefined || effectiveTo === undefined) continue;
+      const phon = toPhoneticKeys(c.nameZh || '');
       const row: IndexRow = {
         c,
         effectiveFrom,
@@ -65,6 +67,10 @@ export class MedicationMasterService implements OnModuleInit {
         nameZh: c.nameZh || '',
         ingredientL: (c.ingredient || '').toLowerCase(),
         atcL: (c.atc || '').toLowerCase(),
+        pinyin: phon.pinyin,
+        pinyinInitials: phon.pinyinInitials,
+        zhuyin: phon.zhuyin,
+        zhuyinInitials: phon.zhuyinInitials,
       };
       const versions = byCode.get(c.nhiCode) ?? [];
       versions.push(row);
@@ -102,13 +108,16 @@ export class MedicationMasterService implements OnModuleInit {
     const ql = raw.toLowerCase();
     const cap = Math.max(1, Math.min(limit || 10, 10));
     const day = taipeiDay(asOf);
+    // 查詢型別（整次查詢算一次）：注音 / 純拼音；供 score() 注音/拼音 fallback 比對。
+    const zhuQuery = isZhuyinQuery(raw) ? raw : '';
+    const pyQuery = !zhuQuery && isPinyinQuery(ql) ? ql : '';
     const hits: Array<{ dto: MedicationCandidateDto; score: number }> = [];
     const seenCodes = new Set<string>();
     for (const r of this.rows) {
       if (!isEffectiveRow(r, day)) continue;
       if (seenCodes.has(r.c.nhiCode)) continue;
       seenCodes.add(r.c.nhiCode);
-      const s = this.score(r, raw, ql);
+      const s = this.score(r, raw, ql, zhuQuery, pyQuery);
       if (s > 0) {
         const hit = {
           dto: toMedicationCandidateDto(r.c),
@@ -130,7 +139,7 @@ export class MedicationMasterService implements OnModuleInit {
     return hits.slice(0, cap).map(({ dto }) => dto);
   }
 
-  private score(r: IndexRow, raw: string, ql: string): number {
+  private score(r: IndexRow, raw: string, ql: string, zhuQuery: string, pyQuery: string): number {
     if (r.codeL === ql) return 1000;
     if (r.codeL.startsWith(ql)) return 500;
     let best = 0;
@@ -141,6 +150,18 @@ export class MedicationMasterService implements OnModuleInit {
     if (best === 0) {
       if (r.nameEnL.includes(ql) || r.nameZh.includes(raw)) best = 200;
       else if (r.atcL.includes(ql) || r.ingredientL.includes(ql)) best = 150;
+    }
+    // 功能①：注音/拼音 fallback（既有碼/名/ATC/成分皆未命中時才比，避免干擾既有排序）。
+    if (best === 0) {
+      if (zhuQuery && r.zhuyin) {
+        if (r.zhuyin.startsWith(zhuQuery)) best = 380;
+        else if (r.zhuyinInitials.startsWith(zhuQuery)) best = 360;
+        else if (r.zhuyin.includes(zhuQuery)) best = 180;
+      } else if (pyQuery) {
+        if (r.pinyin.startsWith(pyQuery)) best = 390; // 全拼音前綴
+        else if (r.pinyinInitials.startsWith(pyQuery)) best = 370; // 首字母前綴（即打即搜）
+        else if (r.pinyin.includes(pyQuery)) best = 190;
+      }
     }
     return best;
   }
@@ -195,4 +216,8 @@ interface IndexRow {
   nameZh: string;
   ingredientL: string;
   atcL: string;
+  pinyin: string;
+  pinyinInitials: string;
+  zhuyin: string;
+  zhuyinInitials: string;
 }

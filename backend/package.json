@@ -19,6 +19,7 @@
     "@nestjs/core": "10.4.22",
     "@nestjs/platform-express": "10.4.22",
     "jsonwebtoken": "9.0.2",
+    "pinyin-pro": "3.29.5",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.1"
   },
