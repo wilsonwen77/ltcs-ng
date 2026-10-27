@@ -34,7 +34,7 @@ export function clinicalExtUrl(name: string): string {
   return `${IG.canonicalBase}/StructureDefinition/ext-${name}`;
 }
 
-type Prim = "string" | "code" | "boolean" | "dateTime" | "Reference";
+type Prim = "string" | "code" | "boolean" | "dateTime" | "Reference" | "url";
 
 interface SharedExt {
   name: string;
@@ -153,6 +153,14 @@ const SHARED_EXTS: SharedExt[] = [
     value: "string",
     contexts: ["Organization", "Location", "Practitioner", "PractitionerRole", "Patient", "RelatedPerson", "EpisodeOfCare", "Coverage", "Observation", "Procedure", "MedicationRequest", "MedicationAdministration", "NutritionOrder", "DocumentReference", "DiagnosticReport", "Measure", "MeasureReport", "Questionnaire", "QuestionnaireResponse", "MedicationStatement", "AuditEvent", "CarePlan", "CareTeam", "Goal", "Task", "Schedule", "Slot", "Appointment", "Communication"],
   },
+  // P1 藥品：外觀/仿單參照 extension（context=Medication；連結/參照型，只存連結不存檔本體；
+  // 藥品屬性亦掛藥品碼層 CodeSystem.property，兩者共存）。控制中樞 2026-10-27。
+  { name: "med-appearance-image", short: "藥品外觀圖連結(TFDA 9120)", value: "url", contexts: ["Medication"] },
+  { name: "med-leaflet-pdf", short: "藥品仿單 PDF 連結(TFDA 9117)", value: "url", contexts: ["Medication"] },
+  { name: "med-outerbox-pdf", short: "藥品外盒 PDF 連結(TFDA 9117)", value: "url", contexts: ["Medication"] },
+  { name: "med-appearance-color", short: "藥品外觀顏色(TFDA 9120)", value: "string", contexts: ["Medication"] },
+  { name: "med-appearance-shape", short: "藥品外觀形狀(TFDA 9120)", value: "string", contexts: ["Medication"] },
+  { name: "med-appearance-scoring", short: "藥品外觀刻痕(TFDA 9120)", value: "string", contexts: ["Medication"] },
 ];
 
 const extByName = (n: string) => SHARED_EXTS.find((e) => e.name === n)!;
@@ -818,16 +826,16 @@ const PROFILES: ProfileSpec[] = [
   },
   {
     // 備料下批 2/3：用藥史 以 MedicationStatement 承載（補 eMAR Request/Admin 之外的歷史用藥）。
-    // medication[x] 本地無藥品碼目錄(國家藥品碼=殘留不捏造)；status 用 R4 medication-statement-status。
+    // medication[x] 綁 MedicationCode(健保/ATC/RxNorm extensible)；官方碼待 ETL 不捏造；status 用 R4 medication-statement-status。
     resourceType: "MedicationStatement",
     name: "LtcsMedicationStatement",
     title: "用藥史",
     description:
-      "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 文字/Reference)、subject→個案。" +
-      "本地無藥品碼目錄(國家藥品碼=殘留不捏造)；effective[x]/dateAsserted 可選，不內建給藥閉環。",
+      "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 多重編碼)、subject→個案。" +
+      "medication 綁 MedicationCode(健保/ATC/RxNorm，extensible)；官方碼待 ETL、不捏造；effective[x]/dateAsserted 可選，不內建給藥閉環。",
     constraints: [
       { path: "status", min: 1, max: "1", short: "狀態(R4 medication-statement-status)" },
-      { path: "medication[x]", min: 1, max: "1", short: "藥品(CodeableConcept 文字/Reference；本地無藥品碼目錄殘留)" },
+      { path: "medication[x]", min: 1, max: "1", short: "藥品(CodeableConcept 多重編碼：健保/ATC/RxNorm；綁 MedicationCode extensible；官方碼待 ETL)", bindingValueSet: valueSetUrl("MedicationCode"), bindingStrength: "extensible" },
       { path: "subject", min: 1, max: "1", short: "個案", targetProfiles: [clinicalProfileUrl("LtcsPatient")] },
     ],
     extensionSlices: ["care-setting", "tenant"],

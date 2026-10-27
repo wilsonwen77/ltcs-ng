@@ -6,8 +6,8 @@
 
 | 層 | 工具 | 涵蓋 | 狀態 | 證據 |
 |---|---|---|---|---|
-| L1 結構 smoke-test | `src/validate.ts`（本 lane 手刻 JS） | **抓明顯結構缺漏**：resourceType、選定必填/1..1/1..*、enum 綁定值、canonical URL 一致、CodeSystem.count==concept.length、code 唯一、code 穩定(內容雜湊非序號)、CS↔VS 配對、CapabilityStatement 已編碼的 cpb-* 不變式 | ✅ 可跑 | `npm run validate` / `validate:selftest` |
-| L2 完整 conformance | **官方 HL7 validator（載入全 IG context）** | R4 完整 cardinality/constraint + profile + terminology（R4 + tw.gov.mohw.twcore#1.0.0 + tw.iii.ltc#1.1.0 + SDC + extensions） | 🟡 **部分已跑：62/62 clinical profiles 全 Success、0 errors**（Lane-I 容器 java，2026-10-24 控制中樞轉報 task bmzv9o7c3）；此後新增 8 張（Batch9組2 營運 2、健康報告 2、備料 Questionnaire/QR＋MedicationStatement/AuditEvent 4）→**現 70 張，+8 待 Lane-I 補跑至 70/70** | Lane-I L2 run bmzv9o7c3；唯一共通 warning=dom-6(narrative，非 error) |
+| L1 結構 smoke-test | `src/validate.ts`（本 lane 手刻 JS） | **抓明顯結構缺漏**：resourceType、選定必填/1..1/1..*、enum 綁定值、canonical URL 一致、CodeSystem.count==concept.length（**僅 content=complete**；fragment/not-present 無 count）、code 唯一、code 穩定(內容雜湊非序號)、CS↔VS 配對（含 multi-coding VS 精確 system 集合、無重複）、CapabilityStatement 已編碼的 cpb-* 不變式 | ✅ 可跑 | `npm run validate` / `validate:selftest` |
+| L2 完整 conformance | **官方 HL7 validator（載入全 IG context）** | R4 完整 cardinality/constraint + profile + terminology（R4 + tw.gov.mohw.twcore#1.0.0 + tw.iii.ltc#1.1.0 + SDC + extensions） | 🟡 **部分已跑：62/62 clinical profiles 全 Success、0 errors**（Lane-I 容器 java，2026-10-24 控制中樞轉報 task bmzv9o7c3）；此後成長至 **70 clinical profile + 17 clinical extension(含 6 Medication 外觀/仿單 ext) + P1 藥品術語(NHIDrugCode/TFDALicense/MedicationCode)**，新增者**待 Lane-I 補跑官方 L2**（詳見下方「L2 官方驗證結果」節） | Lane-I L2 run bmzv9o7c3；唯一共通 warning=dom-6(narrative，非 error) |
 
 ## 邊界（為何不手刻追完整 cardinality）
 
@@ -31,7 +31,7 @@
 - 自訂資源物理表示 = **Basic+extension**（Wilson 2026-10-23 定案）。6 真 Basic constraint profile + 53 欄位 Extension 定義已建（`structuredefinitions/` + `extensions/`）；28 個 final Basic SearchParameter 已出（`output/searchparameters/`）；CapabilityStatement 已納入 Basic REST 面。
 
 ## L2 官方驗證結果（2026-10-24，Lane-I 執行、控制中樞轉報）
-- **62/62 clinical profiles 官方 HL7 validator 全 Success、0 errors**（2026-10-24，載入 R4 + twcore#1.0.0 + tw.iii.ltc#1.1.0 + SDC + extensions context）；該 62 張 L1 smoke 升官方層。**此後新增 8 張（→現 70），待 Lane-I 補跑官方 L2 至 70/70 方可同稱官方層**（新 8 張目前僅 L1 結構 smoke 綠）。
+- **62/62 clinical profiles 官方 HL7 validator 全 Success、0 errors**（2026-10-24，載入 R4 + twcore#1.0.0 + tw.iii.ltc#1.1.0 + SDC + extensions context）；該 62 張 L1 smoke 升官方層。**此後新增至 70 clinical profile＋17 clinical extension(含 6 Medication 外觀/仿單 ext)＋P1 藥品術語(NHIDrugCode/TFDALicense/MedicationCode)，均待 Lane-I 補跑官方 L2 方可同稱官方層**（新增者目前僅 L1 結構 smoke 綠）。
 - 唯一共通 warning＝**dom-6「resource should have narrative」**＝FHIR best-practice（人類可讀 text），**非 conformance error、不阻擋**。控制中樞 2026-10-24 裁示：**接受為低優先殘留、文件化**（見殘留 1）。
 
 ## 殘留（🔴/🟡）

@@ -4,8 +4,9 @@
  * ⚠️ POSITIONING / 誠實定位 (QF-08/QF-09 — 控制中樞 2026-10-23 裁定):
  *   This is a **structural smoke-test**, NOT a complete FHIR conformance validator.
  *   It catches OBVIOUS structural gaps (resourceType, selected required/1..1 and 1..*
- *   elements, value-set-bound enums, canonical-URL consistency, count==concept.length,
- *   code uniqueness, code-stability, CS<->VS pairing, and the CapabilityStatement cpb-*
+ *   elements, value-set-bound enums, canonical-URL consistency, count==concept.length
+ *   (only when content=complete; fragment/not-present have no count), code uniqueness,
+ *   code-stability, CS<->VS pairing (incl. multi-coding VS exact/no-duplicate systems), and the CapabilityStatement cpb-*
  *   invariants it explicitly encodes). It does NOT, and does not claim to, enumerate
  *   the full R4 cardinality/constraint set — hand-coding every field is whack-a-mole
  *   (Codex: 「同根」漏洞必然還有), so we deliberately STOP at smoke-test depth.
@@ -82,7 +83,21 @@ const ALLOWED_EXTERNAL_VS_SYSTEMS = new Set<string>([
   "http://hl7.org/fhir/slotstatus",
   "http://hl7.org/fhir/appointmentstatus",
   "http://hl7.org/fhir/event-status",
+  // P1 藥品：MedicationCode VS 多重編碼 compose 的國際標準藥品 system(官方碼待 ETL/對應，不捏造)。
+  "http://www.whocc.no/atc",
+  "http://www.nlm.nih.gov/research/umls/rxnorm",
 ]);
+/** VS that compose MULTIPLE differently-named vendor CodeSystems (not the 1:1 same-name rule). */
+const MULTI_CODING_VS = new Set<string>(["MedicationCode"]);
+/** Exact expected compose systems for each multi-coding VS (catch missing/extra/typo). */
+const MULTI_CODING_VS_SYSTEMS: Record<string, string[]> = {
+  MedicationCode: [
+    `${CANONICAL}/CodeSystem/NHIDrugCode`,
+    `${CANONICAL}/CodeSystem/TFDALicense`,
+    "http://www.whocc.no/atc",
+    "http://www.nlm.nih.gov/research/umls/rxnorm",
+  ],
+};
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ORDINAL_SUFFIX = /-\d\d$/; // array-ordinal residual like "Table-01"
@@ -127,8 +142,10 @@ export function validateCodeSystem(cs: Record<string, any>, file: string): Issue
     issues.push({ code: "ID_MISMATCH", file, detail: `id=${cs.id} expected ltcs-${cs.name}` });
   }
   const concepts: any[] = Array.isArray(cs.concept) ? cs.concept : [];
-  if (typeof cs.count === "number" && cs.count !== concepts.length) {
-    issues.push({ code: "COUNT_MISMATCH", file, detail: `count=${cs.count} but concept.length=${concepts.length}` });
+  // R4: count === enumerated concepts ONLY for content=complete. For fragment/example/not-present/supplement,
+  // count is the WHOLE system's total (≠ enumerated subset), so equality is not required.
+  if (cs.content === "complete" && typeof cs.count === "number" && cs.count !== concepts.length) {
+    issues.push({ code: "COUNT_MISMATCH", file, detail: `count=${cs.count} but concept.length=${concepts.length} (content=complete)` });
   }
   const seen = new Set<string>();
   for (const c of concepts) {
@@ -185,8 +202,14 @@ export function validateValueSet(vs: Record<string, any>, file: string): Issue[]
     if (!inc.system) continue; // include by valueSet reference only — nothing more to check here.
     const vendorSystem = typeof inc.system === "string" && inc.system.startsWith(CANONICAL);
     if (vendorSystem) {
-      // Vendor-composed: must be our paired CodeSystem; version must match our IG version.
-      if (vs.name && inc.system !== `${CANONICAL}/CodeSystem/${vs.name}`) {
+      // Vendor-composed: normally the same-named CodeSystem (1:1). A multi-coding VS (e.g. MedicationCode)
+      // composes several differently-named vendor CodeSystems; for those require only a well-formed vendor
+      // CS URL here and verify each composed CS exists in the pairing pass (runReal).
+      if (MULTI_CODING_VS.has(vs.name ?? "")) {
+        if (!/^.+\/CodeSystem\/[A-Za-z0-9_-]+$/.test(inc.system)) {
+          issues.push({ code: "VS_SYSTEM_MISMATCH", file, detail: `malformed vendor CS url in multi-coding VS: ${inc.system}` });
+        }
+      } else if (vs.name && inc.system !== `${CANONICAL}/CodeSystem/${vs.name}`) {
         issues.push({ code: "VS_SYSTEM_MISMATCH", file, detail: `include.system=${inc.system} expected ${CANONICAL}/CodeSystem/${vs.name}` });
       }
       if (inc.version && vs.version && inc.version !== vs.version) {
@@ -196,6 +219,16 @@ export function validateValueSet(vs: Record<string, any>, file: string): Issue[]
       // External R4 subsets are allowed ONLY from a precise whitelist (catches typos/invalid hosts).
       issues.push({ code: "VS_SYSTEM_MISMATCH", file, detail: `external include.system not in allowlist: ${inc.system}` });
     }
+  }
+  // A multi-coding VS must compose EXACTLY its declared system set (catch missing/extra/typo).
+  if (vs.name && MULTI_CODING_VS.has(vs.name)) {
+    const expected = MULTI_CODING_VS_SYSTEMS[vs.name] ?? [];
+    const got = includes.map((i: any) => i.system).filter((s: any) => typeof s === "string");
+    for (const w of expected) if (!got.includes(w)) issues.push({ code: "VS_SYSTEM_MISMATCH", file, detail: `multi-coding VS ${vs.name} missing system ${w}` });
+    for (const g of got) if (!expected.includes(g)) issues.push({ code: "VS_SYSTEM_MISMATCH", file, detail: `multi-coding VS ${vs.name} unexpected system ${g}` });
+    // "exactly" means no duplicates either: each declared system appears in exactly one include.
+    const seen = new Set<string>();
+    for (const g of got) { if (seen.has(g)) issues.push({ code: "VS_SYSTEM_MISMATCH", file, detail: `multi-coding VS ${vs.name} duplicate system ${g}` }); seen.add(g); }
   }
   return issues;
 }
@@ -437,14 +470,17 @@ function runReal(): Report {
 
   const issues: Issue[] = [];
   const csNames = new Set<string>();
+  const csUrls = new Set<string>(); // CS canonical URLs, for multi-coding VS compose-existence check
   const vsNames = new Set<string>();
   const vendorComposedVsNames = new Set<string>(); // VS that compose from a vendor CodeSystem (need a local CS)
+  const multiCodingVendorSystems = new Map<string, string[]>(); // multi-coding VS name → its vendor include systems
   // Dependency resolution set — every vendor canonical any SD references must exist here.
   const known = collectKnownCanonicals();
 
   for (const f of csFiles) {
     const cs = JSON.parse(readFileSync(resolve(outDir, f), "utf8"));
     if (cs.name) csNames.add(cs.name);
+    if (cs.url) csUrls.add(cs.url);
     issues.push(...validateCodeSystem(cs, f));
   }
   for (const f of vsFiles) {
@@ -452,6 +488,10 @@ function runReal(): Report {
     if (vs.name) vsNames.add(vs.name);
     if (vs.name && (vs.compose?.include ?? []).some((inc: any) => typeof inc.system === "string" && inc.system.startsWith(CANONICAL))) {
       vendorComposedVsNames.add(vs.name);
+    }
+    if (vs.name && MULTI_CODING_VS.has(vs.name)) {
+      multiCodingVendorSystems.set(vs.name, (vs.compose?.include ?? [])
+        .map((inc: any) => inc.system).filter((s: any) => typeof s === "string" && s.startsWith(CANONICAL)));
     }
     issues.push(...validateValueSet(vs, f));
   }
@@ -519,7 +559,14 @@ function runReal(): Report {
   const unpaired: string[] = [];
   for (const n of csNames) if (!vsNames.has(n)) unpaired.push(`CodeSystem ${n} has no ValueSet`);
   // Only vendor-composed ValueSets require a local CodeSystem; R4-subset status VS are exempt.
-  for (const n of vendorComposedVsNames) if (!csNames.has(n)) unpaired.push(`ValueSet ${n} has no CodeSystem`);
+  // A multi-coding VS (MedicationCode) composes several differently-named vendor CS → verify each exists by URL.
+  for (const n of vendorComposedVsNames) {
+    if (MULTI_CODING_VS.has(n)) {
+      for (const sys of (multiCodingVendorSystems.get(n) ?? [])) if (!csUrls.has(sys)) unpaired.push(`ValueSet ${n} composes missing CodeSystem ${sys}`);
+    } else if (!csNames.has(n)) {
+      unpaired.push(`ValueSet ${n} has no CodeSystem`);
+    }
+  }
   for (const u of unpaired) issues.push({ code: "PAIRING_MISSING", file: "(pairing)", detail: u });
 
   return {
@@ -574,6 +621,22 @@ function runSelfTest(): number {
       name: "VS system points elsewhere",
       issues: validateValueSet(
         { resourceType: "ValueSet", id: "ltcs-X", url: `${CANONICAL}/ValueSet/X`, name: "X", version: "0.1.0", status: "draft", date: "2026-10-22", publisher: "p", compose: { include: [{ system: `${CANONICAL}/CodeSystem/WrongName`, version: "0.1.0" }] } },
+        "selftest",
+      ),
+      expect: "VS_SYSTEM_MISMATCH",
+    },
+    {
+      name: "multi-coding VS missing a required system (MedicationCode without NHIDrugCode)",
+      issues: validateValueSet(
+        { resourceType: "ValueSet", id: "ltcs-MedicationCode", url: `${CANONICAL}/ValueSet/MedicationCode`, name: "MedicationCode", version: "0.1.0", status: "draft", date: "2026-10-27", publisher: "p", compose: { include: [{ system: `${CANONICAL}/CodeSystem/TFDALicense`, version: "0.1.0" }, { system: "http://www.whocc.no/atc" }, { system: "http://www.nlm.nih.gov/research/umls/rxnorm" }] } },
+        "selftest",
+      ),
+      expect: "VS_SYSTEM_MISMATCH",
+    },
+    {
+      name: "multi-coding VS duplicate system (MedicationCode with two NHIDrugCode includes)",
+      issues: validateValueSet(
+        { resourceType: "ValueSet", id: "ltcs-MedicationCode", url: `${CANONICAL}/ValueSet/MedicationCode`, name: "MedicationCode", version: "0.1.0", status: "draft", date: "2026-10-27", publisher: "p", compose: { include: [{ system: `${CANONICAL}/CodeSystem/NHIDrugCode`, version: "0.1.0" }, { system: `${CANONICAL}/CodeSystem/NHIDrugCode`, version: "0.1.0" }, { system: `${CANONICAL}/CodeSystem/TFDALicense`, version: "0.1.0" }, { system: "http://www.whocc.no/atc" }, { system: "http://www.nlm.nih.gov/research/umls/rxnorm" }] } },
         "selftest",
       ),
       expect: "VS_SYSTEM_MISMATCH",

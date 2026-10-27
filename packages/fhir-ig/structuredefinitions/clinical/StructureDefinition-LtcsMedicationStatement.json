@@ -7,7 +7,7 @@
   "title": "LTCS-NG 用藥史",
   "status": "draft",
   "experimental": true,
-  "date": "2026-10-26",
+  "date": "2026-10-27",
   "publisher": "LTCS-NG (vendor custom PoC)",
   "fhirVersion": "4.0.1",
   "kind": "resource",
@@ -15,14 +15,14 @@
   "type": "MedicationStatement",
   "baseDefinition": "http://hl7.org/fhir/StructureDefinition/MedicationStatement",
   "derivation": "constraint",
-  "description": "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 文字/Reference)、subject→個案。本地無藥品碼目錄(國家藥品碼=殘留不捏造)；effective[x]/dateAsserted 可選，不內建給藥閉環。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 MedicationStatement；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
+  "description": "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 多重編碼)、subject→個案。medication 綁 MedicationCode(健保/ATC/RxNorm，extensible)；官方碼待 ETL、不捏造；effective[x]/dateAsserted 可選，不內建給藥閉環。 三子系統(居家/日照/住民)共用同一 profile，差異以 care-setting extension 表示。baseDefinition=R4 MedicationStatement；對齊 tw.gov.mohw.twcore/tw.iii.ltc 為殘留(待載 IG+官方 validator)。",
   "differential": {
     "element": [
       {
         "id": "MedicationStatement",
         "path": "MedicationStatement",
         "short": "用藥史",
-        "definition": "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 文字/Reference)、subject→個案。本地無藥品碼目錄(國家藥品碼=殘留不捏造)；effective[x]/dateAsserted 可選，不內建給藥閉環。"
+        "definition": "個案用藥史/用藥清單(非 eMAR 執行)；status(R4 medication-statement-status)、medication[x]=藥品(CodeableConcept 多重編碼)、subject→個案。medication 綁 MedicationCode(健保/ATC/RxNorm，extensible)；官方碼待 ETL、不捏造；effective[x]/dateAsserted 可選，不內建給藥閉環。"
       },
       {
         "id": "MedicationStatement.extension",
@@ -79,9 +79,13 @@
       {
         "id": "MedicationStatement.medication[x]",
         "path": "MedicationStatement.medication[x]",
-        "short": "藥品(CodeableConcept 文字/Reference；本地無藥品碼目錄殘留)",
+        "short": "藥品(CodeableConcept 多重編碼：健保/ATC/RxNorm；綁 MedicationCode extensible；官方碼待 ETL)",
         "min": 1,
-        "max": "1"
+        "max": "1",
+        "binding": {
+          "strength": "extensible",
+          "valueSet": "https://fhir.ltcs-ng.tw/ValueSet/MedicationCode"
+        }
       },
       {
         "id": "MedicationStatement.subject",

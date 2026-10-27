@@ -483,6 +483,48 @@
         "Appointment",
         "Communication"
       ]
+    },
+    {
+      "name": "med-appearance-image",
+      "value": "url",
+      "contexts": [
+        "Medication"
+      ]
+    },
+    {
+      "name": "med-leaflet-pdf",
+      "value": "url",
+      "contexts": [
+        "Medication"
+      ]
+    },
+    {
+      "name": "med-outerbox-pdf",
+      "value": "url",
+      "contexts": [
+        "Medication"
+      ]
+    },
+    {
+      "name": "med-appearance-color",
+      "value": "string",
+      "contexts": [
+        "Medication"
+      ]
+    },
+    {
+      "name": "med-appearance-shape",
+      "value": "string",
+      "contexts": [
+        "Medication"
+      ]
+    },
+    {
+      "name": "med-appearance-scoring",
+      "value": "string",
+      "contexts": [
+        "Medication"
+      ]
     }
   ],
   "reusedBasicProfile": "BedAssignment (structuredefinitions/StructureDefinition-BedAssignment.json)",

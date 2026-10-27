@@ -24,6 +24,9 @@ function readJson(path: string): any {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
+/** Ternary membership result (R4 CodeSystem.content aware): a fragment/not-present system cannot assert "invalid". */
+export type CodeValidity = "valid" | "invalid" | "unknown";
+
 /** $lookup: resolve a code within a CodeSystem → its display (or null if absent). */
 export function lookup(table: string, code: string): string | null {
   const cs = readJson(resolve(outDir, `CodeSystem-${table}.json`));
@@ -32,31 +35,49 @@ export function lookup(table: string, code: string): string | null {
 }
 
 /**
- * $validate-code: is `code` a member of the ValueSet?
- * - include with explicit `concept` list (e.g. R4-subset status VS) → check that list directly.
- * - include by system only (vendor VS) → read the local CodeSystem file.
+ * $validate-code membership, FHIR R4-honest ternary (see CodeSystem.content):
+ * - "valid"   : found in an explicit `concept` list, or in a local CodeSystem's concepts.
+ * - "unknown" : not found, but at least one include could NOT be fully enumerated —
+ *               local CS with content ∈ {fragment,not-present,example,supplement}, or an
+ *               external system with no local CS. R4 forbids asserting invalidity here;
+ *               membership is indeterminate (full set待 ETL / external terminology server).
+ * - "invalid" : not found and every include was fully enumerable (explicit concepts, or
+ *               a local CS with content=complete).
  */
-export function validateCode(table: string, code: string): boolean {
+export function validateCodeStatus(table: string, code: string): CodeValidity {
   const vs = readJson(resolve(outDir, `ValueSet-${table}.json`));
   const includes: any[] = vs.compose?.include ?? [];
+  let indeterminate = false;
   for (const inc of includes) {
     if (Array.isArray(inc.concept) && inc.concept.length > 0) {
-      if (inc.concept.some((x: any) => x.code === code)) return true;
-      continue;
+      if (inc.concept.some((x: any) => x.code === code)) return "valid";
+      continue; // explicit concept list fully enumerates this include
     }
     const csName = String(inc.system).split("/").pop();
     const csPath = resolve(outDir, `CodeSystem-${csName}.json`);
-    if (!existsSync(csPath)) continue; // external system with no local CS and no explicit concepts
+    if (!existsSync(csPath)) { indeterminate = true; continue; } // external system, no local CS → cannot decide
     const cs = readJson(csPath);
-    if ((cs.concept ?? []).some((x: any) => x.code === code)) return true;
+    if ((cs.concept ?? []).some((x: any) => x.code === code)) return "valid";
+    if (cs.content !== "complete") indeterminate = true; // fragment/not-present/example/supplement → not fully enumerated
   }
-  return false;
+  return indeterminate ? "unknown" : "invalid";
 }
 
-/** $expand: the concepts a ValueSet resolves to (explicit concepts, else its local CodeSystem). */
-export function expand(table: string): { code: string; display: string }[] {
+/** $validate-code (boolean, back-compat): true iff a confirmed member; unknown/invalid → false. Callers needing the fragment distinction use validateCodeStatus. */
+export function validateCode(table: string, code: string): boolean {
+  return validateCodeStatus(table, code) === "valid";
+}
+
+/**
+ * $expand with a completeness flag. `complete=false` when any include is a local CS whose
+ * content ∈ {fragment,not-present,example,supplement} or an external system with no local CS,
+ * i.e. the returned concept list is a partial view (R4: an incomplete expansion must not be
+ * presented as complete). `concepts` is the loaded subset either way.
+ */
+export function expandDetail(table: string): { concepts: { code: string; display: string }[]; complete: boolean } {
   const vs = readJson(resolve(outDir, `ValueSet-${table}.json`));
   const out: { code: string; display: string }[] = [];
+  let complete = true;
   for (const inc of vs.compose?.include ?? []) {
     if (Array.isArray(inc.concept) && inc.concept.length > 0) {
       for (const c of inc.concept) out.push({ code: c.code, display: c.display ?? c.code });
@@ -64,11 +85,17 @@ export function expand(table: string): { code: string; display: string }[] {
     }
     const csName = String(inc.system).split("/").pop();
     const csPath = resolve(outDir, `CodeSystem-${csName}.json`);
-    if (!existsSync(csPath)) continue;
+    if (!existsSync(csPath)) { complete = false; continue; } // external system, cannot enumerate locally
     const cs = readJson(csPath);
     for (const c of cs.concept ?? []) out.push({ code: c.code, display: c.display });
+    if (cs.content !== "complete") complete = false; // fragment/not-present/... → partial
   }
-  return out;
+  return { concepts: out, complete };
+}
+
+/** $expand concepts (back-compat). Use expandDetail when completeness matters (fragment/not-present). */
+export function expand(table: string): { code: string; display: string }[] {
+  return expandDetail(table).concepts;
 }
 
 /** JS type of a value[x] must match the FHIR type code. */
@@ -1188,6 +1215,25 @@ function run(): number {
   const doReal = validateDiagnosticObservationInstance(doNoVal).ok === false;
   const doLax = doNoVal.resourceType === "Observation" && String(doNoVal.subject?.reference ?? "").startsWith("Patient/");
   log(doReal && doLax === true, "mutation: 缺 value 反例→真驗證器擋、放寬版放行(檢驗 Observation 真鎖)", `real denies=${doReal}, lax passes=${doLax}`);
+
+  // GB-med P1 藥品術語：TFDALicense 真種子 $lookup/$validate-code/$expand + property；NHIDrugCode 空殼(not-present)。
+  log(lookup("TFDALicense", "內衛成製字第000039號") === "黃藥水０．２％", "$lookup TFDALicense 真種子 → 黃藥水", String(lookup("TFDALicense", "內衛成製字第000039號")));
+  // fragment 誠實三態(QF-08 Codex R2 Major)：種子碼=valid；未列舉碼=unknown(不可宣稱官方無效)；$expand 標 incomplete。
+  log(validateCodeStatus("TFDALicense", "內衛成製字第000039號") === "valid", "$validate-code TFDALicense 種子碼 → valid", validateCodeStatus("TFDALicense", "內衛成製字第000039號"));
+  log(validateCodeStatus("TFDALicense", "不存在號") === "unknown", "$validate-code TFDALicense 未列舉碼 → unknown(fragment 未列舉≠invalid，呼叫端可區分)", validateCodeStatus("TFDALicense", "不存在號"));
+  log(validateCode("TFDALicense", "內衛成製字第000039號") === true && validateCode("TFDALicense", "不存在號") === false, "$validate-code(boolean) 種子∋true / 未列舉∌false(back-compat：unknown 併入 false)");
+  { const d = expandDetail("TFDALicense"); log(d.concepts.length === 10 && d.complete === false, "$expand TFDALicense 10 種子 + complete=false(fragment 非完整，全量待 ETL)", `n=${d.concepts.length} complete=${d.complete}`); }
+  log(validateCodeStatus("NHIDrugCode", "ANY00000") === "unknown", "$validate-code NHIDrugCode(not-present) 任意碼 → unknown(空殼不可判定、不捏造)", validateCodeStatus("NHIDrugCode", "ANY00000"));
+  { const d = expandDetail("MedicationCode"); log(d.complete === false, "$expand MedicationCode 多重編碼(NHI not-present + TFDA fragment + ATC/RxNorm 外部) → complete=false", `complete=${d.complete}`); }
+  // 對照(negative control)：content=complete 的 vendor CS 才可宣稱 invalid / complete，證明三態分流非一律放水。
+  log(validateCodeStatus("ReportType", "ReportType-FAKE") === "invalid", "$validate-code ReportType(complete) 非成員 → invalid(對照：complete 才判無效)", validateCodeStatus("ReportType", "ReportType-FAKE"));
+  { const d = expandDetail("ReportType"); log(d.complete === true, "$expand ReportType(complete) → complete=true(對照)", `complete=${d.complete}`); }
+  { const cs = readJson(resolve(outDir, "CodeSystem-TFDALicense.json"));
+    const c0 = (cs.concept ?? []).find((x: any) => x.code === "內衛成製字第000039號");
+    const leaflet = (c0?.property ?? []).find((p: any) => p.code === "leaflet-pdf-url");
+    log(!!leaflet && typeof leaflet.valueString === "string" && leaflet.valueString.startsWith("https://mcp.fda.gov.tw/"), "TFDALicense concept 帶 leaflet-pdf-url property(真實連結，valueString)", String(leaflet?.valueString).slice(0, 40)); }
+  { const nhi = readJson(resolve(outDir, "CodeSystem-NHIDrugCode.json"));
+    log(nhi.content === "not-present" && !nhi.concept, "NHIDrugCode 空殼(content=not-present、無 concept、官方碼待 ETL 不捏造)", `content=${nhi.content}`); }
 
   // GB-Q 備料 1/3 評估表單 Questionnaire/QuestionnaireResponse $validate — conformant + 反例 + mutation。
   const qProfile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsAssessmentQuestionnaire.json"));

@@ -1,0 +1,61 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "ltcs-ext-med-outerbox-pdf",
+  "url": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-med-outerbox-pdf",
+  "version": "0.1.0",
+  "name": "LtcsExtMedOuterboxPdf",
+  "title": "LTCS-NG 藥品外盒 PDF 連結(TFDA 9117)",
+  "status": "draft",
+  "experimental": true,
+  "date": "2026-10-27",
+  "publisher": "LTCS-NG (vendor custom PoC)",
+  "fhirVersion": "4.0.1",
+  "kind": "complex-type",
+  "abstract": false,
+  "type": "Extension",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Extension",
+  "derivation": "constraint",
+  "extension": [
+    {
+      "url": "https://fhir.ltcs-ng.tw/StructureDefinition/vendor-custom-flag",
+      "valueBoolean": true
+    }
+  ],
+  "context": [
+    {
+      "type": "element",
+      "expression": "Medication"
+    }
+  ],
+  "description": "共用 extension：藥品外盒 PDF 連結(TFDA 9117)。",
+  "differential": {
+    "element": [
+      {
+        "id": "Extension",
+        "path": "Extension",
+        "short": "藥品外盒 PDF 連結(TFDA 9117)"
+      },
+      {
+        "id": "Extension.extension",
+        "path": "Extension.extension",
+        "max": "0"
+      },
+      {
+        "id": "Extension.url",
+        "path": "Extension.url",
+        "fixedUri": "https://fhir.ltcs-ng.tw/StructureDefinition/ext-med-outerbox-pdf"
+      },
+      {
+        "id": "Extension.value[x]",
+        "path": "Extension.value[x]",
+        "min": 1,
+        "max": "1",
+        "type": [
+          {
+            "code": "url"
+          }
+        ]
+      }
+    ]
+  }
+}
