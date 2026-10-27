@@ -380,6 +380,7 @@ export const zhHant = {
       highAlertUnknown: '高警訊未評估',
       controlled: '管制',
       codeLabel: '健保碼',
+      frequent: '常用',
       selected: '已選：{{name}}',
     },
     detail: {

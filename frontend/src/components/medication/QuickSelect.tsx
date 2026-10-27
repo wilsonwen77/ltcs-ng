@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { searchDrugs, toBinding, type DrugBinding, type DrugCandidate } from '../../api/medication';
 
@@ -6,9 +6,21 @@ export interface QuickSelectProps {
   onSelect: (binding: DrugBinding, candidate: DrugCandidate) => void;
   limit?: number;
   debounceMs?: number;
+  /** 常用度/在用清單健保碼：命中者在候選中優先置頂（SPEC §五 排序：常用>相關度）。 */
+  priorityCodes?: string[];
 }
 
-export default function QuickSelect({ onSelect, limit = 10, debounceMs = 200 }: QuickSelectProps) {
+/** 穩定重排：priorityCodes 命中者置前（維持後端相關度次序），其餘其後。純函式、可單測。 */
+export function reorderByPriority<T extends { nhiCode: string }>(rows: T[], priorityCodes: string[]): T[] {
+  if (priorityCodes.length === 0 || rows.length === 0) return rows;
+  const pri = new Set(priorityCodes);
+  const first = rows.filter((r) => pri.has(r.nhiCode));
+  if (first.length === 0) return rows;
+  const rest = rows.filter((r) => !pri.has(r.nhiCode));
+  return [...first, ...rest];
+}
+
+export default function QuickSelect({ onSelect, limit = 10, debounceMs = 200, priorityCodes = [] }: QuickSelectProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -19,6 +31,8 @@ export default function QuickSelect({ onSelect, limit = 10, debounceMs = 200 }: 
   const [error, setError] = useState(false);
   const listId = useId();
   const requestSeq = useRef(0);
+  const prioritySet = useMemo(() => new Set(priorityCodes), [priorityCodes]);
+  const ranked = useMemo(() => reorderByPriority(results, priorityCodes), [results, priorityCodes]);
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(query), debounceMs);
@@ -68,16 +82,16 @@ export default function QuickSelect({ onSelect, limit = 10, debounceMs = 200 }: 
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open || loading || error || results.length === 0) return;
+    if (!open || loading || error || ranked.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActive((index) => (index + 1) % results.length);
+      setActive((index) => (index + 1) % ranked.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActive((index) => (index - 1 + results.length) % results.length);
+      setActive((index) => (index - 1 + ranked.length) % ranked.length);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (results[active]) choose(results[active]);
+      if (ranked[active]) choose(ranked[active]);
     } else if (event.key === 'Escape') {
       setOpen(false);
     }
@@ -94,7 +108,7 @@ export default function QuickSelect({ onSelect, limit = 10, debounceMs = 200 }: 
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={open && results[active] ? `${listId}-opt-${active}` : undefined}
+        aria-activedescendant={open && ranked[active] ? `${listId}-opt-${active}` : undefined}
         className="med-qs-input"
         placeholder={t('medication.quickSelect.placeholder')}
         value={query}
@@ -109,11 +123,11 @@ export default function QuickSelect({ onSelect, limit = 10, debounceMs = 200 }: 
         <p className="muted" role="status">{t('medication.quickSelect.loading')}</p>
       ) : error ? (
         <p className="alert" role="alert">{t('medication.quickSelect.error')}</p>
-      ) : !open ? null : results.length === 0 ? (
+      ) : !open ? null : ranked.length === 0 ? (
         <p className="med-qs-empty muted" role="status">{t('medication.quickSelect.noResult')}</p>
       ) : (
         <ul id={listId} role="listbox" aria-label={t('medication.quickSelect.listAria')} className="med-qs-list">
-          {results.map((candidate, index) => (
+          {ranked.map((candidate, index) => (
             <li
               key={candidate.nhiCode}
               id={`${listId}-opt-${index}`}
@@ -126,6 +140,7 @@ export default function QuickSelect({ onSelect, limit = 10, debounceMs = 200 }: 
               <div className="med-qs-opt-main">
                 <span className="med-qs-name">{candidate.nameZh}</span>
                 <span className="med-qs-en muted">{candidate.nameEn}</span>
+                {prioritySet.has(candidate.nhiCode) && <span className="tag tag-frequent">{t('medication.quickSelect.frequent')}</span>}
                 {candidate.highAlert && <span className="tag tag-high-alert">{t('medication.quickSelect.highAlert')}</span>}
                 {candidate.highAlert === null && <span className="tag">{t('medication.quickSelect.highAlertUnknown')}</span>}
                 {candidate.controlled && <span className="tag tag-controlled">{t('medication.quickSelect.controlled')}</span>}

@@ -21,6 +21,8 @@ export default function MedicationPage() {
   const favCodes = new Set(favorites.map((c) => c.nhiCode));
   // 捷徑列：我的最愛在前，近期查看排除已在最愛者，避免重複。
   const recentOnly = recent.filter((c) => !favCodes.has(c.nhiCode));
+  // 常用度優先排序來源：最愛＋近期的健保碼（去重），餵給 QuickSelect 置頂（SPEC §五）。
+  const priorityCodes = [...new Set([...favorites, ...recent].map((c) => c.nhiCode))];
 
   const chip = (candidate: DrugCandidate, starred: boolean) => (
     <span className="med-chip" key={candidate.nhiCode}>
@@ -42,7 +44,7 @@ export default function MedicationPage() {
       <header className="list-head"><h1>{t('medication.page.title')}</h1></header>
       <p className="muted">{t('medication.page.intro')}</p>
       <section className="card" aria-label={t('medication.quickSelect.label')}>
-        <QuickSelect onSelect={(_binding, candidate) => pick(candidate)} />
+        <QuickSelect onSelect={(_binding, candidate) => pick(candidate)} priorityCodes={priorityCodes} />
       </section>
 
       {(favorites.length > 0 || recentOnly.length > 0) && (

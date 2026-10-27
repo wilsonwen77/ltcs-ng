@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { NHI_SYSTEM, searchDrugs, toBinding, type DrugCandidate } from '../api/medication';
-import QuickSelect from '../components/medication/QuickSelect';
+import QuickSelect, { reorderByPriority } from '../components/medication/QuickSelect';
 import MedicationDetail from '../components/medication/MedicationDetail';
 import MedicationPage from '../pages/MedicationPage';
 import { isFavorite, pushRecent, readFavorites, readRecent, toggleFavorite } from '../lib/recentDrugs';
@@ -105,6 +105,32 @@ describe('QuickSelect live states', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+});
+
+describe('QuickSelect 常用/在用優先排序（SPEC §五）', () => {
+  const other: DrugCandidate = { ...candidate, nhiCode: 'B200000002', nameZh: '另一種藥', nameEn: 'Another' };
+
+  it('reorderByPriority：命中碼置前、維持其餘相關度次序；空優先或無命中則不動', () => {
+    expect(reorderByPriority([candidate, other], ['B200000002']).map((c) => c.nhiCode))
+      .toEqual(['B200000002', 'A100000001']);
+    expect(reorderByPriority([candidate, other], []).map((c) => c.nhiCode))
+      .toEqual(['A100000001', 'B200000002']);
+    expect(reorderByPriority([candidate, other], ['ZZZ']).map((c) => c.nhiCode))
+      .toEqual(['A100000001', 'B200000002']);
+  });
+
+  it('候選把常用碼置頂並標「常用」tag（後端相關度之上再重排）', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([
+      { ...candidate, source: undefined }, { ...other, source: undefined },
+    ])));
+    render(<QuickSelect onSelect={vi.fn()} debounceMs={0} priorityCodes={['B200000002']} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '藥' } });
+    await screen.findByRole('listbox');
+    const options = screen.getAllByRole('option');
+    expect(options[0].textContent).toContain('另一種藥'); // 常用者置頂
+    expect(options[0].textContent).toContain('常用');
+    expect(options[1].textContent).toContain('有效測試藥');
   });
 });
 
