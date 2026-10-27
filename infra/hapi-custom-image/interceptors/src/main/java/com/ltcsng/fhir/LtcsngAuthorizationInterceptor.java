@@ -280,26 +280,43 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
         if (op == RestOperationTypeEnum.READ || op == RestOperationTypeEnum.VREAD) {
             return rd.getId() != null && MANAGED_TERMINOLOGY_ID.equals(rd.getId().getIdPart());
         }
-        // 型別層 $validate-code（術語驗證，唯讀）：僅在 url/system 參數【綁定指定受控 canonical】時放行；
-        // 未綁或指向他碼表 → 不放行，避免藉 $validate-code 探查其他 DEFAULT CodeSystem（Codex delta-2 #5）。
+        // 型別層 $validate-code（術語驗證，唯讀）：只在「明確且唯一綁定指定受控 canonical」時放行。
+        // Codex delta-2/3 #5 全局修正：採 fail-closed allow-list——涵蓋 $validate-code 可指定碼表的【所有】途徑
+        // （url／system 字串參數、重複參數、以及 codeSystem/coding/codeableConcept 複雜型別），
+        // 任一指向他碼表、或出現授權層無法安全剖析的參數形式，一律不放行，杜絕以受控 canonical 當誘餌夾帶他表。
         return op == RestOperationTypeEnum.EXTENDED_OPERATION_TYPE
                 && "validate-code".equals(stripDollar(rd.getOperation()))
-                && targetsManagedCanonicalParam(rd);
+                && isUnambiguousManagedValidateCode(rd);
     }
 
-    /** $validate-code 的 url/system/codeSystem 參數是否綁定指定受控碼表 canonical。 */
-    private static boolean targetsManagedCanonicalParam(RequestDetails rd) {
+    /**
+     * $validate-code 是否「明確且唯一」綁定指定受控碼表 canonical（fail-closed）。
+     * 放行條件（全部成立）：
+     *   1. 至少一個字串 selector（url/system）等於受控 canonical；
+     *   2. 不存在任何值為「非受控 canonical」的 url/system selector（含重複參數）；
+     *   3. 不出現授權層無法安全剖析碼表歸屬的參數形式（codeSystem inline、coding、codeableConcept）。
+     * 任一條件不符 → 不放行（避免藉混合/重複/複雜型別參數探查其他 DEFAULT CodeSystem）。
+     */
+    private static boolean isUnambiguousManagedValidateCode(RequestDetails rd) {
         java.util.Map<String, String[]> params = rd.getParameters();
         if (params == null) return false;
-        for (String key : new String[] { "url", "system", "codeSystem" }) {
+        boolean boundToManaged = false;
+        for (String key : new String[] { "url", "system" }) {
             String[] vals = params.get(key);
-            if (vals != null) {
-                for (String v : vals) {
-                    if (MANAGED_TERMINOLOGY_CANONICAL.equals(v)) return true;
+            if (vals == null) continue;
+            for (String v : vals) {
+                if (MANAGED_TERMINOLOGY_CANONICAL.equals(v)) {
+                    boundToManaged = true;
+                } else {
+                    return false; // 任一 selector 指向他碼表/可疑值 → fail-closed 拒
                 }
             }
         }
-        return false;
+        // 無法在授權層安全判定碼表歸屬的複雜參數形式：一旦出現即視為不可證明 → 拒。
+        for (String ambiguous : new String[] { "codeSystem", "coding", "codeableConcept" }) {
+            if (params.get(ambiguous) != null) return false;
+        }
+        return boundToManaged; // 必須至少明確綁定一次受控 canonical
     }
 
     String extractTenant(JWTClaimsSet claims) {

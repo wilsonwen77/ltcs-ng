@@ -271,19 +271,26 @@ class LtcsngAuthorizationInterceptorTest {
         when(bound.getParameters()).thenReturn(java.util.Map.of("url", new String[] { managed }, "code", new String[] { "A001" }));
         assertFalse(itc.buildRuleList(bound).isEmpty());
 
-        // 未綁 url → 拒（不得藉此探查）
-        RequestDetails unbound = req("Bearer " + tok, RestOperationTypeEnum.EXTENDED_OPERATION_TYPE, "DEFAULT");
-        when(unbound.getResourceName()).thenReturn("CodeSystem");
-        when(unbound.getOperation()).thenReturn("$validate-code");
-        when(unbound.getParameters()).thenReturn(java.util.Map.of("code", new String[] { "A001" }));
-        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(unbound));
-
-        // 綁到其他碼表 → 拒
-        RequestDetails other = req("Bearer " + tok, RestOperationTypeEnum.EXTENDED_OPERATION_TYPE, "DEFAULT");
-        when(other.getResourceName()).thenReturn("CodeSystem");
-        when(other.getOperation()).thenReturn("$validate-code");
-        when(other.getParameters()).thenReturn(java.util.Map.of("url", new String[] { "https://other.invalid/CodeSystem/x" }));
-        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(other));
+        final String otherUrl = "https://other.invalid/CodeSystem/x";
+        // 以下各種「夾帶他碼表」途徑一律 fail-closed 拒（全局修正，非只單一 url）：
+        java.util.List<java.util.Map<String, String[]>> denied = java.util.List.of(
+            java.util.Map.of("code", new String[] { "A001" }),                                          // 未綁任何碼表
+            java.util.Map.of("url", new String[] { otherUrl }),                                          // 綁他碼表
+            java.util.Map.of("url", new String[] { managed }, "system", new String[] { otherUrl }),      // 誘餌：受控+他表混合
+            java.util.Map.of("url", new String[] { managed, otherUrl }),                                 // 重複 url：受控+他表
+            java.util.Map.of("system", new String[] { otherUrl }),                                       // system 指他表
+            java.util.Map.of("url", new String[] { managed }, "coding", new String[] { "{\"system\":\"" + otherUrl + "\"}" }),       // coding 攜他 system
+            java.util.Map.of("url", new String[] { managed }, "codeableConcept", new String[] { "{}" }), // codeableConcept（不可剖析）
+            java.util.Map.of("url", new String[] { managed }, "codeSystem", new String[] { "{}" })       // inline codeSystem（不可剖析）
+        );
+        for (java.util.Map<String, String[]> params : denied) {
+            RequestDetails rd = req("Bearer " + tok, RestOperationTypeEnum.EXTENDED_OPERATION_TYPE, "DEFAULT");
+            when(rd.getResourceName()).thenReturn("CodeSystem");
+            when(rd.getOperation()).thenReturn("$validate-code");
+            when(rd.getParameters()).thenReturn(params);
+            assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(rd),
+                "應拒：" + params.keySet());
+        }
     }
 
     @Test
