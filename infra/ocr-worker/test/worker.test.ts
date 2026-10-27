@@ -12,7 +12,7 @@ import type { OcrArtifactStore } from '../src/artifact-store';
 const job: OcrJob = {
   jobId: 'rx-sensitive-1',
   tenant: 'tenant-A',
-  source: { kind: 'local-file', mimeType: 'image/jpeg', handle: 'local-only-image', bytes: 10, expiresAt: '2026-10-27T16:00:00Z' },
+  source: { kind: 'local-file', mimeType: 'image/jpeg', handle: 'a'.repeat(64), bytes: 10, expiresAt: new Date(Date.now() + 60_000).toISOString() },
 };
 
 const artifacts: OcrArtifactStore = {
@@ -52,5 +52,13 @@ describe('OCR worker retry classification', () => {
     expect(put).toHaveBeenCalledWith(job.jobId, 'sensitive text');
     expect(result).toEqual({ jobId: job.jobId, tenant: job.tenant, provider: 'local', textHandle: 'b'.repeat(64) });
     expect(result).not.toHaveProperty('text');
+  });
+
+  it('rejects polluted result metadata before returning to BullMQ', async () => {
+    const client: OcrClient = {
+      provider: 'local',
+      recognize: vi.fn().mockResolvedValue({ jobId: 'other', tenant: 'PHI', provider: 'evil', text: 'sensitive text', confidence: 'PHI' }),
+    } as any;
+    await expect(processOcrJob({ data: job }, client, artifacts)).rejects.toBeInstanceOf(UnrecoverableError);
   });
 });

@@ -8,11 +8,14 @@ describe('EncryptedOcrArtifactStore', () => {
   it('encrypts text, reads it back, and purges expired artifacts', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'ltcs-ocr-artifact-'));
     try {
-      const store = new EncryptedOcrArtifactStore(dir, Buffer.alloc(32, 7), 10);
+      let now = Date.now();
+      const store = new EncryptedOcrArtifactStore(dir, Buffer.alloc(32, 7), 10, () => now);
       const handle = await store.put('job-1', '敏感 OCR 原文');
       expect(handle).toMatch(/^[a-f0-9]{64}$/);
       expect(await store.get(handle)).toBe('敏感 OCR 原文');
-      expect(await store.purgeExpired(Date.now() + 11)).toBe(1);
+      now = Date.now() + 100;
+      await expect(store.get(handle)).rejects.toThrow(/過期/);
+      expect(await store.purgeExpired(now)).toBe(0);
       await expect(store.get(handle)).rejects.toThrow();
     } finally {
       await rm(dir, { recursive: true, force: true });

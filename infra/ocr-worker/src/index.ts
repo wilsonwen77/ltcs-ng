@@ -37,6 +37,10 @@ async function main(): Promise<void> {
   });
   const artifacts = new EncryptedOcrArtifactStore(cfg.artifactDir, artifactKey);
   await artifacts.purgeExpired();
+  const artifactJanitor = setInterval(() => {
+    void artifacts.purgeExpired().catch((error) => console.warn('[ocr-worker] artifact janitor failed', error instanceof Error ? error.message : 'unknown'));
+  }, 60_000);
+  artifactJanitor.unref?.();
 
   const worker = createOcrWorker(cfg.queueName, connection, client, cfg.concurrency, artifacts);
   worker.on('completed', (job) => console.log('[ocr-worker] completed', job.id));
@@ -45,6 +49,7 @@ async function main(): Promise<void> {
   const shutdown = async () => {
     console.log('[ocr-worker] 關閉中…');
     await worker.close();
+    clearInterval(artifactJanitor);
     await connection.quit();
     await costConnection.quit();
     process.exit(0);

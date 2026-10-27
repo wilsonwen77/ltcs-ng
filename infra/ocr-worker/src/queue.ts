@@ -2,6 +2,29 @@ import { Queue, JobsOptions } from 'bullmq';
 import IORedis, { Redis } from 'ioredis';
 import { OcrJob } from './ocr-client';
 
+export const MAX_SOURCE_TTL_MS = 15 * 60 * 1000;
+const HANDLE_RE = /^[a-f0-9]{64}$/;
+const MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+
+function safeJob(job: OcrJob): OcrJob {
+  if (!job.jobId || !/^[A-Za-z0-9._-]{1,128}$/.test(job.jobId)) throw new Error('LTCS-OCR-016 無效 jobId');
+  if (job.source.kind !== 'local-file' || !HANDLE_RE.test(job.source.handle) || typeof job.source.mimeType !== 'string' || !MIME_TYPES.has(job.source.mimeType)) {
+    throw new Error('LTCS-OCR-013 佇列只接受短效本機檔案 handle；禁止 base64/URI');
+  }
+  if (!Number.isInteger(job.source.bytes) || job.source.bytes <= 0 || job.source.bytes > 7_000_000) {
+    throw new Error('LTCS-OCR-014 本機檔案大小無效');
+  }
+  const expires = Date.parse(job.source.expiresAt);
+  if (!Number.isFinite(expires) || expires <= Date.now() || expires > Date.now() + MAX_SOURCE_TTL_MS) {
+    throw new Error('LTCS-OCR-015 本機檔案 handle 到期時間無效或超過短效期限');
+  }
+  return {
+    jobId: job.jobId,
+    tenant: job.tenant,
+    source: { kind: 'local-file', mimeType: job.source.mimeType, handle: job.source.handle, bytes: job.source.bytes, expiresAt: new Date(expires).toISOString() },
+  };
+}
+
 /**
  * BullMQ 佇列接線（沿用 infra Redis 7 + AOF；重啟不丟）。
  * 可靠性：attempts + 指數 backoff；job 以 jobId 去重（冪等）。
@@ -29,11 +52,6 @@ export async function enqueueOcr(queue: Queue<OcrJob>, job: OcrJob): Promise<voi
   if (!job.tenant || job.tenant.includes(':')) {
     throw new Error('LTCS-OCR-005 無效 tenant（不得為空或含冒號）');
   }
-  if (job.source.kind !== 'local-file' || !/^[A-Za-z0-9._-]{1,128}$/.test(job.source.handle)) {
-    throw new Error('LTCS-OCR-013 佇列只接受短效本機檔案 handle；禁止 base64/URI');
-  }
-  if (!Number.isInteger(job.source.bytes) || job.source.bytes <= 0 || !job.source.expiresAt) {
-    throw new Error('LTCS-OCR-014 本機檔案 handle 缺少有效大小或到期時間');
-  }
-  await queue.add('ocr', job, { ...DEFAULT_JOB_OPTS, jobId: `${job.tenant}:${job.jobId}` });
+  const sanitized = safeJob(job);
+  await queue.add('ocr', sanitized, { ...DEFAULT_JOB_OPTS, jobId: `${sanitized.tenant}:${sanitized.jobId}` });
 }

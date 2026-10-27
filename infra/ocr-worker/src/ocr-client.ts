@@ -98,6 +98,14 @@ export class OcrCloudImageBlockedError extends Error {
   }
 }
 
+export class OcrSourceExpiredError extends Error {
+  readonly code = 'LTCS-OCR-015';
+  constructor() {
+    super('LTCS-OCR-015 本機 OCR 檔案 handle 已過期或期限無效，拒絕處理');
+    this.name = 'OcrSourceExpiredError';
+  }
+}
+
 /**
  * 月度成本上限已達／將超 → fail-closed（不呼叫付費 API、不 retry）。
  * 金流紅線：不得靜默超支（Wilson 2026-10-26，月上限 US$20）。

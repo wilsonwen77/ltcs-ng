@@ -1,6 +1,6 @@
 import { Worker, UnrecoverableError, Job } from 'bullmq';
 import { Redis } from 'ioredis';
-import { OcrClient, OcrJob, OcrStoredResult, OcrCostLimitError, OcrNotConfiguredError, OcrInputTooLargeError, OcrCloudImageBlockedError } from './ocr-client';
+import { OcrClient, OcrJob, OcrStoredResult, OcrCostLimitError, OcrNotConfiguredError, OcrInputTooLargeError, OcrCloudImageBlockedError, OcrSourceExpiredError } from './ocr-client';
 import { OcrArtifactStore } from './artifact-store';
 
 type OcrJobLike = Pick<Job<OcrJob>, 'data'>;
@@ -9,11 +9,21 @@ type OcrJobLike = Pick<Job<OcrJob>, 'data'>;
 export async function processOcrJob(job: OcrJobLike, client: OcrClient, artifacts: OcrArtifactStore): Promise<OcrStoredResult> {
   try {
     if (job.data.source.kind !== 'local-file') throw new OcrCloudImageBlockedError();
+    if (!/^[a-f0-9]{64}$/.test(job.data.source.handle) || !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(job.data.source.mimeType)) {
+      throw new OcrCloudImageBlockedError();
+    }
+    const expires = Date.parse(job.data.source.expiresAt);
+    if (!Number.isFinite(expires) || expires <= Date.now()) throw new OcrSourceExpiredError();
     const result = await client.recognize(job.data);
     const textHandle = await artifacts.put(job.data.jobId, result.text);
-    return { jobId: result.jobId, tenant: result.tenant, provider: result.provider, textHandle, confidence: result.confidence };
+    if (!/^[a-f0-9]{64}$/.test(textHandle) || result.jobId !== job.data.jobId || result.tenant !== job.data.tenant || !/^[a-z0-9-]{1,32}$/.test(client.provider)) {
+      throw new UnrecoverableError('LTCS-OCR-018 OCR result metadata invalid');
+    }
+    const confidence = typeof result.confidence === 'number' && Number.isFinite(result.confidence) && result.confidence >= 0 && result.confidence <= 1
+      ? result.confidence : undefined;
+    return { jobId: job.data.jobId, tenant: job.data.tenant, provider: client.provider, textHandle, ...(confidence === undefined ? {} : { confidence }) };
   } catch (e) {
-    if (e instanceof OcrCostLimitError || e instanceof OcrNotConfiguredError || e instanceof OcrInputTooLargeError || e instanceof OcrCloudImageBlockedError) {
+    if (e instanceof OcrCostLimitError || e instanceof OcrNotConfiguredError || e instanceof OcrInputTooLargeError || e instanceof OcrCloudImageBlockedError || e instanceof OcrSourceExpiredError) {
       throw new UnrecoverableError((e as Error).message);
     }
     throw e;

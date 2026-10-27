@@ -14,6 +14,7 @@ export class EncryptedOcrArtifactStore implements OcrArtifactStore {
     private readonly directory: string,
     private readonly key: Buffer,
     private readonly ttlMs = 15 * 60 * 1000,
+    private readonly now: () => number = () => Date.now(),
   ) {
     if (key.length !== 32) throw new Error('LTCS-OCR-008 artifact key 必須是 32 bytes');
     if (!Number.isInteger(ttlMs) || ttlMs <= 0) throw new Error('LTCS-OCR-009 artifact TTL 無效');
@@ -33,7 +34,13 @@ export class EncryptedOcrArtifactStore implements OcrArtifactStore {
 
   async get(handle: string): Promise<string> {
     if (!/^[a-f0-9]{64}$/.test(handle)) throw new Error('LTCS-OCR-011 artifact handle 無效');
-    const payload = await readFile(join(this.directory, `${handle}.bin`));
+    const path = join(this.directory, `${handle}.bin`);
+    const info = await stat(path);
+    if (this.now() - info.mtimeMs >= this.ttlMs) {
+      await rm(path, { force: true });
+      throw new Error('LTCS-OCR-017 artifact 已過期');
+    }
+    const payload = await readFile(path);
     if (payload.length < 28) throw new Error('LTCS-OCR-012 artifact 損毀');
     const decipher = createDecipheriv('aes-256-gcm', this.key, payload.subarray(0, 12));
     decipher.setAuthTag(payload.subarray(12, 28));
