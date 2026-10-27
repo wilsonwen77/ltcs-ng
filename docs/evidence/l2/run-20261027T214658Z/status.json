@@ -1,0 +1,36 @@
+{
+  "status": "fresh-run",
+  "at": "2026-10-27T22:04:06.348Z",
+  "validator": "7.0.3",
+  "jarSha256": "57aa43fb40cec5de41def81c927725fd85908eeb71509b7f9313e04d9b8ec79b",
+  "network": "none",
+  "runUid": "1000",
+  "verdictBasis": "parsed result JSON error counts (NOT process exit code)",
+  "note": "status.json 由控制者補寫：run-l2.sh 彙整步 node -e 的 $OUT_DIR 在 Git Bash 被 MSYS 轉成 D:dlife 導致 ENOENT 退1，非驗證失敗；原始 result-*.json 為此 run 真輸出。",
+  "profiles": {
+    "files": 70,
+    "errors": 0
+  },
+  "extensions": {
+    "files": 17,
+    "errors": 0
+  },
+  "drugTerm": {
+    "files": 3,
+    "errors": 0
+  },
+  "drugAllow": {
+    "files": 1,
+    "errors": 0
+  },
+  "drugDeny": {
+    "files": 1,
+    "errors": 2
+  },
+  "drugMutation": {
+    "files": 1,
+    "errors": 2
+  },
+  "pass": true,
+  "rawOutputs": "docs/evidence/l2/run-20261027T214658Z"
+}
