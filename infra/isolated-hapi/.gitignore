@@ -1,0 +1,5 @@
+# 隔離測試憑證/token 不入 git（控制中樞紅線：不提交密鑰）
+bootstrap-keycloak.sh
+*.secret
+*-token.txt
+*.env

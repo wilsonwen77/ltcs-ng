@@ -1,0 +1,73 @@
+# 隔離 partitioning HAPI 測試 stack（任務 A 專用；控制中樞 2026-10-27）
+# 完全獨立於正式 infra/docker-compose.yml：獨立 project name、獨立 pg/volume、獨立 host 埠、隔離 Keycloak realm。
+# 絕不碰正式 ltcsng-hapi / ltcsng-keycloak / ltcsng-pg。隔離測試資料、非真人。
+# 用法：docker compose -p ltcsng-isohapi -f infra/isolated-hapi/docker-compose.isolated.yml up -d
+name: ltcsng-isohapi
+
+services:
+  iso-pg:
+    image: postgres:16
+    container_name: iso-hapi-pg
+    environment:
+      POSTGRES_USER: hapi
+      POSTGRES_PASSWORD: hapi
+      POSTGRES_DB: hapi
+    # 內網專用、不對 host 暴露（避免與正式 5432/55440 衝突）。
+    expose:
+      - "5432"
+    volumes:
+      - isohapi_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hapi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  iso-keycloak:
+    image: quay.io/keycloak/keycloak:25.0
+    container_name: iso-hapi-keycloak
+    command: ["start-dev", "--http-port=8080"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: isohapi-dev-admin   # dev-only 隔離測試；非正式
+      KC_HEALTH_ENABLED: "true"
+      # 固定 issuer＝內網 URL，供 HAPI 攔截器比對 token iss。
+      KC_HOSTNAME: http://iso-keycloak:8080
+    ports:
+      - "127.0.0.1:18121:8080"   # 隔離 host 埠，避開正式 8082
+    volumes:
+      - isohapi_kcdata:/opt/keycloak/data
+
+  iso-hapi:
+    image: ltcsng-hapi-auth:v7.4.0-0.1.0   # 既有自訂映像（含攔截器）
+    container_name: iso-hapi
+    depends_on:
+      iso-pg:
+        condition: service_healthy
+      iso-keycloak:
+        condition: service_started
+    environment:
+      # 攔截器：授權＋patient compartment 深掃；patient-scope 搜尋窄化（同正式）。
+      hapi.fhir.custom-interceptor-classes: com.ltcsng.fhir.LtcsngAuthorizationInterceptor,com.ltcsng.fhir.LtcsngSearchNarrowingInterceptor
+      # 隔離 Keycloak realm（供 B1 攔截器驗 token 租戶＋跨租戶拒絕測試）。
+      LTCSNG_SMART_ISSUER: http://iso-keycloak:8080/realms/ltcsng-test
+      LTCSNG_SMART_JWKS_URI: http://iso-keycloak:8080/realms/ltcsng-test/protocol/openid-connect/certs
+      LTCSNG_SMART_AUDIENCE: ltcsng-fhir
+      LTCSNG_SMART_TENANT_CLAIM: tenant
+      # URL-based partitioning（比照正式）：租戶隔離、跨分區參照擋、partition 併入 search hash。
+      hapi.fhir.partitioning.include_partition_in_search_hashes: "true"
+      hapi.fhir.partitioning.allow_references_across_partitions: "false"
+      hapi.fhir.partitioning.tenant_identification_strategy: "URL_BASED"
+      hapi.fhir.bulk_export_enabled: "false"
+      spring.datasource.url: jdbc:postgresql://iso-pg:5432/hapi
+      spring.datasource.username: hapi
+      spring.datasource.password: hapi
+      spring.datasource.driverClassName: org.postgresql.Driver
+      hapi.fhir.fhir_version: R4
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgres94Dialect
+    ports:
+      - "127.0.0.1:18120:8080"   # 隔離 host 埠，避開正式 8080/18091；任務 A 用 HAPI_BASE_URL=http://127.0.0.1:18120/fhir
+
+volumes:
+  isohapi_pgdata:
+  isohapi_kcdata:
