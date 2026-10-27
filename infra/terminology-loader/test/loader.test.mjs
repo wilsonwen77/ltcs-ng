@@ -65,6 +65,34 @@ test('rejects forged full-content readback and restores previous global resource
   assert.equal(stored.title, 'previous');
 });
 
+test('does not overwrite a newer concurrent version during rollback (optimistic lock, Codex #4)', async () => {
+  // snapshot=v1；我方 PUT 成功；readback 偽造→驗證失敗→需回滾；回滾時伺服器回 412
+  // （另一 loader 已寫入更新版本）→ loader 必須不覆蓋、回報 skipped、不謊報 rollback 成功。
+  const withEtag = (status, body, etag) => ({ ok: status >= 200 && status < 300, status,
+    text: async () => JSON.stringify(body), headers: { get: (k) => (k.toLowerCase() === 'etag' ? etag : null) } });
+  const prev = artifact({ title: 'v1' });
+  let putCount = 0;
+  const fetchFn = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes('/token')) return response(200, { access_token: 'token' });
+    if (value.includes('$validate-code')) return withEtag(200, { resourceType: 'Parameters', parameter: [{ name: 'result', valueBoolean: true }] }, null);
+    if (options.method === 'PUT') {
+      putCount += 1;
+      if (putCount === 1) { // 我方主寫入成功（回 v2 的 ETag）
+        return withEtag(200, JSON.parse(options.body), 'W/"2"');
+      }
+      return withEtag(412, {}, null); // 回滾 PUT → 412 併發衝突
+    }
+    if (putCount === 0) return withEtag(200, prev, 'W/"1"');     // snapshot v1
+    const forged = artifact(); forged.concept[1].code = 'FORGED';
+    return withEtag(200, forged, 'W/"2"');                       // readback（偽造→驗證失敗）
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }),
+    /rollback skipped: a newer concurrent version exists/);
+  assert.equal(putCount, 2); // 一次主寫、一次被 412 擋下的回滾嘗試；沒有第三次覆蓋
+});
+
 test('deletes newly-created global resource when validation fails', async () => {
   let stored = null; const operations = [];
   const fetchFn = async (url, options = {}) => {

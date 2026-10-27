@@ -118,6 +118,19 @@ async function validateCode({ base, token, code, expected, fetchFn }) {
   return result;
 }
 
+/**
+ * 擷取資源版本為 ETag（Codex 整合退修 Major #4 樂觀鎖）。
+ * 優先 HTTP ETag header，其次 body.meta.versionId；都沒有→null（退回無條件，相容最小 mock）。
+ */
+function etagOf(response, body) {
+  try {
+    const h = response?.headers?.get?.('etag') ?? response?.headers?.get?.('ETag');
+    if (h) return h;
+  } catch { /* 無 headers（測試 mock）→ 退回 versionId */ }
+  const v = body?.meta?.versionId;
+  return v ? `W/"${v}"` : null;
+}
+
 export async function loadTerminology({
   artifact,
   manifest,
@@ -143,42 +156,57 @@ export async function loadTerminology({
   const snapshot = snapshotResponse.status === 404 || snapshotResponse.status === 410
     ? null
     : await parseJsonResponse(snapshotResponse, 'global CodeSystem snapshot');
+  // 樂觀鎖基準（Codex #4）：snapshot 的版本；更新時以 If-Match 綁定，避免覆蓋他人並發寫入。
+  const snapshotETag = snapshot === null ? null : etagOf(snapshotResponse, snapshot);
 
   let rollbackNeeded = false;
+  let ourETag = null; // 我方成功寫入後的版本；回滾只還原「仍是我方版本」者。
   try {
     let putResponse;
     try {
-      putResponse = await fetchFn(resourceUrl, {
-        method: 'PUT',
-        headers: { Accept: 'application/fhir+json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/fhir+json' },
-        body: JSON.stringify(artifact),
-      });
+      const putHeaders = { Accept: 'application/fhir+json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/fhir+json' };
+      // 條件式寫入：建立→If-None-Match:*（他人已建則 412）；更新→If-Match:snapshot（期間被改則 412）。
+      if (snapshot === null) putHeaders['If-None-Match'] = '*';
+      else if (snapshotETag) putHeaders['If-Match'] = snapshotETag;
+      putResponse = await fetchFn(resourceUrl, { method: 'PUT', headers: putHeaders, body: JSON.stringify(artifact) });
     } catch (error) {
       rollbackNeeded = true; // 網路錯誤時不知道伺服器是否已落地，必須嘗試恢復。
       throw error;
     }
+    // 412＝並發衝突：我方寫入未落地（前置條件失敗），不需回滾、不得覆蓋他人版本。
+    invariant(putResponse.status !== 412,
+      'global CodeSystem precondition failed (concurrent terminology update detected); aborted without overwrite');
     rollbackNeeded = putResponse.ok || putResponse.status >= 500;
     invariant(putResponse.ok, `global CodeSystem PUT failed with HTTP ${putResponse.status}`);
     const readResponse = await fetchFn(resourceUrl, { headers: { Accept: 'application/fhir+json', Authorization: `Bearer ${token}` } });
     const readback = await parseJsonResponse(readResponse, 'global CodeSystem readback');
+    ourETag = etagOf(readResponse, readback) ?? etagOf(putResponse, null);
     verifyReadback(readback, { artifact, manifest });
     invariant(await validateCode({ base, token, code: knownCode, expected, fetchFn }), 'known code was rejected');
     invariant(!(await validateCode({ base, token, code: fakeCode, expected, fetchFn })), 'fake code was accepted');
   } catch (cause) {
     if (!rollbackNeeded) throw cause;
     const rollbackErrors = [];
+    let rollbackSkippedConcurrent = false;
     try {
       const headers = { Accept: 'application/fhir+json', Authorization: `Bearer ${token}` };
+      // 回滾也綁 If-Match 我方版本：若期間另一 loader 已產生更新版本（412），不可覆蓋 → 跳過回滾、誠實回報。
+      const guard = ourETag ? { 'If-Match': ourETag } : {};
       const response = snapshot === null
-        ? await fetchFn(resourceUrl, { method: 'DELETE', headers })
-        : await fetchFn(resourceUrl, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/fhir+json' }, body: JSON.stringify(snapshot) });
-      if (!(response.ok || (snapshot === null && (response.status === 404 || response.status === 410)))) {
+        ? await fetchFn(resourceUrl, { method: 'DELETE', headers: { ...headers, ...guard } })
+        : await fetchFn(resourceUrl, { method: 'PUT', headers: { ...headers, ...guard, 'Content-Type': 'application/fhir+json' }, body: JSON.stringify(snapshot) });
+      if (response.status === 412) {
+        rollbackSkippedConcurrent = true; // 他人已有更新版本，不覆蓋。
+      } else if (!(response.ok || (snapshot === null && (response.status === 404 || response.status === 410)))) {
         rollbackErrors.push(`HTTP ${response.status}`);
       }
     } catch (error) {
       rollbackErrors.push(error instanceof Error ? error.name : 'network error');
     }
     const reason = cause instanceof Error ? cause.message : 'unknown load error';
+    if (rollbackSkippedConcurrent) {
+      throw new Error(`${reason}; global rollback skipped: a newer concurrent version exists (not overwritten)`);
+    }
     invariant(rollbackErrors.length === 0, `${reason}; global rollback failed (${rollbackErrors.join(', ')})`);
     throw new Error(`${reason}; global CodeSystem change rolled back`);
   }
