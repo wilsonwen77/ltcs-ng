@@ -162,6 +162,7 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     // transaction/batch Bundle 內每筆寫入 entry 落地前各自觸發；偽造他租戶 tag／無 tag／多 tag → 403（零落地）。
     @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_CREATED)
     public void tenantGuardPreCreate(IBaseResource theResource, RequestDetails theRequestDetails) {
+        assertManagedTerminologyWriteAllowed(theResource, theRequestDetails);
         if (isTerminologyAdminRequest(theResource, theRequestDetails)) return;
         tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
     }
@@ -169,6 +170,7 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_UPDATED)
     public void tenantGuardPreUpdate(IBaseResource theOldResource, IBaseResource theResource,
                                      RequestDetails theRequestDetails) {
+        assertManagedTerminologyWriteAllowed(theResource, theRequestDetails);
         if (isTerminologyAdminRequest(theResource, theRequestDetails)) return;
         tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
     }
@@ -177,6 +179,7 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     // 其租戶≠請求租戶 → 403（partition 之上的縱深）。theResource 為 null（按 id 刪未載入）時 guard 自然略過。
     @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_DELETED)
     public void tenantGuardPreDelete(IBaseResource theResource, RequestDetails theRequestDetails) {
+        assertManagedTerminologyWriteAllowed(theResource, theRequestDetails);
         if (isTerminologyAdminRequest(theResource, theRequestDetails)) return;
         tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
     }
@@ -196,6 +199,40 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
         if (rd == null || rd.getUserData() == null) return null;
         Object v = rd.getUserData().get(UD_LAUNCH_PATIENT);
         return v == null ? null : String.valueOf(v);
+    }
+
+    /**
+     * 受控健保碼表寫入「預設拒絕」（Codex 整合退修 Major #1）。
+     *
+     * <p>在任何 CodeSystem 建立／更新／刪除落地前先跑：只要寫入目標是受控的國家健保碼表
+     * （以**固定 id 或固定 canonical 任一命中**認定，封住「換 url 繞過只按 canonical 擋的後端」），
+     * 而請求**不是**已驗證的 terminology-admin（buildRuleList 設 {@code UD_TERMINOLOGY_ADMIN}）→
+     * {@code LTCS-AUTHZ-020} 403。</p>
+     *
+     * <p>與 {@link #isTerminologyAdminRequest} 的分工：本法是「所有人預設 deny」閘；後者是
+     * 已驗 admin 的「只能維護指定 id+canonical」形狀約束。非受控表的一般 CodeSystem 寫入不受本法影響。</p>
+     */
+    private static void assertManagedTerminologyWriteAllowed(IBaseResource resource, RequestDetails rd) {
+        if (!targetsManagedTerminology(resource, rd)) return;
+        boolean verifiedAdmin = rd != null && rd.getUserData() != null
+                && Boolean.TRUE.equals(rd.getUserData().get(UD_TERMINOLOGY_ADMIN));
+        if (!verifiedAdmin) {
+            throw new ForbiddenOperationException(
+                    "LTCS-AUTHZ-020: 受控國家健保碼表為受控術語資產，寫入預設拒絕；僅限專用 terminology-admin 維護");
+        }
+        // 已驗 admin：交由 isTerminologyAdminRequest 強制 id+canonical+DEFAULT 的精確形狀。
+    }
+
+    /** 寫入目標是否為受控健保碼表：資源 id 或 canonical 命中，或 id-targeted 請求指向固定 id（涵蓋 DELETE）。 */
+    private static boolean targetsManagedTerminology(IBaseResource resource, RequestDetails rd) {
+        if (resource instanceof CodeSystem) {
+            CodeSystem cs = (CodeSystem) resource;
+            String id = cs.getIdElement() == null ? null : cs.getIdElement().getIdPart();
+            if (MANAGED_TERMINOLOGY_ID.equals(id)) return true;
+            if (MANAGED_TERMINOLOGY_CANONICAL.equals(cs.getUrl())) return true;
+        }
+        return rd != null && "CodeSystem".equals(rd.getResourceName())
+                && rd.getId() != null && MANAGED_TERMINOLOGY_ID.equals(rd.getId().getIdPart());
     }
 
     private static boolean isTerminologyAdminRequest(IBaseResource resource, RequestDetails rd) {
@@ -228,8 +265,13 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     static boolean isSharedTerminologyRead(RequestDetails rd) {
         if (rd == null || !"CodeSystem".equals(rd.getResourceName())) return false;
         RestOperationTypeEnum op = rd.getRestOperationType();
-        if (op == RestOperationTypeEnum.READ || op == RestOperationTypeEnum.VREAD
-                || op == RestOperationTypeEnum.SEARCH_TYPE || op == RestOperationTypeEnum.HISTORY_TYPE) return true;
+        // 最小權限（Codex 整合退修 Minor #5）：唯讀只開放到「指定的受控健保碼表」本身，
+        // 不放行列舉 DEFAULT 內所有 CodeSystem（SEARCH_TYPE/HISTORY_TYPE 移除），避免未來放入
+        // 內部/限制性碼表時權限超出凍結規格。
+        if (op == RestOperationTypeEnum.READ || op == RestOperationTypeEnum.VREAD) {
+            return rd.getId() != null && MANAGED_TERMINOLOGY_ID.equals(rd.getId().getIdPart());
+        }
+        // 型別層 $validate-code（術語驗證，唯讀；碼表由 url 參數指定，不回傳其他資源內容）保留。
         return op == RestOperationTypeEnum.EXTENDED_OPERATION_TYPE
                 && "validate-code".equals(stripDollar(rd.getOperation()));
     }

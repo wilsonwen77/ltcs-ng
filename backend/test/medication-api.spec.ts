@@ -189,4 +189,20 @@ describe('FHIR medication write guard', () => {
     expect(response.body.code).toBe('LTCS-MED-400-NHI-CODESYSTEM-RESERVED');
     await app.close();
   });
+
+  it('rejects a reserved-id CodeSystem even when url is changed or omitted (id-shadow bypass)', async () => {
+    // Codex 整合退修 Major #1：原本只按 canonical url 擋；換/省略 url、只靠固定 id 覆寫可繞過。
+    // 現改為「固定 id 或 canonical 任一命中即拒」。
+    const codeSystemToken = mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/CodeSystem.c' } });
+    const app = await makeApp({ isReady: () => true, getByCode: jest.fn(() => undefined) });
+    const response = await request(app.getHttpServer()).post('/fhir/CodeSystem')
+      .set({ Authorization: `Bearer ${codeSystemToken}` })
+      .send({
+        resourceType: 'CodeSystem', id: 'ltcs-NHIDrugCode', status: 'active', content: 'complete',
+        url: 'https://evil.invalid/CodeSystem/x', concept: [{ code: 'FAKE', display: '偽造藥品' }],
+      });
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('LTCS-MED-400-NHI-CODESYSTEM-RESERVED');
+    await app.close();
+  });
 });

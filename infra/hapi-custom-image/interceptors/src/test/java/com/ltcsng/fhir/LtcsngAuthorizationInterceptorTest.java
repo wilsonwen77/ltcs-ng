@@ -129,7 +129,15 @@ class LtcsngAuthorizationInterceptorTest {
         String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.read").claim("tenant", "tenant-A").build());
         RequestDetails read = req("Bearer " + tok, RestOperationTypeEnum.READ, null);
         when(read.getResourceName()).thenReturn("CodeSystem");
+        // Codex Minor #5：唯讀只開放到「指定的受控碼表」本身；按固定 id 讀才放行。
+        when(read.getId()).thenReturn(new IdType("CodeSystem", "ltcs-NHIDrugCode"));
         assertFalse(itc.buildRuleList(read).isEmpty());
+
+        // Minor #5：對非指定 CodeSystem（或不帶 id 的列舉式讀）不再放行全域唯讀 → 跨租戶 deny。
+        RequestDetails readOther = req("Bearer " + tok, RestOperationTypeEnum.READ, null);
+        when(readOther.getResourceName()).thenReturn("CodeSystem");
+        when(readOther.getId()).thenReturn(new IdType("CodeSystem", "some-other-codesystem"));
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(readOther));
 
         String writeTok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.write").claim("tenant", "tenant-A").build());
         RequestDetails write = req("Bearer " + writeTok, RestOperationTypeEnum.UPDATE, null);
@@ -169,6 +177,54 @@ class LtcsngAuthorizationInterceptorTest {
         RequestDetails valueSet = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, null);
         when(valueSet.getResourceName()).thenReturn("ValueSet");
         assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(valueSet));
+    }
+
+    @Test
+    void nonAdmin_cannotWriteManagedCodeSystem_defaultDeny() throws Exception {
+        // Codex 整合退修 Major #1：DEFAULT 分區、持 CodeSystem.write 但【無】terminology-admin claim 的使用者，
+        // buildRuleList 會過（租戶 DEFAULT==DEFAULT、SMART scope 允許 CodeSystem.write），
+        // 但落地前 storage hook 必須「預設拒絕」覆寫受控國家健保碼表（LTCS-AUTHZ-020）。
+        String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.write").claim("tenant", "DEFAULT").build());
+        RequestDetails write = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, "DEFAULT");
+        when(write.getResourceName()).thenReturn("CodeSystem");
+        when(write.getUserData()).thenReturn(new HashMap<>());
+        assertFalse(itc.buildRuleList(write).isEmpty(), "授權層對非 admin 的 CodeSystem.write 仍放行（缺預設 deny 就是 Major #1）");
+
+        // 1) 直接覆寫受控碼表（id+canonical 皆正確）→ 預設 deny
+        CodeSystem managed = new CodeSystem();
+        managed.setId("CodeSystem/ltcs-NHIDrugCode");
+        managed.setUrl("https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode");
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreCreate(managed, write));
+
+        // 2) 影子攻擊：固定 id、換掉 url（繞過只按 canonical 擋的後端）→ 仍被 id 命中 deny
+        CodeSystem idShadow = new CodeSystem();
+        idShadow.setId("CodeSystem/ltcs-NHIDrugCode");
+        idShadow.setUrl("https://evil.invalid/CodeSystem/x");
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreUpdate(null, idShadow, write));
+
+        // 3) 影子攻擊：正確 canonical、換掉 id → 仍被 canonical 命中 deny
+        CodeSystem urlShadow = new CodeSystem();
+        urlShadow.setId("CodeSystem/sneaky-id");
+        urlShadow.setUrl("https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode");
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreCreate(urlShadow, write));
+
+        // 4) 按固定 id DELETE 受控碼表（resource 為 null）→ 預設 deny
+        when(write.getId()).thenReturn(new IdType("CodeSystem", "ltcs-NHIDrugCode"));
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreDelete(null, write));
+
+        // 5) 非受控的一般 CodeSystem 寫入不應被本預設拒絕閘擋（交回既有租戶 guard 判定；此處不應出現 AUTHZ-020）
+        RequestDetails ordRd = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, "DEFAULT");
+        when(ordRd.getResourceName()).thenReturn("CodeSystem");
+        when(ordRd.getUserData()).thenReturn(new HashMap<>());
+        CodeSystem ordinary = new CodeSystem();
+        ordinary.setId("CodeSystem/ordinary");
+        ordinary.setUrl("https://example.org/CodeSystem/ordinary");
+        try {
+            itc.tenantGuardPreCreate(ordinary, ordRd);
+        } catch (ForbiddenOperationException e) {
+            assertFalse(String.valueOf(e.getMessage()).contains("LTCS-AUTHZ-020"),
+                    "非受控 CodeSystem 不應被 managed-terminology 預設拒絕閘擋下");
+        }
     }
 
     @Test

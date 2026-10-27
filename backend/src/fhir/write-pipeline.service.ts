@@ -15,6 +15,11 @@ const LEGACY_NHI_SYSTEMS = new Set([
   'https://ltcs-ng.tw/fhir/CodeSystem/NHIDrugCode',
 ]);
 
+// 受控國家健保碼表的固定邏輯 id（與攔截器 MANAGED_TERMINOLOGY_ID 一致）。
+// Codex 整合退修 Major #1：reserved 檢查須按「canonical url 或固定 id」任一命中，
+// 封住「省略/更換 url、只靠 id 覆寫固定資源」的旁路（原本只按 url 擋）。
+const NHI_DRUG_CODESYSTEM_ID = 'ltcs-NHIDrugCode';
+
 /**
  * 寫入前處理管線 (FhirController 與 ClaimsController 共用，單一真相)：
  * 1) M3 去識別自由文字 → 2) 蓋可信租戶標籤(拒換/加他租戶) → 3) patient-level token 綁 launch patient。
@@ -60,10 +65,13 @@ export class WritePipelineService {
         return;
       }
       const object = node as Record<string, unknown>;
-      if (object.resourceType === 'CodeSystem' && object.url === NHI_DRUG_CODE_SYSTEM) {
+      if (
+        object.resourceType === 'CodeSystem' &&
+        (object.url === NHI_DRUG_CODE_SYSTEM || object.id === NHI_DRUG_CODESYSTEM_ID)
+      ) {
         throw new BadRequestException({
           code: 'LTCS-MED-400-NHI-CODESYSTEM-RESERVED',
-          message: '健保藥品 CodeSystem 為受控術語資產，不得經泛用 FHIR 寫入路由建立或覆寫',
+          message: '健保藥品 CodeSystem 為受控術語資產，不得經泛用 FHIR 寫入路由建立或覆寫（固定 id 或 canonical 任一命中即拒）',
         });
       }
       // 不使用資源型別白名單：FHIR 可在 MedicationDispense、Bundle、contained 等多處攜帶 Coding，
