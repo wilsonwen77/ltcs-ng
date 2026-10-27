@@ -1,0 +1,8 @@
+    √ 🔴 deny(dependency/隔離)：patient-scope 可列本人、列他病人 → 403；跨租戶病人 → 403 (26 ms)
+    √ 🔴 deny：非法 patientId（路徑穿越）→ 400 (18 ms)
+
+Test Suites: 2 passed, 2 total
+Tests:       26 passed, 26 total
+Snapshots:   0 total
+Time:        5.723 s
+Ran all test suites matching /test\\medication-api.spec.ts|test\\medication-statement-idempotency.spec.ts/i.

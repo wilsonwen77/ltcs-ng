@@ -1,0 +1,4 @@
+[validate] mode=structural-smoke-test (STRUCTURAL SMOKE-TEST — catches obvious structural gaps only, NOT a complete R4 conformance/profile validator (full cardinality enumeration is out of scope by design). COMPLETE validation = official HL7 validator_cli.jar (needs java, unavailable on host; pending Lane-I container image; Wilson approved the java image) against R4/twcore/tw.iii.ltc — tracked as residual in VERIFY.md.)
+[validate] ran: 42 CodeSystem + 49 ValueSet + 6 Basic-profile + 54 Extension + 87 clinical(profile+ext) + 28 SearchParameter + 4 ConceptMap
+[validate] pairing: 42 CS <-> 49 VS, unpaired=0
+[validate] PASS: 0 structural issue(s)
