@@ -14,7 +14,13 @@ function manifest(overrides = {}) {
     codeSystemSha256: createHash('sha256').update(`${JSON.stringify(artifact())}\n`).digest('hex'), ...overrides };
 }
 const credential = { clientId: 'ltcsng-terminology-loader', clientSecret: 'secret' };
-function response(status, body) { return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) }; }
+// 真 HAPI 的寫入/讀取回應都帶 ETag（資源版本）；mock 比照附預設 ETag，使回滾走版本綁定路徑（Codex #4）。
+function response(status, body, etag = 'W/"1"') {
+  return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body),
+    headers: { get: (k) => (String(k).toLowerCase() === 'etag' ? etag : null) } };
+}
+// 無 ETag 回應（模擬伺服器未提供版本）：用於驗證「拿不到我方版本→安全跳過、不覆蓋」。
+function responseNoEtag(status, body) { return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) }; }
 
 test('accepts only the complete canonical artifact bound to full SHA-256', () => {
   assert.deepEqual(validateArtifact(artifact(), manifest()), { version: artifact().version, count: 2 });
@@ -91,6 +97,23 @@ test('does not overwrite a newer concurrent version during rollback (optimistic 
     fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }),
     /rollback skipped: a newer concurrent version exists/);
   assert.equal(putCount, 2); // 一次主寫、一次被 412 擋下的回滾嘗試；沒有第三次覆蓋
+});
+
+test('safe-skips rollback when the server proves no write version (Codex #4 delta)', async () => {
+  // 主 PUT 回應【無 ETag】（伺服器未提供版本）＋validation 失敗 → 不得無條件回滾，須安全跳過、不覆蓋。
+  let destructiveOps = 0;
+  const fetchFn = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes('/token')) return responseNoEtag(200, { access_token: 'token' });
+    if (value.includes('$validate-code')) return responseNoEtag(200, { resourceType: 'Parameters', parameter: [{ name: 'result', valueBoolean: true }] });
+    if (options.method === 'PUT') return responseNoEtag(200, JSON.parse(options.body)); // 主寫入成功、但無版本證明
+    if (options.method === 'DELETE') { destructiveOps += 1; return responseNoEtag(204, {}); }
+    return responseNoEtag(404, {}); // snapshot 不存在 → create 路徑
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }),
+    /rollback skipped: cannot prove our write version/);
+  assert.equal(destructiveOps, 0); // 無版本證明時不做破壞性回滾
 });
 
 test('deletes newly-created global resource when validation fails', async () => {

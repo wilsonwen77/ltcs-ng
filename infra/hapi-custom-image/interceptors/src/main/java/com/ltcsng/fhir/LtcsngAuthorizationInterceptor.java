@@ -104,10 +104,19 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
         boolean terminologyAdmin = defaultPartition && SmartScopeMapper.isTerminologyAdmin(claims)
                 && "CodeSystem".equals(theRequestDetails.getResourceName());
         boolean sharedTerminologyRead = defaultPartition && isSharedTerminologyRead(theRequestDetails);
-        if (!isMetadata && !adminServerOp && !terminologyAdmin && !sharedTerminologyRead
-                && !isTenantAllowed(tokenTenant, requestTenant)) {
-            throw new ForbiddenOperationException(
-                    "跨租戶拒絕: token.tenant=" + tokenTenant + " request.tenant=" + requestTenant);
+        if (!isMetadata && !adminServerOp) {
+            if (defaultPartition) {
+                // DEFAULT 分區為全域術語保留（Codex delta #5 release-invariant）：僅放行
+                // terminology-admin 維護與「指定受控碼表」唯讀；其餘（含非 admin 以 tenant=DEFAULT
+                // 取得的泛用 CodeSystem 存取）一律拒，避免靠租戶相等繞過最小權限。
+                if (!terminologyAdmin && !sharedTerminologyRead) {
+                    throw new ForbiddenOperationException(
+                            "LTCS-AUTHZ-021: DEFAULT 分區為全域術語保留，一般請求不得存取");
+                }
+            } else if (!isTenantAllowed(tokenTenant, requestTenant)) {
+                throw new ForbiddenOperationException(
+                        "跨租戶拒絕: token.tenant=" + tokenTenant + " request.tenant=" + requestTenant);
+            }
         }
         if (terminologyAdmin && theRequestDetails.getUserData() != null) {
             theRequestDetails.getUserData().put(UD_TERMINOLOGY_ADMIN, Boolean.TRUE);

@@ -173,6 +173,8 @@ export async function loadTerminology({
       rollbackNeeded = true; // 網路錯誤時不知道伺服器是否已落地，必須嘗試恢復。
       throw error;
     }
+    // Codex delta #4：我方版本【只】取自主 PUT 回應本身（非之後的 readback——readback 可能已是他人寫入）。
+    ourETag = etagOf(putResponse, null);
     // 412＝並發衝突：我方寫入未落地（前置條件失敗），不需回滾、不得覆蓋他人版本。
     invariant(putResponse.status !== 412,
       'global CodeSystem precondition failed (concurrent terminology update detected); aborted without overwrite');
@@ -180,21 +182,25 @@ export async function loadTerminology({
     invariant(putResponse.ok, `global CodeSystem PUT failed with HTTP ${putResponse.status}`);
     const readResponse = await fetchFn(resourceUrl, { headers: { Accept: 'application/fhir+json', Authorization: `Bearer ${token}` } });
     const readback = await parseJsonResponse(readResponse, 'global CodeSystem readback');
-    ourETag = etagOf(readResponse, readback) ?? etagOf(putResponse, null);
     verifyReadback(readback, { artifact, manifest });
     invariant(await validateCode({ base, token, code: knownCode, expected, fetchFn }), 'known code was rejected');
     invariant(!(await validateCode({ base, token, code: fakeCode, expected, fetchFn })), 'fake code was accepted');
   } catch (cause) {
     if (!rollbackNeeded) throw cause;
+    const reason = cause instanceof Error ? cause.message : 'unknown load error';
+    // Codex delta #4：回滾只能綁「主 PUT 回應所證明的我方版本」。拿不到該版本時【安全跳過】，
+    // 絕不無條件回滾——否則可能把 readback 前由他人寫入的新版本當成我方版本而覆蓋。
+    if (!ourETag) {
+      throw new Error(`${reason}; global rollback skipped: cannot prove our write version (not overwritten)`);
+    }
     const rollbackErrors = [];
     let rollbackSkippedConcurrent = false;
     try {
-      const headers = { Accept: 'application/fhir+json', Authorization: `Bearer ${token}` };
-      // 回滾也綁 If-Match 我方版本：若期間另一 loader 已產生更新版本（412），不可覆蓋 → 跳過回滾、誠實回報。
-      const guard = ourETag ? { 'If-Match': ourETag } : {};
+      // 回滾綁 If-Match 我方版本：若期間另一 loader 已產生更新版本（412），不可覆蓋 → 跳過、誠實回報。
+      const headers = { Accept: 'application/fhir+json', Authorization: `Bearer ${token}`, 'If-Match': ourETag };
       const response = snapshot === null
-        ? await fetchFn(resourceUrl, { method: 'DELETE', headers: { ...headers, ...guard } })
-        : await fetchFn(resourceUrl, { method: 'PUT', headers: { ...headers, ...guard, 'Content-Type': 'application/fhir+json' }, body: JSON.stringify(snapshot) });
+        ? await fetchFn(resourceUrl, { method: 'DELETE', headers })
+        : await fetchFn(resourceUrl, { method: 'PUT', headers: { ...headers, 'Content-Type': 'application/fhir+json' }, body: JSON.stringify(snapshot) });
       if (response.status === 412) {
         rollbackSkippedConcurrent = true; // 他人已有更新版本，不覆蓋。
       } else if (!(response.ok || (snapshot === null && (response.status === 404 || response.status === 410)))) {
@@ -203,7 +209,6 @@ export async function loadTerminology({
     } catch (error) {
       rollbackErrors.push(error instanceof Error ? error.name : 'network error');
     }
-    const reason = cause instanceof Error ? cause.message : 'unknown load error';
     if (rollbackSkippedConcurrent) {
       throw new Error(`${reason}; global rollback skipped: a newer concurrent version exists (not overwritten)`);
     }

@@ -181,15 +181,18 @@ class LtcsngAuthorizationInterceptorTest {
 
     @Test
     void nonAdmin_cannotWriteManagedCodeSystem_defaultDeny() throws Exception {
-        // Codex 整合退修 Major #1：DEFAULT 分區、持 CodeSystem.write 但【無】terminology-admin claim 的使用者，
-        // buildRuleList 會過（租戶 DEFAULT==DEFAULT、SMART scope 允許 CodeSystem.write），
-        // 但落地前 storage hook 必須「預設拒絕」覆寫受控國家健保碼表（LTCS-AUTHZ-020）。
+        // Codex 整合退修 Major #1（雙層防禦）：DEFAULT 分區、持 CodeSystem.write 但【無】terminology-admin
+        // claim 的使用者——
+        //   第一層（授權）：DEFAULT 分區保留，buildRuleList 直接拒（LTCS-AUTHZ-021，Codex delta #5）。
+        //   第二層（落地）：即使資源進到 storage hook，仍「預設拒絕」覆寫受控碼表（LTCS-AUTHZ-020）。
         String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.write").claim("tenant", "DEFAULT").build());
         RequestDetails write = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, "DEFAULT");
         when(write.getResourceName()).thenReturn("CodeSystem");
         when(write.getUserData()).thenReturn(new HashMap<>());
-        assertFalse(itc.buildRuleList(write).isEmpty(), "授權層對非 admin 的 CodeSystem.write 仍放行（缺預設 deny 就是 Major #1）");
+        // 第一層：授權即擋
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(write));
 
+        // 第二層（獨立驗 storage hook，模擬資源已進落地階段）：
         // 1) 直接覆寫受控碼表（id+canonical 皆正確）→ 預設 deny
         CodeSystem managed = new CodeSystem();
         managed.setId("CodeSystem/ltcs-NHIDrugCode");
@@ -225,6 +228,34 @@ class LtcsngAuthorizationInterceptorTest {
             assertFalse(String.valueOf(e.getMessage()).contains("LTCS-AUTHZ-020"),
                     "非受控 CodeSystem 不應被 managed-terminology 預設拒絕閘擋下");
         }
+    }
+
+    @Test
+    void defaultTenantToken_cannotEnumerateOtherCodeSystemsOrAccessBusinessResources() throws Exception {
+        // Codex delta #5：非 admin 但 token tenant=DEFAULT，不得靠租戶相等在 DEFAULT 分區取得泛用存取。
+        String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.read").claim("tenant", "DEFAULT").build());
+
+        // 指定受控碼表唯讀 → 允許（唯一放行）
+        RequestDetails managedRead = req("Bearer " + tok, RestOperationTypeEnum.READ, "DEFAULT");
+        when(managedRead.getResourceName()).thenReturn("CodeSystem");
+        when(managedRead.getId()).thenReturn(new IdType("CodeSystem", "ltcs-NHIDrugCode"));
+        assertFalse(itc.buildRuleList(managedRead).isEmpty());
+
+        // 讀其他 CodeSystem（非指定 id）→ LTCS-AUTHZ-021 拒
+        RequestDetails otherRead = req("Bearer " + tok, RestOperationTypeEnum.READ, "DEFAULT");
+        when(otherRead.getResourceName()).thenReturn("CodeSystem");
+        when(otherRead.getId()).thenReturn(new IdType("CodeSystem", "some-internal-codesystem"));
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(otherRead));
+
+        // 列舉 SEARCH → 拒
+        RequestDetails search = req("Bearer " + tok, RestOperationTypeEnum.SEARCH_TYPE, "DEFAULT");
+        when(search.getResourceName()).thenReturn("CodeSystem");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(search));
+
+        // 一般業務資源在 DEFAULT 分區（非 CodeSystem）→ 拒
+        RequestDetails patient = req("Bearer " + tok, RestOperationTypeEnum.READ, "DEFAULT");
+        when(patient.getResourceName()).thenReturn("Patient");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(patient));
     }
 
     @Test
