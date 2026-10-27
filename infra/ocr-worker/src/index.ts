@@ -3,10 +3,15 @@ import { createRedis } from './queue';
 import { RedisCostGate, RedisLike } from './cost-gate';
 import { buildOcrClient } from './provider-factory';
 import { createOcrWorker } from './worker';
+import { EncryptedOcrArtifactStore } from './artifact-store';
 
 /** 進入點：組裝 config → Redis → 成本閘 → client → worker，並啟動。 */
 async function main(): Promise<void> {
   const cfg = loadConfig();
+  const artifactKey = cfg.artifactKey ? Buffer.from(cfg.artifactKey, 'base64') : undefined;
+  if (!artifactKey || artifactKey.length !== 32) {
+    throw new Error('LTCS-OCR-008 OCR_ARTIFACT_KEY 必須是 base64 編碼的 32 bytes；拒絕啟動以免原文進 Redis');
+  }
 
   // 啟動摘要（**不印金鑰值**，只印是否存在）。
   console.log('[ocr-worker] 啟動', JSON.stringify({
@@ -30,8 +35,10 @@ async function main(): Promise<void> {
   const client = buildOcrClient(cfg, costGate, {
     onFallback: (reason) => console.warn('[ocr-worker] fallback:', reason),
   });
+  const artifacts = new EncryptedOcrArtifactStore(cfg.artifactDir, artifactKey);
+  await artifacts.purgeExpired();
 
-  const worker = createOcrWorker(cfg.queueName, connection, client, cfg.concurrency);
+  const worker = createOcrWorker(cfg.queueName, connection, client, cfg.concurrency, artifacts);
   worker.on('completed', (job) => console.log('[ocr-worker] completed', job.id));
   worker.on('failed', (job, err) => console.warn('[ocr-worker] failed', job?.id, err?.name, err?.message));
 

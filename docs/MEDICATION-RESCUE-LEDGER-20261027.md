@@ -2,7 +2,7 @@
 
 > 狀態：施工中，未落版。這份台帳列「已修、已證、仍阻擋」，不等同交付證明。
 
-> 進度估算：整體約 69%，約 31% 尚未完成。第三輪已完成 HAPI 術語載入器隔離活證；第四輪完成 MedicationStatement 前端縱向接線；第五輪已完成 server-side conditional create、落地後讀回、權限反例與同病人候選切換晚回防護，並在目前工作樹完成前後端整合驗證（backend 449 passed／37 skipped、frontend 329 passed、兩端 build 綠）。正式 Keycloak scope、真 HAPI E2E、OCR Redis/AOF、官方 L2 與 QF final gate 未完成。尚未對運行中的 HAPI 寫入，故不得宣稱主系統已有完整碼表或完整個案用藥史。
+> 進度估算：整體約 72%，約 28% 尚未完成。第三輪已完成 HAPI 術語載入器隔離活證；第四輪完成 MedicationStatement 前端縱向接線；第五輪已完成 server-side conditional create、落地後讀回、權限反例與同病人候選切換晚回防護；第六輪完成 OCR Redis/AOF 原文留存防線（queue deny、AES-256-GCM artifact、TTL janitor、metadata-only return）。fresh：backend 449 passed／37 skipped、frontend 329 passed、OCR 33 passed、三側 build 綠。正式 Keycloak scope、真 HAPI E2E、本機 OCR source handle、去識別文字 gateway、官方 L2 與 QF final gate 未完成。尚未對運行中的 HAPI 寫入，故不得宣稱主系統已有完整碼表或完整個案用藥史。
 
 ## 本輪接手交接（供 Claude／其他 AI）
 

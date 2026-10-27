@@ -12,16 +12,18 @@ describe('provider-factory 選擇與 fail-closed 降級', () => {
     expect(buildOcrClient(loadConfig({ OCR_PROVIDER: 'stub' } as NodeJS.ProcessEnv), gate())).toBeInstanceOf(StubOcrClient);
   });
 
-  it('provider=gemini + 無金鑰 → fail-closed 降級 StubOcrClient（onFallback 觸發）', () => {
+  it('provider=gemini + 無金鑰 → 封鎖 adapter（onFallback 觸發）', () => {
     const onFallback = vi.fn();
     const client = buildOcrClient(loadConfig({ OCR_PROVIDER: 'gemini' } as NodeJS.ProcessEnv), gate(), { onFallback });
-    expect(client).toBeInstanceOf(StubOcrClient);
+    expect(client).toBeInstanceOf(GeminiOcrClient);
     expect(onFallback).toHaveBeenCalledTimes(1);
   });
 
-  it('provider=gemini + 有金鑰 → GeminiOcrClient', () => {
-    expect(buildOcrClient(loadConfig({ OCR_PROVIDER: 'gemini', GEMINI_API_KEY: 'KEY' } as NodeJS.ProcessEnv), gate()))
+  it('provider=gemini + 有金鑰仍回封鎖 adapter，不會假裝 OCR 成功', () => {
+    const onFallback = vi.fn();
+    expect(buildOcrClient(loadConfig({ OCR_PROVIDER: 'gemini', GEMINI_API_KEY: 'KEY' } as NodeJS.ProcessEnv), gate(), { onFallback }))
       .toBeInstanceOf(GeminiOcrClient);
+    expect(onFallback).toHaveBeenCalledWith(expect.stringContaining('LTCS-OCR-007'));
   });
 });
 

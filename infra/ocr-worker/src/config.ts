@@ -21,6 +21,8 @@ export interface OcrConfig {
   maxImageBytes: number;
   /** NEW VECTOR：強制最大輸出 token（寫入 generationConfig）。 */
   maxOutputTokens: number;
+  artifactDir: string;
+  artifactKey?: string;
   gemini: {
     /** 僅標記是否存在，**不**在任何地方回傳/列印實際金鑰值。 */
     apiKeyPresent: boolean;
@@ -89,6 +91,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): OcrConfig {
     estCostPerCallUsd,
     maxImageBytes: toPosInt(env.OCR_MAX_IMAGE_BYTES, 7_000_000),
     maxOutputTokens,
+    artifactDir: env.OCR_ARTIFACT_DIR || '/var/lib/ltcs-ocr/artifacts',
+    artifactKey: env.OCR_ARTIFACT_KEY,
     gemini: {
       apiKeyPresent: apiKey !== undefined,
       apiKey,

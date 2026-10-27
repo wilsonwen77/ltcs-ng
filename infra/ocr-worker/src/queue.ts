@@ -29,5 +29,11 @@ export async function enqueueOcr(queue: Queue<OcrJob>, job: OcrJob): Promise<voi
   if (!job.tenant || job.tenant.includes(':')) {
     throw new Error('LTCS-OCR-005 無效 tenant（不得為空或含冒號）');
   }
+  if (job.source.kind !== 'local-file' || !/^[A-Za-z0-9._-]{1,128}$/.test(job.source.handle)) {
+    throw new Error('LTCS-OCR-013 佇列只接受短效本機檔案 handle；禁止 base64/URI');
+  }
+  if (!Number.isInteger(job.source.bytes) || job.source.bytes <= 0 || !job.source.expiresAt) {
+    throw new Error('LTCS-OCR-014 本機檔案 handle 缺少有效大小或到期時間');
+  }
   await queue.add('ocr', job, { ...DEFAULT_JOB_OPTS, jobId: `${job.tenant}:${job.jobId}` });
 }

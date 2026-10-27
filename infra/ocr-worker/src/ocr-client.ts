@@ -7,6 +7,7 @@
 
 /** OCR 輸入來源：擇一。scaffold 僅定義型別，不含真實下載/解碼。 */
 export type OcrSource =
+  | { kind: 'local-file'; mimeType: string; handle: string; bytes: number; expiresAt: string }
   | { kind: 'base64'; mimeType: string; data: string }
   | { kind: 'uri'; mimeType: string; uri: string };
 
@@ -28,6 +29,15 @@ export interface OcrResult {
   text: string;
   blocks?: OcrBlock[];
   /** 整體信心 0..1（可選）。 */
+  confidence?: number;
+}
+
+/** BullMQ 可保存的結果；原始 OCR 文字只放在加密 artifact，不得進 Redis。 */
+export interface OcrStoredResult {
+  jobId: string;
+  tenant: string;
+  provider: string;
+  textHandle: string;
   confidence?: number;
 }
 
@@ -76,6 +86,15 @@ export class OcrInputTooLargeError extends Error {
   constructor(readonly bytes: number, readonly maxBytes: number) {
     super(`LTCS-OCR-006 輸入圖片過大（${bytes} > ${maxBytes} bytes）→ fail-closed 退件`);
     this.name = 'OcrInputTooLargeError';
+  }
+}
+
+/** 敏感藥袋／處方箋影像不得送外部雲端；文字去識別閘完成前固定阻擋。 */
+export class OcrCloudImageBlockedError extends Error {
+  readonly code = 'LTCS-OCR-007';
+  constructor() {
+    super('LTCS-OCR-007 敏感醫療影像不得送 Gemini；只允許本機 OCR 後、通過去識別檢核的最小文字');
+    this.name = 'OcrCloudImageBlockedError';
   }
 }
 
