@@ -25,6 +25,11 @@
 | 核心目的／北極星 | `D:/life/ltcs-ng/PROJECT-NORTHSTAR.md` | 好用便利真實服務；拍板 2026-10-22 |
 | 聯合開發規格基線 | `D:/life/ltcs-ng/SPEC-BASELINE.md` | **活檔**：每輪有規格/決策變動即更新並記 `supersededBy`（Wilson 2026-10-22）。非凍結。 |
 | 模組對照表 | `D:/life/ltcs-ng/docs/MODULE-MATRIX.md` | 哪個模組對哪些 FHIR 資源；產出 2026-10-23 |
+| 藥品子系統 SPEC | `D:/life/ltcs-ng/docs/SPEC-medication-subsystem.md` | 用藥史／快選／仿單／衛教；原圖地端 OCR、去識別文字才可選配 Gemini、健保 VPN 功能定義（2026-10-27 最新邊界） |
+| 藥品接管問題台帳 | `D:/life/ltcs-ng/docs/MEDICATION-RESCUE-LEDGER-20261027.md` | P0/P1/P2 問題、已修證據、阻擋與逐項驗收門檻；不得作為已交付證明 |
+| 藥品研究記錄 | `D:/life/ltcs-ng/docs/research/MEDICATION-RESEARCH.md` | 藥品所有研究事實彙整（供 SPEC 索引）；research/ 為研究記錄區 |
+| 機構地端節點 SPEC | `D:/life/ltcs-ng/docs/SPEC-offline-edge-node.md` | 離線續用+地端 OCR 分流+同步+硬體+資安（2026-10-27，實作路線待 Tamanu 評估） |
+| 地端節點研究記錄 | `D:/life/ltcs-ng/docs/research/OFFLINE-EDGE-NODE-RESEARCH.md` | Tamanu/offline-first/FHIR ETag/硬體/資安研究彙整 |
 
 ## 二、日誌與進度（自動記錄「做了什麼」）
 
@@ -64,6 +69,12 @@
 - 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026`：Wilson 授權把 11 條與變更廣播升為全域＋各專案統一工作法；kernel=`qf-v8.1.0`，SHA-256=`0957ca1b58b6840eebef2ccfbd9d7ba9fc89e6c2ccb6e8e99906e6b7544bf884`。本專案 `AGENTS.md` 已接 `DOC-REGISTRY.md`＋`WORKFLOW-11.md`；各 lane 在下一次接工／安全交接點重載，不中斷現行工作。
 - 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026` R2：依非作者審查消除審查深度、QF-17 自動修補、Session 重試與 PROGRESS 舊三時機殘響；kernel 仍為 `qf-v8.1.0`，新 SHA-256=`f8675d1a229d96c5d0b1dbeefe605b1b6508b1b2f232f7758998e41460252767`。前一行 hash 保留作歷史，不再代表現行內容。
 - 2026-10-26 `QF-REPOSITORY-DURABILITY-20261026`：全域新增 QF-05a 與雙閘門 repository durability 檢查；本專案 Git 根=`D:/life/ltcs-ng`、首次基準=`7b0c9232eedeeb0b6ee864207041c61e812058a7`。後續 M/L 模組必須先過版本庫預檢，驗收後以明確路徑 commit；現存 `STATUS.md`、`docs/PROGRESS.md` 變更屬其他 writer，本次保留且不混入提交。各 lane 在下一次接工／安全交接點重載。
+- 2026-10-27 `MEDICATION-RESCUE-20261027`：健保藥碼 canonical 統一、mock 正式綁碼阻擋、藥品 API／前端路由接線；OCR 邊界更新為「原圖地端、本機去識別、通過檢核的最小文字才可送 Gemini」。影響 backend／frontend／FHIR-IG／OCR lane；既有 Session 於安全交接點重讀 v2.2 與藥品 SPEC。
+- 2026-10-27 `MEDICATION-TERMINOLOGY-LOADER-20261027`：現行 HAPI URL partition 下，國家健保藥碼採邏輯單一、實體逐租戶同版鏡像；新增受控 profile-only loader 與 fail-closed 驗收規則。影響 infra／backend medication／FHIR-IG lane；現行 HAPI 尚未執行載入。
+- 2026-10-27 `MEDICATION-TERMINOLOGY-GLOBAL-CORRECTION-20261027`：隔離 HAPI 以 `HAPI-1318` 證明 CodeSystem 不可分區，上一行「逐租戶鏡像」已被否決；現行決策改為 DEFAULT/global 唯一資產＋專用 terminology-admin 維護身分。Claude／其他 AI 接手前置、已改內容、活證與禁止事項已記入藥品接管台帳及 loader README；既有 Session 下一安全點須重讀。
+- 2026-10-27 `MEDICATION-TERMINOLOGY-GLOBAL-E2E-20261027`：隔離三件組閉合 `/DEFAULT` global 首載／冪等／租戶讀驗碼與寫拒絕／故意失敗回復；新增 410 tombstone、空 FHIR primitive 與容量注意事項。這是隔離證據，不授權切換現行 HAPI；接手 AI 須先獨立重現。
+- 2026-10-27 `MEDICATION-TERMINOLOGY-BOUNDARY-HARDENING-20261027`：非作者審查後把術語豁免鎖到 DEFAULT＋固定 NHI CodeSystem，loader 改專用 secret env，compose 新 HAPI image 改為變更窗明示、預設維持舊版；既有 Session 下一安全點重讀。
+- 2026-10-28 `WORKFLOW-11-DEPLOY-REAFFIRM-20261028`（Wilson 2026-10-28 指示「新工作法佈置＋修改專案 MD」）：核對 `D:/life/WORKFLOW-11-PORTABLE.md` v1.2 與 `D:/life/CHANGE-BROADCAST-PROTOCOL.md` v1.1＝本專案 `docs/WORKFLOW-11.md`(v1.2)＋專案 adapter 入口檔（統一節奏／兩段式審／program-envelope）＋本登記已同內容佈置完成、無需改寫（QF-20 避免政策堆積）。本輪動作＝向全部 lane 廣播重新對齊並記本筆；6 條 lane 已廣播，p0／p0b／Lane-R／Lane-I 已回確認對齊、Lane-G 待 D 收尾對齊、Lane-F 離線待重連。既有 Session 於下一次接工或安全交接點重讀本登記與工作法檔。附記：本輪一度以 git checkout 誤還原 rescue 批次未提交的 2026-10-27 五筆通知紀錄，已由本輪備份復原並一併提交保存（QF-05 教訓：還原前先確認無他 writer 未提交內容）。
 
 ---
 
