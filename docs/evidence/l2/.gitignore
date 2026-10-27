@@ -1,0 +1,6 @@
+# L2 官方驗證器每次 run 的原始輸出（stdout/stderr/exitcode/raw result）量大且可重現，
+# 不入版；每個 run 只保留 status.json（解析後判定＋rawOutputs 路徑＋verdictBasis）作證據。
+run-*/*.stdout.txt
+run-*/*.stderr.txt
+run-*/*.exitcode
+run-*/result-*.json
