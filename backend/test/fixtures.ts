@@ -101,6 +101,7 @@ export const SEED: FhirResource[] = [
 export class FakeFhirStore implements IFhirClient {
   private readonly seed: FhirResource[];
   private createCounter = 0;
+  lastConditionalCreate?: { partition: string; resourceType: string; ifNoneExist: string };
   constructor(private readonly leaky = false, seedInput: FhirResource[] = SEED) {
     // 複製一份，避免 create 推入時汙染跨測試共享的 SEED 常數。
     this.seed = [...seedInput];
@@ -277,6 +278,7 @@ export class FakeFhirStore implements IFhirClient {
     resource: FhirResource,
     ifNoneExist: string,
   ): Promise<{ resource: FhirResource; created: boolean }> {
+    this.lastConditionalCreate = { partition, resourceType, ifNoneExist };
     const hit = this.findByIfNoneExist(resourceType, ifNoneExist);
     if (hit) return { resource: hit, created: false };
     const created = await this.create(partition, resourceType, resource);
@@ -290,12 +292,15 @@ export class FakeFhirStore implements IFhirClient {
     const [sys, val] = decodeURIComponent(m[1]).split('|');
     const sm = ifNoneExist.match(/_security=([^&]+)/);
     const secCode = sm ? decodeURIComponent(sm[1]).split('|')[1] : undefined;
+    const statusMatch = ifNoneExist.match(/status=([^&]+)/);
+    const status = statusMatch ? decodeURIComponent(statusMatch[1]) : undefined;
     return this.seed.find(
       (r) =>
         r.resourceType === resourceType &&
         ((r as { identifier?: Array<{ system?: string; value?: string }> }).identifier ?? []).some(
           (i) => i.system === sys && i.value === val,
         ) &&
+        (status === undefined || (r as { status?: string }).status === status) &&
         (secCode === undefined || (r.meta?.security ?? []).some((t) => t.code === secCode)),
     );
   }

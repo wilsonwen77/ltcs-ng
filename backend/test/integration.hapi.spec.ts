@@ -3,6 +3,13 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { mintToken, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
 import { ASSESSMENT_SYSTEM, BARTHEL_CODE } from '../src/assessment/assessment-codes';
+import { createHash } from 'crypto';
+import { MedicationMasterService } from '../src/medication/medication-master.service';
+import {
+  MEDICATION_STATEMENT_DEDUPE_SYSTEM,
+  MEDICATION_STATEMENT_PROFILE,
+} from '../src/medication-statement/medication-statement.controller';
+import { NHI_DRUG_CODE_SYSTEM } from '../src/medication/medication.contract';
 
 /**
  * 真 HAPI 整合測試 (Gate#2)：透過 BFF + 真 HAPI partitioning 驗證端到端租戶隔離。
@@ -375,6 +382,92 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
     expect(search.status).toBe(200);
     expect(search.body.total ?? (search.body.entry ?? []).length).toBe(1);
   }, 40000);
+
+  itHapi('MedicationStatement 真 HAPI：首建／重放／8 併發／跨租戶皆維持單一 active', async () => {
+    if (!gateHapi(up, 'MedicationStatement conditional create')) return;
+    const aTok = mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/*.cruds' } });
+    const bTok = mintToken({ tenant: TENANT_B, role: 'supervisor', overrides: { scope: 'user/*.cruds' } });
+    const headers = (token: string) => ({ Authorization: `Bearer ${token}` });
+    const master = app!.get(MedicationMasterService);
+    const nhiCode = master.search('A', 10)[0]?.nhiCode;
+    if (!nhiCode) throw new Error('真 HAPI 測試找不到現行有效健保碼，拒絕假綠');
+    const createPatient = async (token: string, marker: string): Promise<string> => {
+      const response = await request(app!.getHttpServer()).post('/fhir/Patient')
+        .set(headers(token)).send({ resourceType: 'Patient', name: [{ text: marker }] });
+      expect([200, 201]).toContain(response.status);
+      return response.body.id as string;
+    };
+    const submit = (token: string, patientId: string) => request(app!.getHttpServer())
+      .post('/medication/statements').set(headers(token)).send({ patientId, nhiCode });
+
+    const patientA = await createPatient(aTok, `MED-IDEM-A-${Date.now()}`);
+    const first = await submit(aTok, patientA);
+    const replay = await submit(aTok, patientA);
+    expect(first.status).toBe(201);
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(first.body.resource.id);
+
+    const concurrentPatient = await createPatient(aTok, `MED-IDEM-CC-${Date.now()}`);
+    const results = await Promise.all(Array.from({ length: 8 }, () => submit(aTok, concurrentPatient)));
+    const ok = results.filter((response) => response.status === 200 || response.status === 201);
+    expect(ok.length).toBeGreaterThanOrEqual(1);
+    expect(results.filter((response) => response.body?.created === true).length).toBeLessThanOrEqual(1);
+    expect(new Set(ok.map((response) => response.body.resource?.id)).size).toBe(1);
+    const retry = await submit(aTok, concurrentPatient);
+    expect(retry.status).toBe(200);
+    const landedId = retry.body.resource.id as string;
+    const search = await request(app!.getHttpServer())
+      .get(`/fhir/MedicationStatement?subject=${encodeURIComponent(`Patient/${concurrentPatient}`)}&status=active`)
+      .set(headers(aTok));
+    expect(search.status).toBe(200);
+    const matching = (search.body.entry ?? []).filter(
+      (entry: any) => entry?.resource?.id === landedId,
+    );
+    expect(matching).toHaveLength(1);
+
+    expect((await submit(bTok, patientA)).status).toBe(403);
+    const patientB = await createPatient(bTok, `MED-IDEM-B-${Date.now()}`);
+    const bFirst = await submit(bTok, patientB);
+    expect(bFirst.status).toBe(201);
+    expect(bFirst.body.resource.id).not.toBe(first.body.resource.id);
+  }, 60000);
+
+  itHapi('MedicationStatement 真 HAPI：既有多筆 active 命中時 412 必須 fail-closed', async () => {
+    if (!gateHapi(up, 'MedicationStatement multi-match fail-closed')) return;
+    const token = mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/*.cruds' } });
+    const headers = { Authorization: `Bearer ${token}` };
+    const master = app!.get(MedicationMasterService);
+    const nhiCode = master.search('A', 10)[0]?.nhiCode;
+    if (!nhiCode) throw new Error('真 HAPI 測試找不到現行有效健保碼，拒絕假綠');
+    const patient = await request(app!.getHttpServer()).post('/fhir/Patient').set(headers)
+      .send({ resourceType: 'Patient', name: [{ text: `MED-DUP-${Date.now()}` }] });
+    expect([200, 201]).toContain(patient.status);
+    const patientId = patient.body.id as string;
+    const dedupe = createHash('sha256').update(`${TENANT_A}\u0000${patientId}\u0000${nhiCode}`).digest('hex');
+    const duplicate = {
+      resourceType: 'MedicationStatement',
+      meta: { profile: [MEDICATION_STATEMENT_PROFILE] },
+      identifier: [{ system: MEDICATION_STATEMENT_DEDUPE_SYSTEM, value: dedupe }],
+      status: 'active', subject: { reference: `Patient/${patientId}` },
+      medicationCodeableConcept: { coding: [{ system: NHI_DRUG_CODE_SYSTEM, code: nhiCode }] },
+    };
+    for (let index = 0; index < 2; index += 1) {
+      const created = await request(app!.getHttpServer()).post('/fhir/MedicationStatement').set(headers).send(duplicate);
+      expect([200, 201]).toContain(created.status);
+    }
+    let total = 0;
+    for (let attempt = 0; attempt < 20 && total < 2; attempt += 1) {
+      const found = await request(app!.getHttpServer())
+        .get(`/fhir/MedicationStatement?identifier=${encodeURIComponent(`${MEDICATION_STATEMENT_DEDUPE_SYSTEM}|${dedupe}`)}&status=active`)
+        .set(headers);
+      total = found.body.total ?? (found.body.entry ?? []).length;
+      if (total < 2) await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    expect(total).toBe(2);
+    const response = await request(app!.getHttpServer()).post('/medication/statements').set(headers)
+      .send({ patientId, nhiCode });
+    expect(response.status).toBe(503);
+  }, 60000);
 
   // 持久 FlagSink 真 HAPI：以「read-by-id」(即時、不受 search 索引延遲影響) 證明 Flag 持久落地 + 跨租戶隔離。
   // 註：此 HAPI 採異步搜尋索引，list/resolve 的 search-after-write 非即時一致；
