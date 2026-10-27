@@ -188,7 +188,13 @@ services:
       OCR_QUEUE_NAME: ocr-jobs
       OCR_CONCURRENCY: "2"
       OCR_MONTHLY_LIMIT_USD: "20"            # 金流硬閘；達到即 fail-closed、不靜默超支
-      OCR_PROVIDER: ${OCR_PROVIDER:-stub}    # 預設 stub（無金鑰可跑）
+      OCR_PROVIDER: ${OCR_PROVIDER:-stub}    # 僅 OCR_LOCAL_CPU=0 的雲端路徑用途；地端模式不走此 provider
+      # 地端 CPU OCR（SPEC 正式路徑，Codex 整合退修 Major #2）：預設啟用；影像鎖地端、原文不外送/不進 Redis。
+      OCR_LOCAL_CPU: ${OCR_LOCAL_CPU:-1}
+      OCR_MODEL_DIR: /app/.ocr-models
+      # 各語言 traineddata.gz 的 sha256（固定公開值，來源見 ocr-worker/src/ocr/OCR-ENGINE-PROVENANCE.md）。
+      # 缺模型或 sha 不符 → 模型完整性 fail-closed（LTCS-OCR-029/031），不靜默退 stub/gemini。
+      OCR_MODEL_SHA256: '{"eng":"ed350f3752f81ee8f38769edc14d92d997dababe23b565c59879372cc46a2468","chi_tra":"67a4357a69810bf1596e801cd95299e073030cacb0899e78d9923d2fa1185704"}'
       OCR_ARTIFACT_DIR: /var/lib/ltcs-ocr/artifacts
       OCR_ARTIFACT_KEY: ${OCR_ARTIFACT_KEY:-}  # 必須由 secret/env 提供 32-byte base64；空值拒絕啟動
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
@@ -196,6 +202,8 @@ services:
     restart: unless-stopped
     volumes:
       - ocrartifacts:/var/lib/ltcs-ocr/artifacts
+      # 已 provision 的本機語言模型唯讀掛載（.ocr-models gitignore、非 repo）；缺檔→辨識時 fail-closed。
+      - ./ocr-worker/.ocr-models:/app/.ocr-models:ro
 
 volumes:
   pgdata:

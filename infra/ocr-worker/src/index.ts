@@ -7,6 +7,7 @@ import { createOcrWorker } from './worker';
 import { EncryptedOcrArtifactStore } from './artifact-store';
 import { LocalSourceHandleProducer } from './producer/source-handle';
 import { TesseractLocalEngine } from './ocr/tesseract-engine';
+import { resolveModelIntegrity } from './ocr/model-integrity';
 import { createMedicationOcrWorker } from './ocr/pipeline';
 
 /** 進入點：組裝 config → Redis → 成本閘 → client → worker，並啟動。 */
@@ -50,20 +51,11 @@ async function main(): Promise<void> {
     ? (() => {
         const registryDir = process.env.OCR_SOURCE_REGISTRY_DIR || join(cfg.artifactDir, 'source-registry');
         const producer = new LocalSourceHandleProducer(registryDir);
-        // 模型完整性（Codex P1-4）：OCR_MODEL_DIR＋OCR_MODEL_SHA256(JSON) 都設時，正式入口即以 sha256 驗證本機模型
-        //（createWorker 前驗、不符 fail-closed、cacheMethod none 杜絕快取旁路）。正式部署【必設】這兩個 env。
-        let modelIntegrity: { dir: string; sha256: Record<string, string> } | undefined;
-        const modelDir = process.env.OCR_MODEL_DIR;
-        const modelSha = process.env.OCR_MODEL_SHA256;
-        if (modelDir && modelSha) {
-          try {
-            const sha256 = JSON.parse(modelSha) as Record<string, string>;
-            modelIntegrity = { dir: modelDir, sha256 };
-          } catch {
-            throw new Error('LTCS-OCR-030 OCR_MODEL_SHA256 非合法 JSON（需 {"<lang>":"<sha256>"}）；拒絕啟動');
-          }
-        } else {
-          console.warn('[ocr-worker] ⚠️ 未設 OCR_MODEL_DIR/OCR_MODEL_SHA256：模型完整性未強制（僅釘 URL）；正式部署應設定');
+        // 模型完整性（Codex 整合退修 Major #2）：本機 CPU 模式**必須**驗證模型 sha256，缺少即 fail-closed
+        // 拒絕啟動（不再只警告後以未綁定內容的 URL 下載）；僅明示 OCR_ALLOW_UNVERIFIED_MODEL=1（開發）時略過。
+        const modelIntegrity = resolveModelIntegrity(process.env);
+        if (!modelIntegrity) {
+          console.warn('[ocr-worker] ⚠️ OCR_ALLOW_UNVERIFIED_MODEL=1：略過模型完整性（僅限開發；正式部署禁用）');
         }
         const engine = new TesseractLocalEngine({
           ...(modelIntegrity ? { modelIntegrity } : {}),
