@@ -12,6 +12,13 @@ import type { Role } from '../types';
 
 const IS_PROD = !!import.meta.env.PROD;
 
+/** DEV token only；正式環境不使用此映射，授權來源仍是 Keycloak。 */
+export function devScopeForRole(role: Role): string {
+  return role === 'caregiver' || role === 'supervisor'
+    ? 'user/*.rs user/MedicationStatement.c'
+    : 'user/*.rs';
+}
+
 export default function LoginPage() {
   const { login } = useApp();
   const navigate = useNavigate();
@@ -31,7 +38,10 @@ export default function LoginPage() {
     }
     setBusy(true);
     try {
-      await login({ tenant }, role); // DEV：dev-token → session cookie
+      // DEV-only 最小增量：既有 user/*.rs 已含 read/search；只有照護者／督導再加
+      // MedicationStatement.create。正式授權仍由 Keycloak role/scope provisioning 決定，UI role 不是證據。
+      const scope = devScopeForRole(role);
+      await login({ tenant, scope }, role); // DEV：dev-token → session cookie
       navigate('/');
     } catch (e2) {
       setErr((e2 as Error).message || t('login.errGeneric'));

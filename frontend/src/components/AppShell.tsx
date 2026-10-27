@@ -28,6 +28,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/cases" className="navlink">
               {t('app.navCases')}
             </NavLink>
+            <NavLink to="/medication" className="navlink">
+              {t('app.navMedication')}
+            </NavLink>
           </nav>
           <div className="topnav-user">
             <LanguageSwitcher />
