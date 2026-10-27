@@ -158,6 +158,9 @@ export async function loadTerminology({
     : await parseJsonResponse(snapshotResponse, 'global CodeSystem snapshot');
   // 樂觀鎖基準（Codex #4）：snapshot 的版本；更新時以 If-Match 綁定，避免覆蓋他人並發寫入。
   const snapshotETag = snapshot === null ? null : etagOf(snapshotResponse, snapshot);
+  // Codex delta-2 #4：更新既有資源但拿不到其版本 → 無法安全條件寫入，fail-closed 拒絕盲目覆寫。
+  invariant(snapshot === null || !!snapshotETag,
+    'existing global CodeSystem snapshot lacks a version/ETag; refusing blind overwrite (fail-closed)');
 
   let rollbackNeeded = false;
   let ourETag = null; // 我方成功寫入後的版本；回滾只還原「仍是我方版本」者。
@@ -173,8 +176,8 @@ export async function loadTerminology({
       rollbackNeeded = true; // 網路錯誤時不知道伺服器是否已落地，必須嘗試恢復。
       throw error;
     }
-    // Codex delta #4：我方版本【只】取自主 PUT 回應本身（非之後的 readback——readback 可能已是他人寫入）。
-    ourETag = etagOf(putResponse, null);
+    // Codex delta #4：我方版本【只】在 2xx 成功 PUT 後、取自主 PUT 回應本身採信（非 readback、非失敗回應）。
+    ourETag = putResponse.ok ? etagOf(putResponse, null) : null;
     // 412＝並發衝突：我方寫入未落地（前置條件失敗），不需回滾、不得覆蓋他人版本。
     invariant(putResponse.status !== 412,
       'global CodeSystem precondition failed (concurrent terminology update detected); aborted without overwrite');

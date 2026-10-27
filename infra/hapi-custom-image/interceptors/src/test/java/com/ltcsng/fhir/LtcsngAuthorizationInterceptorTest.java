@@ -259,6 +259,34 @@ class LtcsngAuthorizationInterceptorTest {
     }
 
     @Test
+    void validateCode_onlyAllowedWhenBoundToManagedCanonical() throws Exception {
+        // Codex delta-2 #5：$validate-code 僅在 url 綁定指定受控 canonical 時放行；否則不得藉此探查其他 DEFAULT CodeSystem。
+        String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.read").claim("tenant", "DEFAULT").build());
+        final String managed = "https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode";
+
+        // 綁定指定 canonical → 允許
+        RequestDetails bound = req("Bearer " + tok, RestOperationTypeEnum.EXTENDED_OPERATION_TYPE, "DEFAULT");
+        when(bound.getResourceName()).thenReturn("CodeSystem");
+        when(bound.getOperation()).thenReturn("$validate-code");
+        when(bound.getParameters()).thenReturn(java.util.Map.of("url", new String[] { managed }, "code", new String[] { "A001" }));
+        assertFalse(itc.buildRuleList(bound).isEmpty());
+
+        // 未綁 url → 拒（不得藉此探查）
+        RequestDetails unbound = req("Bearer " + tok, RestOperationTypeEnum.EXTENDED_OPERATION_TYPE, "DEFAULT");
+        when(unbound.getResourceName()).thenReturn("CodeSystem");
+        when(unbound.getOperation()).thenReturn("$validate-code");
+        when(unbound.getParameters()).thenReturn(java.util.Map.of("code", new String[] { "A001" }));
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(unbound));
+
+        // 綁到其他碼表 → 拒
+        RequestDetails other = req("Bearer " + tok, RestOperationTypeEnum.EXTENDED_OPERATION_TYPE, "DEFAULT");
+        when(other.getResourceName()).thenReturn("CodeSystem");
+        when(other.getOperation()).thenReturn("$validate-code");
+        when(other.getParameters()).thenReturn(java.util.Map.of("url", new String[] { "https://other.invalid/CodeSystem/x" }));
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(other));
+    }
+
+    @Test
     void tenantUser_cannotReuseGlobalTerminologyBypassAgainstAnotherTenant() throws Exception {
         String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.read")
                 .claim("tenant", "tenant-A").build());

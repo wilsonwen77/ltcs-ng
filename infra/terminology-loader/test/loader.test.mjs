@@ -132,14 +132,30 @@ test('deletes newly-created global resource when validation fails', async () => 
 });
 
 test('reports global rollback failure without claiming success', async () => {
+  // 主 PUT 2xx（有版本）→ validation 失敗 → 回滾 DELETE 擲錯 → 須回報 rollback failed、不謊報成功。
   const fetchFn = async (url, options = {}) => {
-    if (String(url).includes('/token')) return response(200, { access_token: 'token' });
-    if (options.method === 'PUT') return response(500, {});
+    const value = String(url);
+    if (value.includes('/token')) return response(200, { access_token: 'token' });
+    if (value.includes('$validate-code')) return response(200, { resourceType: 'Parameters', parameter: [{ name: 'result', valueBoolean: true }] });
+    if (options.method === 'PUT') return response(200, JSON.parse(options.body)); // 2xx＋ETag
     if (options.method === 'DELETE') throw new TypeError('timeout');
-    return response(404, {});
+    return response(404, {}); // snapshot 不存在 → create
   };
   await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
     fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }), /global rollback failed \(TypeError\)/);
+});
+
+test('refuses to overwrite an existing global resource whose version is unknown (Codex delta-2 #4)', async () => {
+  // 既有 snapshot 存在但伺服器未提供版本（無 ETag/versionId）→ 無法安全條件寫入 → 拒絕主 PUT、根本不寫。
+  let puts = 0;
+  const fetchFn = async (url, options = {}) => {
+    if (String(url).includes('/token')) return response(200, { access_token: 'token' });
+    if (options.method === 'PUT') { puts += 1; return response(200, JSON.parse(options.body)); }
+    return responseNoEtag(200, artifact({ title: 'existing' })); // snapshot 存在、無版本
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }), /refusing blind overwrite/);
+  assert.equal(puts, 0);
 });
 
 test('does not issue a destructive rollback after a definitive 403 denial', async () => {

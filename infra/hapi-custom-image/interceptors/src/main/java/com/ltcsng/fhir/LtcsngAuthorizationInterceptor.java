@@ -280,9 +280,26 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
         if (op == RestOperationTypeEnum.READ || op == RestOperationTypeEnum.VREAD) {
             return rd.getId() != null && MANAGED_TERMINOLOGY_ID.equals(rd.getId().getIdPart());
         }
-        // 型別層 $validate-code（術語驗證，唯讀；碼表由 url 參數指定，不回傳其他資源內容）保留。
+        // 型別層 $validate-code（術語驗證，唯讀）：僅在 url/system 參數【綁定指定受控 canonical】時放行；
+        // 未綁或指向他碼表 → 不放行，避免藉 $validate-code 探查其他 DEFAULT CodeSystem（Codex delta-2 #5）。
         return op == RestOperationTypeEnum.EXTENDED_OPERATION_TYPE
-                && "validate-code".equals(stripDollar(rd.getOperation()));
+                && "validate-code".equals(stripDollar(rd.getOperation()))
+                && targetsManagedCanonicalParam(rd);
+    }
+
+    /** $validate-code 的 url/system/codeSystem 參數是否綁定指定受控碼表 canonical。 */
+    private static boolean targetsManagedCanonicalParam(RequestDetails rd) {
+        java.util.Map<String, String[]> params = rd.getParameters();
+        if (params == null) return false;
+        for (String key : new String[] { "url", "system", "codeSystem" }) {
+            String[] vals = params.get(key);
+            if (vals != null) {
+                for (String v : vals) {
+                    if (MANAGED_TERMINOLOGY_CANONICAL.equals(v)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     String extractTenant(JWTClaimsSet claims) {
