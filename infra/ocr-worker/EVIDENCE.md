@@ -18,7 +18,7 @@
 | M4 | 冪等 key 帶 `tenant:jobId`、result 帶 tenant | gemini.ts/queue.ts；活證 兩租戶同名→各計 0.04 |
 
 ## 🔴 未閉殘留（Codex 第 3 輪 FAIL，凍結待裁）
-- 2026-10-27 P0 修正：BullMQ 入列現在只接受嚴格白名單的 `local-file`（64 hex opaque handle、四種 MIME、15 分鐘內到期）並重建 payload；worker 消費時再次驗證。OCR 原文寫入 AES-256-GCM artifact，returnvalue 只含 `textHandle`；讀取過期拒絕、janitor 每分鐘清理。fresh：34 tests、typecheck、build 全綠。正式 `OCR_ARTIFACT_KEY`／volume 權限與本機 OCR source handle 仍需部署驗證。
+- 2026-10-27 P0 修正：BullMQ 入列現在只接受嚴格白名單的 `local-file`（64 hex opaque handle、四種 MIME、15 分鐘內到期）並重建 payload；worker 消費時再次驗證期限與結果 metadata。OCR 原文寫入 AES-256-GCM artifact，returnvalue 只含可信 `textHandle`；讀取過期拒絕、janitor 每分鐘清理。fresh：35 tests、typecheck、build 全綠。正式 `OCR_ARTIFACT_KEY`／volume 權限與本機 OCR source handle 仍需部署驗證。
 1. **🔴 Critical — 重試漏算真帳單**：queue `attempts:3`＋`OcrRecognitionError`(transport/HTTP 失敗)列可重試＋gemini 每次重試都外呼，但 `reserveOnce(tenant:jobId)` 第二次起冪等不扣→**同 job 最多 3 次外呼只扣 1 份**，推翻 US$20。
    - 修補方向（待裁，未做）：付費呼叫 `attempts=1`，或每次實際外呼各自 reserve（移除「已計費就不扣但仍外呼」）。
 2. **🟠 Major — 定價未綁模型**：單價 env 可調低、模型任意；預設 `gemini-1.5-flash` 單價寫死 $0.20/$0.80×2。Codex 查證該模型已退役、現行 Gemini 3.8 Flash $0.75/$3.75（**我知識截止 2026-01、無法自證現價，待 Wilson 確認**）→真帳單可能遠超 20。
