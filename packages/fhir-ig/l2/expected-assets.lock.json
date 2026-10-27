@@ -23,36 +23,60 @@
     {
       "name": "hl7.fhir.r4.core",
       "version": "4.0.1",
-      "present": false,
-      "sha256": null,
-      "status": "unknown-pending-authorized-download",
+      "present": true,
+      "sha256": "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
+      "sha256Source": "2026-10-27 Wilson 授權下載當下實測(TOFU)，待對官方公布值覆核",
+      "status": "provisioned-tofu",
       "source": "https://packages.fhir.org/hl7.fhir.r4.core/4.0.1"
     },
     {
       "name": "hl7.terminology.r4",
       "version": "7.4.0",
-      "present": false,
-      "sha256": null,
-      "status": "unknown-pending-authorized-download",
+      "present": true,
+      "sha256": "1dc558c204f5ee1f2b96ab9a8cd83d0811475b08a4e06a7c2bcea55d1ab116ed",
+      "sha256Source": "2026-10-27 Wilson 授權下載當下實測(TOFU)，待對官方公布值覆核",
+      "status": "provisioned-tofu",
       "source": "https://packages.fhir.org/hl7.terminology.r4/7.4.0"
     },
     {
       "name": "hl7.fhir.uv.extensions.r4",
       "version": "5.3.0",
-      "present": false,
-      "sha256": null,
-      "status": "unknown-pending-authorized-download",
+      "present": true,
+      "sha256": "dfbc3ac95df91ed845cc6b60920d2875f679361fa0e16f227cee93c4a9ab2104",
+      "sha256Source": "2026-10-27 Wilson 授權下載當下實測(TOFU)，待對官方公布值覆核",
+      "status": "provisioned-tofu",
       "source": "https://packages.fhir.org/hl7.fhir.uv.extensions.r4/5.3.0"
     },
     {
       "name": "tw.gov.mohw.twcore",
       "version": "1.0.0",
-      "present": false,
-      "sha256": null,
-      "status": "unknown-pending-authorized-download",
+      "present": true,
+      "sha256": "a9ea37f16ea163b2c584ce7d423a5095587a1c027d0d4e4a5cdb0e7445e4932d",
+      "sha256Source": "2026-10-27 Wilson 授權下載當下實測(TOFU)，待對官方公布值覆核",
+      "status": "provisioned-tofu",
       "source": "https://packages.fhir.org/tw.gov.mohw.twcore/1.0.0"
     }
   ],
+  "engineBootstrapPackages": {
+    "_comment": "validator 7.0.3 引擎初始化 R4 時自動要求的 HL7 官方相依（非 tw.iii.ltc 宣告），由 fill-engine-deps.sh 有界自動解、來源 packages.fhir.org、sha256 TOFU 待覆核。",
+    "resolved": [
+      { "name": "hl7.fhir.xver-extensions", "version": "0.1.0", "sha256": "f3bb9fa2083402e88a02b41f433655274e8a1cca563211c8f7ba6fd0badf537a", "source": "https://packages.fhir.org/hl7.fhir.xver-extensions/0.1.0", "versionResolution": "explicit" },
+      { "name": "hl7.terminology.r4", "version": "6.2.0", "sha256": "79404c9cc95491fc0155627cd039c401a6eb4748175328131e91b709a41300e2", "source": "https://packages.fhir.org/hl7.terminology.r4/6.2.0", "versionResolution": "explicit" },
+      { "name": "hl7.fhir.uv.extensions.r4", "version": "5.2.0", "sha256": "b406e75575f05676559d0759770c5939d023ee72fb2ef38e0b3259328487720a", "source": "https://packages.fhir.org/hl7.fhir.uv.extensions.r4/5.2.0", "versionResolution": "explicit" },
+      { "name": "hl7.terminology", "version": "7.5.0", "sha256": "c54ebe534cd3f2474459eaed68e54c34f09b003766605b19e5552db376f2cc42", "source": "https://packages.fhir.org/hl7.terminology/7.5.0", "versionResolution": "dist-tags.latest (控制中樞准 A，伺服器解出後立刻釘死)" },
+      { "name": "hl7.fhir.uv.extensions", "version": "5.3.0", "sha256": "6e3a3f9929e05d2b813a3f98fa1ad2f5122fb6b2819fa73e6c5520002fb2c5b0", "source": "https://packages.fhir.org/hl7.fhir.uv.extensions/5.3.0", "versionResolution": "dist-tags.latest" },
+      { "name": "hl7.terminology.r5", "version": "7.1.0", "sha256": "473303108b5607aad7b910581739e8bbf3e61a625ed9e739c66e0ca597d4aefe", "source": "https://packages.fhir.org/hl7.terminology.r5/7.1.0", "versionResolution": "explicit" },
+      { "name": "hl7.fhir.uv.extensions.r5", "version": "5.2.0", "sha256": "e02fc6eff0f37c1611a35aa93ef9aaa3b55ab7371a5c96f4d2a5834106a13170", "source": "https://packages.fhir.org/hl7.fhir.uv.extensions.r5/5.2.0", "versionResolution": "explicit" },
+      { "name": "hl7.terminology.r4", "version": "7.1.0", "sha256": "1cb0cd5601972925fcd04f2c175d9cc63a9ecd9346a91a6e735f1a865dc5fba1", "source": "https://packages.fhir.org/hl7.terminology.r4/7.1.0", "versionResolution": "explicit (IG 傳遞相依)" },
+      { "name": "hl7.terminology.r4", "version": "7.0.0", "sha256": "7f93189014349fa2640c970fadd1a266af217188b42e421ae5b7978e5fdcef63", "source": "https://packages.fhir.org/hl7.terminology.r4/7.0.0", "versionResolution": "explicit (IG 傳遞相依)" },
+      { "name": "hl7.fhir.uv.ips", "version": "1.1.0", "sha256": "403c4141101810e924f2928287985084819d8a5cc3a62e2b3840a557129840ef", "source": "https://packages.fhir.org/hl7.fhir.uv.ips/1.1.0", "versionResolution": "explicit (IG 傳遞相依)" },
+      { "name": "hl7.terminology.r4", "version": "5.0.0", "sha256": "c863bef14eddb01d2884d8f14826b9b152f9fcef6b99e107025136af69ce2c18", "source": "https://packages.fhir.org/hl7.terminology.r4/5.0.0", "versionResolution": "explicit (IG 傳遞相依)" },
+      { "name": "fhir.dicom", "version": "2022.4.20221006", "sha256": "117a6137c7f08220a92aadaec23f10e603730fc13b583d46011a777a1f23e7ed", "source": "https://packages.fhir.org/fhir.dicom/2022.4.20221006", "versionResolution": "explicit (IPS 傳遞相依；Wilson 2026-10-27 准非 hl7.* 官方標準閉包)" },
+      { "name": "hl7.fhir.uv.sdc", "version": "3.0.0", "sha256": "be5c3f0a7f82e072b40739e05fb68f3e58e44c9bd040cd901b1b55c62f23dca2", "source": "https://packages.fhir.org/hl7.fhir.uv.sdc/3.0.0", "versionResolution": "explicit (IG 傳遞相依)" },
+      { "name": "hl7.fhir.r4.examples", "version": "4.0.1", "sha256": "e18b31e7a52145a31f1f3f409cf6847583b08b7306cc4e9460a95a7b5efba930", "source": "https://packages.fhir.org/hl7.fhir.r4.examples/4.0.1", "versionResolution": "explicit (IG 傳遞相依)" }
+    ],
+    "convergence": "引擎＋IG(-ig tw.iii.ltc 等)載入皆成功（無缺套件）；共 14 個相依，全來源 packages.fhir.org、sha256 已釘；界限 5 未觸發（無非官方/私有/非 packages.fhir.org 套件）。"
+  },
   "validationTargets": {
     "profiles": { "glob": "structuredefinitions/clinical/StructureDefinition-*.json", "expectedCount": 70 },
     "extensions": { "glob": "structuredefinitions/clinical/extensions/StructureDefinition-*.json", "expectedCount": 17 },

@@ -1,0 +1,7 @@
+# 下載的官方 IG 套件＝外部資料、可由 provision-cache.sh 重建，不入庫（hash 已記於 lock/inventory）
+cache/
+pkgcache/
+# TOFU 佈建記錄為 runtime 產物；hash 另記於 docs/evidence/l2 與 lock
+expected-assets.provisioned.json
+# 解相依 runtime 日誌（權威版本+sha256 記於 expected-assets.lock.json engineBootstrapPackages）
+engine-deps.resolved.json

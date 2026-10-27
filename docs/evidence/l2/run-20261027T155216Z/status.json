@@ -1,0 +1,10 @@
+{
+  "status": "fresh-run",
+  "at": "2026-10-27T15:55:23Z",
+  "validator": "7.0.3", "jarSha256": "57aa43fb40cec5de41def81c927725fd85908eeb71509b7f9313e04d9b8ec79b",
+  "network": "none", "runUid": "1000",
+  "profilesExit": 1, "extensionsExit": 1,
+  "drugAllowExit": "1", "drugDenyExit": "1", "drugMutationExit": "1",
+  "pass": false,
+  "rawOutputs": "/d/life/ltcs-ng/docs/evidence/l2/run-20261027T155216Z"
+}

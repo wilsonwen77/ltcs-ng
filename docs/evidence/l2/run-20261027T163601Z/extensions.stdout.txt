@@ -1,0 +1,58 @@
+FHIR Validation tool Version 7.0.3 (Git# 28e9fac6d79d). Built 2026-10-21T16:46:58.228Z (5 days old)
+  Java:   17.0.20.1 from /opt/java/openjdk on amd64 (64bit). 7016MB available
+  Paths:  Current = /validator, Package Cache = /home/ubuntu/.fhir/packages
+  Params: /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-care-episode.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-care-setting.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-cms-level.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-disability-level.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-language.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-med-appearance-color.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-med-appearance-image.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-med-appearance-scoring.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-med-appearance-shape.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-med-leaflet-pdf.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-med-outerbox-pdf.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-residence-status.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-service-type.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-supervisor.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-tenant.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-vehicle.json /work/pkg/structuredefinitions/clinical/extensions/StructureDefinition-ltcs-ext-welfare-status.json -version 4.0.1 -tx n/a -ig /work/cache/hl7.terminology.r4#7.4.0.tgz -ig /work/cache/hl7.fhir.uv.extensions.r4#5.3.0.tgz -ig /work/cache/tw.gov.mohw.twcore#1.0.0.tgz -ig /work/cache/tw.iii.ltc#1.1.0.tgz -output /work/out/result-extensions.json
+  Locale: United States/US
+  Jurisdiction: United States of America
+Loading
+  Loading FHIR v4.0.1 from hl7.fhir.r4.core#4.0.1
+  Load hl7.terminology.r4#6.2.0 - 4288 resources (00:32.007)
+  Load hl7.fhir.uv.extensions.r4#5.2.0 - 759 resources (00:05.472)
+  Loaded FHIR - 8268 resources (00:00.000)
+  Terminology Cache at /tmp/default-tx-cache/r4
+  Terminology server null - Version n/a: No Terminology Server (00:00.007)
+Error fetching https://packages2.fhir.org/packages/hl7.terminology: packages2.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.terminology: packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: build.fhir.org
+Latest version of package hl7.terminology found locally is 7.5.0 - using that
+  Load hl7.terminology#7.5.0 - 4190 resources (00:24.535)
+Error fetching https://packages2.fhir.org/packages/hl7.fhir.uv.extensions: packages2.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.fhir.uv.extensions: packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: build.fhir.org
+Latest version of package hl7.fhir.uv.extensions found locally is 5.3.0 - using that
+  Load hl7.fhir.uv.extensions.r5#5.2.0 - 759 resources (00:21.478)
+  Load hl7.terminology.r5#7.1.0 - 4072 resources (00:00.123)
+  Load hl7.fhir.uv.extensions#5.3.0 - 856 resources (00:00.948)
+  Load /work/cache/hl7.terminology.r4#7.4.0.tgz - 4180 resources (00:03.811)
+Installing hl7.terminology.r4#7.1.0 to the package cache
+  Fetching:
+Error fetching https://packages2.fhir.org/packages/hl7.terminology.r4: packages2.fhir.org
+Error fetching https://packages.fhir.org/hl7.terminology.r4: packages.fhir.org
+Unable to load validationEngine.
+org.hl7.fhir.exceptions.FHIRException: Unable to resolve package id hl7.terminology.r4#7.1.0
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.fetchTheOldWay(FilesystemPackageCacheManager.java:858)
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.loadFromPackageServer(FilesystemPackageCacheManager.java:353)
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.loadPackage(FilesystemPackageCacheManager.java:747)
+	at org.hl7.fhir.validation.IgLoader.loadIg(IgLoader.java:138)
+	at org.hl7.fhir.validation.IgLoader.loadIg(IgLoader.java:151)
+	at org.hl7.fhir.validation.service.ValidationService.loadIgsAndExtensions(ValidationService.java:752)
+	at org.hl7.fhir.validation.service.ValidationService.buildValidationEngine(ValidationService.java:694)
+	at org.hl7.fhir.validation.service.ValidationService.getValidationEngineFromParameters(ValidationService.java:645)
+	at org.hl7.fhir.validation.service.ValidationService.initializeValidator(ValidationService.java:627)
+	at org.hl7.fhir.validation.service.ValidationService.initializeValidator(ValidationService.java:606)
+	at org.hl7.fhir.validation.cli.picocli.commands.ValidationEngineCommand.getValidationEngine(ValidationEngineCommand.java:111)
+	at org.hl7.fhir.validation.cli.picocli.commands.ValidationEngineCommand.call(ValidationEngineCommand.java:53)
+	at org.hl7.fhir.validation.cli.picocli.commands.ValidationEngineCommand.call(ValidationEngineCommand.java:19)
+	at picocli.CommandLine.executeUserObject(CommandLine.java:2031)
+	at picocli.CommandLine.access$1500(CommandLine.java:148)
+	at picocli.CommandLine$RunLast.executeUserObjectOfLastSubcommandWithSameParent(CommandLine.java:2469)
+	at picocli.CommandLine$RunLast.handle(CommandLine.java:2461)
+	at picocli.CommandLine$RunLast.handle(CommandLine.java:2423)
+	at picocli.CommandLine$AbstractParseResultHandler.execute(CommandLine.java:2277)
+	at picocli.CommandLine$RunLast.execute(CommandLine.java:2425)
+	at org.hl7.fhir.validation.cli.picocli.CLI.parseArgsAndExecuteCommand(CLI.java:68)
+	at org.hl7.fhir.validation.cli.ValidatorCli.main(ValidatorCli.java:98)

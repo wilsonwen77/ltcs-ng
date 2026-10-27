@@ -1,0 +1,202 @@
+FHIR Validation tool Version 7.0.3 (Git# 28e9fac6d79d). Built 2026-10-21T16:46:58.228Z (6 days old)
+  Java:   17.0.20.1 from /opt/java/openjdk on amd64 (64bit). 7016MB available
+  Paths:  Current = /validator, Package Cache = /home/ubuntu/.fhir/packages
+  Params: /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsActivityRecord.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAppointment.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentActivityNeed.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8Early.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdaptation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdl.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdmissionHealth.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAssessmentSummary.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrs.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrsEmotion.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentCmai.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentDiseaseHistory.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEat10.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEmotionProblem.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallRisk.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallScreen.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFrailty.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentGds15.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentHealthHabit.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIadl.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIncontinence.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentMedicationSafety.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentOralHealth.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPain.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPhysicalFitness.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPressureInjuryRisk.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentQuestionnaire.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRehab.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentResponse.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRestraint.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSocialFunction.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpiritual.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpmsq.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSwallowFunction.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentUrinaryCatheterRemoval.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWheelchair.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWound.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAuditEvent.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsBarthelIndex.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCarePlan.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCareTeam.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCmsAssessment.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCoverage.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticObservation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDocumentReference.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsEpisodeOfCare.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsGoal.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsHandoff.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsLocation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationAdministration.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationRequest.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationStatement.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsNutritionOrder.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasure.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasureReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOrganization.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPatient.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitioner.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitionerRole.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasure.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasureReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsRelatedPerson.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSchedule.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsServiceRecord.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSlot.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTask.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTransport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsVitalSign.json -version 4.0.1 -tx n/a -ig /work/cache/hl7.terminology.r4#7.4.0.tgz -ig /work/cache/hl7.fhir.uv.extensions.r4#5.3.0.tgz -ig /work/cache/tw.gov.mohw.twcore#1.0.0.tgz -ig /work/cache/tw.iii.ltc#1.1.0.tgz -ig /work/pkg/structuredefinitions -ig /work/pkg/structuredefinitions/extensions -ig /work/pkg/structuredefinitions/clinical -ig /work/pkg/structuredefinitions/clinical/extensions -ig /work/pkg/output -output /work/out/result-profiles.json
+  Locale: United States/US
+  Jurisdiction: United States of America
+Loading
+  Loading FHIR v4.0.1 from hl7.fhir.r4.core#4.0.1
+  Load hl7.terminology.r4#6.2.0 - 4288 resources (00:38.814)
+  Load hl7.fhir.uv.extensions.r4#5.2.0 - 759 resources (00:06.444)
+  Loaded FHIR - 8268 resources (00:00.000)
+  Terminology Cache at /tmp/default-tx-cache/r4
+  Terminology server null - Version n/a: No Terminology Server (00:00.008)
+Error fetching https://packages2.fhir.org/packages/hl7.terminology: packages2.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.terminology: packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: build.fhir.org
+Latest version of package hl7.terminology found locally is 7.5.0 - using that
+  Load hl7.terminology#7.5.0 - 4190 resources (00:25.380)
+Error fetching https://packages2.fhir.org/packages/hl7.fhir.uv.extensions: packages2.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.fhir.uv.extensions: packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: build.fhir.org
+Latest version of package hl7.fhir.uv.extensions found locally is 5.3.0 - using that
+  Load hl7.fhir.uv.extensions.r5#5.2.0 - 759 resources (00:23.284)
+  Load hl7.terminology.r5#7.1.0 - 4072 resources (00:00.138)
+  Load hl7.fhir.uv.extensions#5.3.0 - 856 resources (00:00.820)
+  Load /work/cache/hl7.terminology.r4#7.4.0.tgz - 4180 resources (00:04.051)
+  Load hl7.terminology.r4#7.1.0 - 4072 resources (00:08.009)
+  Load /work/cache/hl7.fhir.uv.extensions.r4#5.3.0.tgz - 884 resources (00:00.461)
+  Load hl7.terminology.r4#7.0.0 - 4066 resources (00:08.624)
+  Load hl7.terminology.r4#5.0.0 - 4175 resources (00:08.555)
+  Load fhir.dicom#2022.4.20221006 - 1319 resources (00:02.438)
+  Load hl7.fhir.uv.ips#1.1.0 - 104 resources (00:00.031)
+  Load hl7.fhir.r4.examples#4.0.1 - 4584 resources (00:14.482)
+  Load hl7.fhir.uv.sdc#3.0.0 - 138 resources (00:00.033)
+  Load /work/cache/tw.gov.mohw.twcore#1.0.0.tgz - 322 resources (00:01.846)
+  Load /work/cache/tw.iii.ltc#1.1.0.tgz - 514 resources (00:03.266)
+* load file: index.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+  Load /work/pkg/structuredefinitions - 7 resources (00:00.098)
+  Load /work/pkg/structuredefinitions/extensions - 53 resources (00:00.560)
+* load file: index.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+  Load /work/pkg/structuredefinitions/clinical - 70 resources (00:00.769)
+  Load /work/pkg/structuredefinitions/clinical/extensions - 17 resources (00:00.245)
+* load file: conformance-baseline.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+* load file: validation-report.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+* load file: capabilitystatement-decided.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+* load file: searchparameter-plan.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+* load file: types.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+* load file: terminology-index.json - ignored due to error: Unable to find resource type - maybe not a FHIR resource?
+  Load /work/pkg/output - 92 resources (00:01.728)
+  Package Summary: [hl7.fhir.r4.core#4.0.1, hl7.fhir.xver-extensions#0.1.0, hl7.terminology.r4#6.2.0, hl7.fhir.uv.extensions.r4#5.2.0, hl7.terminology#7.5.0, hl7.fhir.uv.extensions.r5#5.2.0, hl7.terminology.r5#7.1.0, hl7.fhir.uv.extensions#5.3.0, hl7.terminology.r4#7.4.0, hl7.terminology.r4#7.1.0, hl7.fhir.uv.extensions.r4#5.3.0, hl7.terminology.r4#7.0.0, hl7.terminology.r4#5.0.0, fhir.dicom#2022.4.20221006, hl7.fhir.uv.ips#1.1.0, hl7.fhir.r4.examples#4.0.1, hl7.fhir.uv.sdc#3.0.0, tw.gov.mohw.twcore#1.0.0, tw.iii.ltc#1.1.0]
+  Get set... 
+  ...go! (00:08.145)
+Cached new session. Cache size = 1
+Sources to validate: /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsActivityRecord.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAppointment.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentActivityNeed.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8Early.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdaptation.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdl.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdmissionHealth.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAssessmentSummary.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrs.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrsEmotion.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentCmai.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentDiseaseHistory.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEat10.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEmotionProblem.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallRisk.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallScreen.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFrailty.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentGds15.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentHealthHabit.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIadl.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIncontinence.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentMedicationSafety.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentOralHealth.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPain.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPhysicalFitness.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPressureInjuryRisk.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentQuestionnaire.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRehab.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentResponse.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRestraint.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSocialFunction.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpiritual.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpmsq.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSwallowFunction.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentUrinaryCatheterRemoval.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWheelchair.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWound.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAuditEvent.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsBarthelIndex.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCarePlan.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCareTeam.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCmsAssessment.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCoverage.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticObservation.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticReport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDocumentReference.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsEpisodeOfCare.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsGoal.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsHandoff.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsLocation.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationAdministration.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationRequest.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationStatement.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsNutritionOrder.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasure.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasureReport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOrganization.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPatient.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitioner.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitionerRole.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasure.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasureReport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsRelatedPerson.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSchedule.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsServiceRecord.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSlot.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTask.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTransport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsVitalSign.json
+Validating
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsActivityRecord.json
+ 00:00.275
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAppointment.json
+ 00:00.104
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentActivityNeed.json
+ 00:00.093
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8.json
+ 00:00.069
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8Early.json
+ 00:00.069
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdaptation.json
+ 00:00.068
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdl.json
+ 00:00.062
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdmissionHealth.json
+ 00:00.060
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAssessmentSummary.json
+ 00:00.061
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrs.json
+ 00:00.060
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrsEmotion.json
+ 00:00.059
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentCmai.json
+ 00:00.058
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentDiseaseHistory.json
+ 00:00.057
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEat10.json
+ 00:00.057
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEmotionProblem.json
+ 00:00.054
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallRisk.json
+ 00:00.050
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallScreen.json
+ 00:00.050
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFrailty.json
+ 00:00.051
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentGds15.json
+ 00:00.054
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentHealthHabit.json
+ 00:00.050
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIadl.json
+ 00:00.047
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIncontinence.json
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentMedicationSafety.json
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentOralHealth.json
+ 00:00.051
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPain.json
+ 00:00.052
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPhysicalFitness.json
+ 00:00.051
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPressureInjuryRisk.json
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentQuestionnaire.json
+ 00:00.049
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRehab.json
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentResponse.json
+ 00:00.053
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRestraint.json
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSocialFunction.json
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpiritual.json
+ 00:00.043
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpmsq.json
+ 00:00.043
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSwallowFunction.json
+ 00:00.052
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentUrinaryCatheterRemoval.json
+ 00:00.044
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWheelchair.json
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWound.json
+ 00:00.042
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAuditEvent.json
+ 00:00.043
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsBarthelIndex.json
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCarePlan.json
+ 00:00.064
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCareTeam.json
+ 00:00.039
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCmsAssessment.json
+ 00:00.044
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCoverage.json
+ 00:00.039
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticObservation.json
+ 00:00.048
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticReport.json
+ 00:00.047
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDocumentReference.json
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsEpisodeOfCare.json
+ 00:00.039
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsGoal.json
+ 00:00.037
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsHandoff.json
+ 00:00.041
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsLocation.json
+ 00:00.041
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationAdministration.json
+ 00:00.050
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationRequest.json
+ 00:00.042
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationStatement.json
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsNutritionOrder.json
+ 00:00.043
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasure.json
+ 00:00.044
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasureReport.json
+ 00:00.050
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOrganization.json
+ 00:00.037
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPatient.json
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitioner.json
+ 00:00.035
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitionerRole.json
+ 00:00.041
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasure.json
+ 00:00.041
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasureReport.json
+ 00:00.047
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsRelatedPerson.json
+ 00:00.038
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSchedule.json
+ 00:00.036
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsServiceRecord.json
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSlot.json
+ 00:00.039
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTask.json
+ 00:00.048
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTransport.json
+ 00:00.043
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsVitalSign.json
+ 00:00.056
+Done. Times: Loading: 02:38.376, validation: 00:03.741 (#70). Memory = 1Gb
+
+Done. Times: Loading: 02:38.376, validation: 00:03.741 (#70). Max Memory = 6Gb

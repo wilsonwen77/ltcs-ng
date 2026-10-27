@@ -80,4 +80,14 @@ done
 
 echo "[provision] wrote $PROVISIONED"
 [[ $fail -eq 0 ]] || { echo "PROVISION_INCOMPLETE：有套件下載失敗，cache 不完整→run-l2.sh 將判 unknown" >&2; exit 5; }
-echo "[provision] OK：5 套件齊，可執行 run-l2.sh 離線驗證"
+
+# 4) 建離線 package cache：validator 以 -version 載 R4 core 時會連 package server，
+#    故解壓成 ~/.fhir/packages 佈局(<id>#<ver>/package/)，run-l2.sh 掛入後核心即離線載。
+PKGCACHE="$HERE/pkgcache"
+rm -rf "$PKGCACHE"; mkdir -p "$PKGCACHE"
+for tgz in "$CACHE_DIR"/*.tgz; do
+  base="$(basename "$tgz" .tgz)"; mkdir -p "$PKGCACHE/$base"; tar -xzf "$tgz" -C "$PKGCACHE/$base"
+done
+[[ -f "$PKGCACHE/hl7.fhir.r4.core#4.0.1/package/package.json" ]] || { echo "PKGCACHE_BUILD_FAIL r4.core 缺" >&2; exit 6; }
+echo "[provision] pkgcache 已建（$(ls "$PKGCACHE" | wc -l) 套件）"
+echo "[provision] OK：5 套件齊 + pkgcache 就緒，可執行 run-l2.sh 離線驗證"

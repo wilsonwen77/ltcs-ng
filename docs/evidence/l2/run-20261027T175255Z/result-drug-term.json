@@ -1,0 +1,1055 @@
+{
+  "resourceType" : "Bundle",
+  "type" : "collection",
+  "entry" : [{
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "text" : {
+        "status" : "generated",
+        "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p class=\"res-header-id\"><b>OperationOutcome </b></p><table class=\"grid\"><tr><td><b>Severity</b></td><td><b>Location</b></td><td><b>Code</b></td><td><b>Details</b></td><td><b>Diagnostics</b></td><td><b>Source</b></td></tr><tr><td>Warning</td><td>CodeSystem.property[0].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[1].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[2].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[3].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[4].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[5].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[6].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem</td><td>Validation rule failed</td><td>Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem</td><td>Business Rule Violation</td><td>Review the All Codes Value Set - incomplete CodeSystems generally should not have an all codes value set specified</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[0]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-image-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[1]</td><td>Business Rule Violation</td><td>This property has only a code ('leaflet-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[2]</td><td>Business Rule Violation</td><td>This property has only a code ('outerbox-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[3]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-color') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[4]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-shape') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[5]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-scoring') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[6]</td><td>Business Rule Violation</td><td>This property has only a code ('english-name') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr></table></div>"
+      },
+      "extension" : [{
+        "url" : "http://hl7.org/fhir/tools/StructureDefinition/validator-version",
+        "valueString" : "FHIR Validation tool Version 7.0.3 (Git# 28e9fac6d79d). Built 2026-10-21T16:46:58.228Z (6 days old)"
+      },
+      {
+        "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-file",
+        "valueString" : "/work/pkg/output/CodeSystem-NHIDrugCode.json"
+      }],
+      "issue" : [{
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 16
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[0].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 21
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[1].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 26
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[2].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 31
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[3].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 36
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[4].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 41
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[5].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 46
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[6].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "invariant",
+        "details" : {
+          "text" : "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)"
+        },
+        "expression" : ["CodeSystem"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_CS_NO_VS_NOTCOMPLETE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "Review the All Codes Value Set - incomplete CodeSystems generally should not have an all codes value set specified"
+        },
+        "expression" : ["CodeSystem"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-image-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[0]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('leaflet-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[1]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('outerbox-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[2]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-color') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[3]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-shape') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[4]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-scoring') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[5]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('english-name') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[6]"]
+      }]
+    }
+  },
+  {
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "text" : {
+        "status" : "generated",
+        "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p class=\"res-header-id\"><b>OperationOutcome </b></p><table class=\"grid\"><tr><td><b>Severity</b></td><td><b>Location</b></td><td><b>Code</b></td><td><b>Details</b></td><td><b>Diagnostics</b></td><td><b>Source</b></td></tr><tr><td>Warning</td><td>CodeSystem.property[0].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[1].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[2].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[3].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[4].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[5].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem.property[6].type</td><td>Invalid Code</td><td>ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>CodeSystem</td><td>Validation rule failed</td><td>Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem</td><td>Business Rule Violation</td><td>Review the All Codes Value Set - incomplete CodeSystems generally should not have an all codes value set specified</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[0]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-image-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[1]</td><td>Business Rule Violation</td><td>This property has only a code ('leaflet-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[2]</td><td>Business Rule Violation</td><td>This property has only a code ('outerbox-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[3]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-color') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[4]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-shape') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[5]</td><td>Business Rule Violation</td><td>This property has only a code ('appearance-scoring') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>CodeSystem.property[6]</td><td>Business Rule Violation</td><td>This property has only a code ('english-name') and not a URI, so it has no clearly defined meaning in the terminology ecosystem</td><td/><td>InstanceValidator</td></tr></table></div>"
+      },
+      "extension" : [{
+        "url" : "http://hl7.org/fhir/tools/StructureDefinition/validator-version",
+        "valueString" : "FHIR Validation tool Version 7.0.3 (Git# 28e9fac6d79d). Built 2026-10-21T16:46:58.228Z (6 days old)"
+      },
+      {
+        "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-file",
+        "valueString" : "/work/pkg/output/CodeSystem-TFDALicense.json"
+      }],
+      "issue" : [{
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 16
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[0].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 21
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[1].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 26
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[2].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 31
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[3].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 36
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[4].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 41
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[5].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 46
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 23
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "Terminology_TX_ValueSet_NotFound"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "ValueSet 'http://hl7.org/fhir/ValueSet/concept-property-type|4.0.1' not found"
+        },
+        "expression" : ["CodeSystem.property[6].type"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/CodeSystem|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "invariant",
+        "details" : {
+          "text" : "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)"
+        },
+        "expression" : ["CodeSystem"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_CS_NO_VS_NOTCOMPLETE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "Review the All Codes Value Set - incomplete CodeSystems generally should not have an all codes value set specified"
+        },
+        "expression" : ["CodeSystem"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-image-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[0]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('leaflet-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[1]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('outerbox-pdf-url') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[2]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-color') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[3]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-shape') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[4]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('appearance-scoring') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[5]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "CODESYSTEM_PROPERTY_UNKNOWN_CODE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "This property has only a code ('english-name') and not a URI, so it has no clearly defined meaning in the terminology ecosystem"
+        },
+        "expression" : ["CodeSystem.property[6]"]
+      }]
+    }
+  },
+  {
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "text" : {
+        "status" : "generated",
+        "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p class=\"res-header-id\"><b>OperationOutcome </b></p><table class=\"grid\"><tr><td><b>Severity</b></td><td><b>Location</b></td><td><b>Code</b></td><td><b>Details</b></td><td><b>Diagnostics</b></td><td><b>Source</b></td></tr><tr><td>Warning</td><td>ValueSet</td><td>Validation rule failed</td><td>Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>ValueSet.compose.include[0].system</td><td>Invalid Content</td><td>There are multiple different potential matches for the url 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode'. It might be a good idea to fix to the correct version to reduce the likelihood of a wrong version being selected by an implementation/implementer, or use the [IG Parameter `pin-canonicals`](https://hl7.org/fhir/tools/CodeSystem-ig-parameters.html). Using version '0.1.0', found versions: 0.1.0. Suggested fix: change the canonical reference from 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode' to 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode|0.1.0'</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>ValueSet.compose.include[0]</td><td>Invalid Content</td><td>The value set references CodeSystem 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode' which has status 'not-present'</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>ValueSet.compose.include[1]</td><td>Invalid Content</td><td>The value set references CodeSystem 'https://fhir.ltcs-ng.tw/CodeSystem/TFDALicense' version '0.1.0' which has status 'fragment'</td><td/><td>InstanceValidator</td></tr><tr><td>Information</td><td>ValueSet.compose.include[1]</td><td>Business Rule Violation</td><td>The concepts in the value set include have not been validated because there is no terminology server</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>ValueSet.compose.include[2].system</td><td>Invalid Content</td><td>There are multiple different potential matches for the url 'http://www.whocc.no/atc'. It might be a good idea to fix to the correct version to reduce the likelihood of a wrong version being selected by an implementation/implementer, or use the [IG Parameter `pin-canonicals`](https://hl7.org/fhir/tools/CodeSystem-ig-parameters.html). Using version '2.0.1', found versions: 2.0.1 (from hl7.terminology.r4#5.0.0), 2.0.1 (from hl7.terminology.r4#6.2.0). Suggested fix: change the canonical reference from 'http://www.whocc.no/atc' to 'http://www.whocc.no/atc|2.0.1'</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>ValueSet.compose.include[2]</td><td>Invalid Content</td><td>The value set references CodeSystem 'http://www.whocc.no/atc' which has status 'not-present'</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>ValueSet.compose.include[3].system</td><td>Invalid Content</td><td>There are multiple different potential matches for the url 'http://www.nlm.nih.gov/research/umls/rxnorm'. It might be a good idea to fix to the correct version to reduce the likelihood of a wrong version being selected by an implementation/implementer, or use the [IG Parameter `pin-canonicals`](https://hl7.org/fhir/tools/CodeSystem-ig-parameters.html). Using version '3.0.1', found versions: 3.0.1 (from hl7.terminology.r4#5.0.0), 3.0.1 (from hl7.terminology.r4#6.2.0). Suggested fix: change the canonical reference from 'http://www.nlm.nih.gov/research/umls/rxnorm' to 'http://www.nlm.nih.gov/research/umls/rxnorm|3.0.1'</td><td/><td>InstanceValidator</td></tr><tr><td>Warning</td><td>ValueSet.compose.include[3]</td><td>Invalid Content</td><td>The value set references CodeSystem 'http://www.nlm.nih.gov/research/umls/rxnorm' which has status 'not-present'</td><td/><td>InstanceValidator</td></tr></table></div>"
+      },
+      "extension" : [{
+        "url" : "http://hl7.org/fhir/tools/StructureDefinition/validator-version",
+        "valueString" : "FHIR Validation tool Version 7.0.3 (Git# 28e9fac6d79d). Built 2026-10-21T16:46:58.228Z (6 days old)"
+      },
+      {
+        "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-file",
+        "valueString" : "/work/pkg/output/ValueSet-MedicationCode.json"
+      }],
+      "issue" : [{
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 1
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 2
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-context",
+          "valueString" : "http://hl7.org/fhir/StructureDefinition/ValueSet|4.0.1"
+        }],
+        "severity" : "warning",
+        "code" : "invariant",
+        "details" : {
+          "text" : "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)"
+        },
+        "expression" : ["ValueSet"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "TYPE_SPECIFIC_CHECKS_DT_CANONICAL_MULTIPLE_POSSIBLE_VERSIONS"
+        }],
+        "severity" : "warning",
+        "code" : "invalid",
+        "details" : {
+          "text" : "There are multiple different potential matches for the url 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode'. It might be a good idea to fix to the correct version to reduce the likelihood of a wrong version being selected by an implementation/implementer, or use the [IG Parameter `pin-canonicals`](https://hl7.org/fhir/tools/CodeSystem-ig-parameters.html). Using version '0.1.0', found versions: 0.1.0. Suggested fix: change the canonical reference from 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode' to 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode|0.1.0'"
+        },
+        "expression" : ["ValueSet.compose.include[0].system"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 15
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 8
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        }],
+        "severity" : "warning",
+        "code" : "invalid",
+        "details" : {
+          "text" : "The value set references CodeSystem 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode' which has status 'not-present'"
+        },
+        "expression" : ["ValueSet.compose.include[0]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 18
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 8
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "VALUESET_INCLUDE_CSVER_CONTENT"
+        }],
+        "severity" : "information",
+        "code" : "invalid",
+        "details" : {
+          "text" : "The value set references CodeSystem 'https://fhir.ltcs-ng.tw/CodeSystem/TFDALicense' version '0.1.0' which has status 'fragment'"
+        },
+        "expression" : ["ValueSet.compose.include[1]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 18
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 8
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "VALUESET_INC_NO_SERVER"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "The concepts in the value set include have not been validated because there is no terminology server"
+        },
+        "expression" : ["ValueSet.compose.include[1]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "TYPE_SPECIFIC_CHECKS_DT_CANONICAL_MULTIPLE_POSSIBLE_VERSIONS"
+        }],
+        "severity" : "warning",
+        "code" : "invalid",
+        "details" : {
+          "text" : "There are multiple different potential matches for the url 'http://www.whocc.no/atc'. It might be a good idea to fix to the correct version to reduce the likelihood of a wrong version being selected by an implementation/implementer, or use the [IG Parameter `pin-canonicals`](https://hl7.org/fhir/tools/CodeSystem-ig-parameters.html). Using version '2.0.1', found versions: 2.0.1 (from hl7.terminology.r4#5.0.0), 2.0.1 (from hl7.terminology.r4#6.2.0). Suggested fix: change the canonical reference from 'http://www.whocc.no/atc' to 'http://www.whocc.no/atc|2.0.1'"
+        },
+        "expression" : ["ValueSet.compose.include[2].system"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 22
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 8
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        }],
+        "severity" : "warning",
+        "code" : "invalid",
+        "details" : {
+          "text" : "The value set references CodeSystem 'http://www.whocc.no/atc' which has status 'not-present'"
+        },
+        "expression" : ["ValueSet.compose.include[2]"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueCode" : "TYPE_SPECIFIC_CHECKS_DT_CANONICAL_MULTIPLE_POSSIBLE_VERSIONS"
+        }],
+        "severity" : "warning",
+        "code" : "invalid",
+        "details" : {
+          "text" : "There are multiple different potential matches for the url 'http://www.nlm.nih.gov/research/umls/rxnorm'. It might be a good idea to fix to the correct version to reduce the likelihood of a wrong version being selected by an implementation/implementer, or use the [IG Parameter `pin-canonicals`](https://hl7.org/fhir/tools/CodeSystem-ig-parameters.html). Using version '3.0.1', found versions: 3.0.1 (from hl7.terminology.r4#5.0.0), 3.0.1 (from hl7.terminology.r4#6.2.0). Suggested fix: change the canonical reference from 'http://www.nlm.nih.gov/research/umls/rxnorm' to 'http://www.nlm.nih.gov/research/umls/rxnorm|3.0.1'"
+        },
+        "expression" : ["ValueSet.compose.include[3].system"]
+      },
+      {
+        "extension" : [{
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line",
+          "valueInteger" : 25
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col",
+          "valueInteger" : 8
+        },
+        {
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-source",
+          "valueString" : "InstanceValidator"
+        }],
+        "severity" : "warning",
+        "code" : "invalid",
+        "details" : {
+          "text" : "The value set references CodeSystem 'http://www.nlm.nih.gov/research/umls/rxnorm' which has status 'not-present'"
+        },
+        "expression" : ["ValueSet.compose.include[3]"]
+      }]
+    }
+  }]
+}

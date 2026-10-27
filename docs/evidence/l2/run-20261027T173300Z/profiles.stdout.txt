@@ -1,0 +1,367 @@
+FHIR Validation tool Version 7.0.3 (Git# 28e9fac6d79d). Built 2026-10-21T16:46:58.228Z (6 days old)
+  Java:   17.0.20.1 from /opt/java/openjdk on amd64 (64bit). 7016MB available
+  Paths:  Current = /validator, Package Cache = /home/ubuntu/.fhir/packages
+  Params: /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsActivityRecord.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAppointment.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentActivityNeed.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8Early.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdaptation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdl.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdmissionHealth.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAssessmentSummary.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrs.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrsEmotion.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentCmai.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentDiseaseHistory.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEat10.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEmotionProblem.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallRisk.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallScreen.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFrailty.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentGds15.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentHealthHabit.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIadl.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIncontinence.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentMedicationSafety.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentOralHealth.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPain.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPhysicalFitness.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPressureInjuryRisk.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentQuestionnaire.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRehab.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentResponse.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRestraint.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSocialFunction.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpiritual.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpmsq.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSwallowFunction.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentUrinaryCatheterRemoval.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWheelchair.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWound.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAuditEvent.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsBarthelIndex.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCarePlan.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCareTeam.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCmsAssessment.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCoverage.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticObservation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDocumentReference.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsEpisodeOfCare.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsGoal.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsHandoff.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsLocation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationAdministration.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationRequest.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationStatement.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsNutritionOrder.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasure.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasureReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOrganization.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPatient.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitioner.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitionerRole.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasure.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasureReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsRelatedPerson.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSchedule.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsServiceRecord.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSlot.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTask.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTransport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsVitalSign.json -version 4.0.1 -tx n/a -ig /work/cache/hl7.terminology.r4#7.4.0.tgz -ig /work/cache/hl7.fhir.uv.extensions.r4#5.3.0.tgz -ig /work/cache/tw.gov.mohw.twcore#1.0.0.tgz -ig /work/cache/tw.iii.ltc#1.1.0.tgz -output /work/out/result-profiles.json
+  Locale: United States/US
+  Jurisdiction: United States of America
+Loading
+  Loading FHIR v4.0.1 from hl7.fhir.r4.core#4.0.1
+  Load hl7.terminology.r4#6.2.0 - 4288 resources (00:44.903)
+  Load hl7.fhir.uv.extensions.r4#5.2.0 - 759 resources (00:06.786)
+  Loaded FHIR - 8268 resources (00:00.000)
+  Terminology Cache at /tmp/default-tx-cache/r4
+  Terminology server null - Version n/a: No Terminology Server (00:00.008)
+Error fetching https://packages2.fhir.org/packages/hl7.terminology: packages2.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.terminology: packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.terminology from server: build.fhir.org
+Latest version of package hl7.terminology found locally is 7.5.0 - using that
+  Load hl7.terminology#7.5.0 - 4190 resources (00:26.561)
+Error fetching https://packages2.fhir.org/packages/hl7.fhir.uv.extensions: packages2.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages2.fhir.org/packages
+Error fetching https://packages.fhir.org/hl7.fhir.uv.extensions: packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: https://packages.fhir.org
+Failed to determine latest version of package hl7.fhir.uv.extensions from server: build.fhir.org
+Latest version of package hl7.fhir.uv.extensions found locally is 5.3.0 - using that
+  Load hl7.fhir.uv.extensions.r5#5.2.0 - 759 resources (00:23.031)
+  Load hl7.terminology.r5#7.1.0 - 4072 resources (00:00.117)
+  Load hl7.fhir.uv.extensions#5.3.0 - 856 resources (00:00.791)
+  Load /work/cache/hl7.terminology.r4#7.4.0.tgz - 4180 resources (00:03.074)
+  Load hl7.terminology.r4#7.1.0 - 4072 resources (00:08.621)
+  Load /work/cache/hl7.fhir.uv.extensions.r4#5.3.0.tgz - 884 resources (00:00.461)
+  Load hl7.terminology.r4#7.0.0 - 4066 resources (00:09.674)
+  Load hl7.terminology.r4#5.0.0 - 4175 resources (00:10.197)
+  Load fhir.dicom#2022.4.20221006 - 1319 resources (00:02.781)
+  Load hl7.fhir.uv.ips#1.1.0 - 104 resources (00:00.023)
+  Load hl7.fhir.r4.examples#4.0.1 - 4584 resources (00:16.208)
+  Load hl7.fhir.uv.sdc#3.0.0 - 138 resources (00:00.067)
+  Load /work/cache/tw.gov.mohw.twcore#1.0.0.tgz - 322 resources (00:00.967)
+  Load /work/cache/tw.iii.ltc#1.1.0.tgz - 514 resources (00:05.394)
+  Package Summary: [hl7.fhir.r4.core#4.0.1, hl7.fhir.xver-extensions#0.1.0, hl7.terminology.r4#6.2.0, hl7.fhir.uv.extensions.r4#5.2.0, hl7.terminology#7.5.0, hl7.fhir.uv.extensions.r5#5.2.0, hl7.terminology.r5#7.1.0, hl7.fhir.uv.extensions#5.3.0, hl7.terminology.r4#7.4.0, hl7.terminology.r4#7.1.0, hl7.fhir.uv.extensions.r4#5.3.0, hl7.terminology.r4#7.0.0, hl7.terminology.r4#5.0.0, fhir.dicom#2022.4.20221006, hl7.fhir.uv.ips#1.1.0, hl7.fhir.r4.examples#4.0.1, hl7.fhir.uv.sdc#3.0.0, tw.gov.mohw.twcore#1.0.0, tw.iii.ltc#1.1.0]
+  Get set... 
+  ...go! (00:09.364)
+Cached new session. Cache size = 1
+Sources to validate: /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsActivityRecord.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAppointment.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentActivityNeed.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8Early.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdaptation.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdl.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdmissionHealth.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAssessmentSummary.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrs.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrsEmotion.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentCmai.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentDiseaseHistory.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEat10.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEmotionProblem.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallRisk.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallScreen.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFrailty.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentGds15.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentHealthHabit.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIadl.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIncontinence.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentMedicationSafety.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentOralHealth.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPain.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPhysicalFitness.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPressureInjuryRisk.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentQuestionnaire.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRehab.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentResponse.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRestraint.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSocialFunction.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpiritual.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpmsq.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSwallowFunction.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentUrinaryCatheterRemoval.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWheelchair.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWound.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAuditEvent.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsBarthelIndex.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCarePlan.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCareTeam.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCmsAssessment.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCoverage.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticObservation.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticReport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDocumentReference.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsEpisodeOfCare.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsGoal.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsHandoff.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsLocation.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationAdministration.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationRequest.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationStatement.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsNutritionOrder.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasure.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasureReport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOrganization.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPatient.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitioner.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitionerRole.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasure.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasureReport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsRelatedPerson.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSchedule.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsServiceRecord.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSlot.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTask.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTransport.json/work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsVitalSign.json
+Validating
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsActivityRecord.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-cms-level but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-disability-level but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-residence-status but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-service-type but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-welfare-status but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-language but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:23.746
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAppointment.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-supervisor but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.141
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentActivityNeed.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.121
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.087
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8Early.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.083
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdaptation.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.094
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdl.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.064
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdmissionHealth.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.067
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAssessmentSummary.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.079
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrs.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.068
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrsEmotion.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.065
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentCmai.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.062
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentDiseaseHistory.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.063
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEat10.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.057
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEmotionProblem.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.059
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallRisk.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.071
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallScreen.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.059
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFrailty.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.062
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentGds15.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.054
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentHealthHabit.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.055
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIadl.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.051
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIncontinence.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.051
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentMedicationSafety.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.055
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentOralHealth.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.054
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPain.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.054
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPhysicalFitness.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.056
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPressureInjuryRisk.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.050
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentQuestionnaire.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.056
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRehab.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.052
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentResponse.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.054
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRestraint.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSocialFunction.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.047
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpiritual.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpmsq.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.043
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSwallowFunction.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentUrinaryCatheterRemoval.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWheelchair.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWound.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.044
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAuditEvent.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsBarthelIndex.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCarePlan.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-episode but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.079
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCareTeam.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCmsAssessment.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.048
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCoverage.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticObservation.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.063
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticReport.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.063
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDocumentReference.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsEpisodeOfCare.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.043
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsGoal.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsHandoff.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.046
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsLocation.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.041
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationAdministration.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.058
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationRequest.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationStatement.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsNutritionOrder.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.041
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasure.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.042
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasureReport.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.054
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOrganization.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.038
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPatient.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-cms-level but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-disability-level but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-residence-status but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-service-type but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-welfare-status but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-language but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.055
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitioner.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.036
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitionerRole.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-supervisor but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.044
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasure.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.045
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasureReport.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.051
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsRelatedPerson.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSchedule.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.037
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsServiceRecord.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSlot.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.040
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTask.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-episode but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.053
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTransport.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-vehicle but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.044
+  Validate /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsVitalSign.json
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-care-setting but trying to go on
+Can't find Extension definition for https://fhir.ltcs-ng.tw/StructureDefinition/ext-tenant but trying to go on
+ 00:00.071
+Done. Times: Loading: 02:49.227, validation: 00:27.620 (#70). Memory = 1Gb
+
+Done. Times: Loading: 02:49.227, validation: 00:27.620 (#70). Max Memory = 6Gb

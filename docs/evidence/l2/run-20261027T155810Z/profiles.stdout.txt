@@ -1,0 +1,75 @@
+FHIR Validation tool Version 7.0.3 (Git# 28e9fac6d79d). Built 2026-10-21T16:46:58.228Z (5 days old)
+  Java:   17.0.20.1 from /opt/java/openjdk on amd64 (64bit). 7016MB available
+  Paths:  Current = /validator, Package Cache = /home/ubuntu/.fhir/packages
+  Params: /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsActivityRecord.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAppointment.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentActivityNeed.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAd8Early.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdaptation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdl.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAdmissionHealth.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentAssessmentSummary.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrs.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentBsrsEmotion.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentCmai.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentDiseaseHistory.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEat10.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentEmotionProblem.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallRisk.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFallScreen.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentFrailty.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentGds15.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentHealthHabit.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIadl.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentIncontinence.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentMedicationSafety.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentOralHealth.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPain.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPhysicalFitness.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentPressureInjuryRisk.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentQuestionnaire.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRehab.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentResponse.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentRestraint.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSocialFunction.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpiritual.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSpmsq.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentSwallowFunction.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentUrinaryCatheterRemoval.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWheelchair.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAssessmentWound.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsAuditEvent.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsBarthelIndex.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCarePlan.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCareTeam.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCmsAssessment.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsCoverage.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticObservation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDiagnosticReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsDocumentReference.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsEpisodeOfCare.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsGoal.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsHandoff.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsLocation.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationAdministration.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationRequest.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsMedicationStatement.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsNutritionOrder.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasure.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOperationalMeasureReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsOrganization.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPatient.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitioner.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsPractitionerRole.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasure.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsQualityMeasureReport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsRelatedPerson.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSchedule.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsServiceRecord.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsSlot.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTask.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsTransport.json /work/pkg/structuredefinitions/clinical/StructureDefinition-LtcsVitalSign.json -version 4.0.1 -tx n/a -ig /work/cache/hl7.terminology.r4#7.4.0.tgz -ig /work/cache/hl7.fhir.uv.extensions.r4#5.3.0.tgz -ig /work/cache/tw.gov.mohw.twcore#1.0.0.tgz -ig /work/cache/tw.iii.ltc#1.1.0.tgz -output /work/out/result-profiles.json
+  Locale: United States/US
+  Jurisdiction: United States of America
+Loading
+  Loading FHIR v4.0.1 from hl7.fhir.r4.core#4.0.1
+Installing hl7.fhir.xver-extensions#0.1.0 to the package cache
+  Fetching:
+Error fetching https://packages2.fhir.org/packages/hl7.fhir.xver-extensions: packages2.fhir.org
+Error fetching https://packages.fhir.org/hl7.fhir.xver-extensions: packages.fhir.org
+Unable to load validationEngine.
+org.hl7.fhir.exceptions.FHIRException: Error fetching package directly (https://fhir.org/packages/hl7.fhir.xver-extensions/0.1.0/package.tgz), or fetching package list for hl7.fhir.xver-extensions from https://fhir.org/packages/hl7.fhir.xver-extensions/package-list.json: Unable to fetch: fhir.org
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.fetchTheOldWay(FilesystemPackageCacheManager.java:874)
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.loadFromPackageServer(FilesystemPackageCacheManager.java:353)
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.loadPackage(FilesystemPackageCacheManager.java:747)
+	at org.hl7.fhir.validation.ValidationEngine.initContext(ValidationEngine.java:521)
+	at org.hl7.fhir.validation.ValidationEngine.loadCoreDefinitions(ValidationEngine.java:511)
+	at org.hl7.fhir.validation.ValidationEngine$ValidationEngineBuilder.fromSource(ValidationEngine.java:406)
+	at org.hl7.fhir.validation.service.ValidationService.buildValidationEngine(ValidationService.java:666)
+	at org.hl7.fhir.validation.service.ValidationService.getValidationEngineFromParameters(ValidationService.java:645)
+	at org.hl7.fhir.validation.service.ValidationService.initializeValidator(ValidationService.java:627)
+	at org.hl7.fhir.validation.service.ValidationService.initializeValidator(ValidationService.java:606)
+	at org.hl7.fhir.validation.cli.picocli.commands.ValidationEngineCommand.getValidationEngine(ValidationEngineCommand.java:111)
+	at org.hl7.fhir.validation.cli.picocli.commands.ValidationEngineCommand.call(ValidationEngineCommand.java:53)
+	at org.hl7.fhir.validation.cli.picocli.commands.ValidationEngineCommand.call(ValidationEngineCommand.java:19)
+	at picocli.CommandLine.executeUserObject(CommandLine.java:2031)
+	at picocli.CommandLine.access$1500(CommandLine.java:148)
+	at picocli.CommandLine$RunLast.executeUserObjectOfLastSubcommandWithSameParent(CommandLine.java:2469)
+	at picocli.CommandLine$RunLast.handle(CommandLine.java:2461)
+	at picocli.CommandLine$RunLast.handle(CommandLine.java:2423)
+	at picocli.CommandLine$AbstractParseResultHandler.execute(CommandLine.java:2277)
+	at picocli.CommandLine$RunLast.execute(CommandLine.java:2425)
+	at org.hl7.fhir.validation.cli.picocli.CLI.parseArgsAndExecuteCommand(CLI.java:68)
+	at org.hl7.fhir.validation.cli.ValidatorCli.main(ValidatorCli.java:98)
+Caused by: org.hl7.fhir.exceptions.FHIRException: Unable to fetch: fhir.org
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.fetchFromUrlSpecific(FilesystemPackageCacheManager.java:792)
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.fetchTheOldWay(FilesystemPackageCacheManager.java:872)
+	... 21 common frames omitted
+Caused by: java.net.UnknownHostException: fhir.org
+	at java.base/java.net.InetAddress$CachedAddresses.get(Unknown Source)
+	at java.base/java.net.InetAddress.getAllByName0(Unknown Source)
+	at java.base/java.net.InetAddress.getAllByName(Unknown Source)
+	at java.base/java.net.InetAddress.getAllByName(Unknown Source)
+	at okhttp3.Dns$Companion$DnsSystem.lookup(Dns.kt:50)
+	at org.hl7.fhir.utilities.http.okhttpimpl.NonPublicAddressRejectingDns.lookup(NonPublicAddressRejectingDns.java:33)
+	at okhttp3.internal.connection.RouteSelector.resetNextInetSocketAddress(RouteSelector.kt:170)
+	at okhttp3.internal.connection.RouteSelector.nextProxy(RouteSelector.kt:132)
+	at okhttp3.internal.connection.RouteSelector.next(RouteSelector.kt:70)
+	at okhttp3.internal.connection.RealRoutePlanner.planConnect$okhttp(RealRoutePlanner.kt:164)
+	at okhttp3.internal.connection.RealRoutePlanner.plan(RealRoutePlanner.kt:75)
+	at okhttp3.internal.connection.FastFallbackExchangeFinder.launchTcpConnect(FastFallbackExchangeFinder.kt:119)
+	at okhttp3.internal.connection.FastFallbackExchangeFinder.find(FastFallbackExchangeFinder.kt:62)
+	at okhttp3.internal.connection.RealCall.initExchange$okhttp(RealCall.kt:298)
+	at okhttp3.internal.connection.ConnectInterceptor.intercept(ConnectInterceptor.kt:32)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:126)
+	at okhttp3.internal.cache.CacheInterceptor.intercept(CacheInterceptor.kt:101)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:126)
+	at okhttp3.internal.http.BridgeInterceptor.intercept(BridgeInterceptor.kt:85)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:126)
+	at okhttp3.internal.http.RetryAndFollowUpInterceptor.intercept(RetryAndFollowUpInterceptor.kt:74)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:126)
+	at org.hl7.fhir.utilities.http.okhttpimpl.RetryInterceptor.intercept(RetryInterceptor.java:63)
+	at okhttp3.internal.http.RealInterceptorChain.proceed(RealInterceptorChain.kt:126)
+	at okhttp3.internal.connection.RealCall.getResponseWithInterceptorChain$okhttp(RealCall.kt:226)
+	at okhttp3.internal.connection.RealCall.execute(RealCall.kt:178)
+	at org.hl7.fhir.utilities.http.ManagedHTTPClient.execute(ManagedHTTPClient.java:270)
+	at org.hl7.fhir.utilities.http.ManagedHTTPClient.get(ManagedHTTPClient.java:184)
+	at org.hl7.fhir.utilities.http.ManagedHTTPClient.get(ManagedHTTPClient.java:180)
+	at org.hl7.fhir.utilities.http.ManagedWebAccessor.get(ManagedWebAccessor.java:63)
+	at org.hl7.fhir.utilities.http.ManagedWebAccessor.get(ManagedWebAccessor.java:56)
+	at org.hl7.fhir.utilities.http.ManagedWebAccess.get(ManagedWebAccess.java:192)
+	at org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager.fetchFromUrlSpecific(FilesystemPackageCacheManager.java:785)
+	... 22 common frames omitted

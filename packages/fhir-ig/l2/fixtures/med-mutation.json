@@ -1,6 +1,6 @@
 {
-  "_fixtureIntent": "MUTATION：status 改為 R4 medication-statement-status 以外的值(bogus)→ 官方 validator required-binding 應報 error、exit 非 0。其餘欄位合法，確保錯誤唯一歸因於 status 突變。",
   "resourceType": "MedicationStatement",
+  "id": "l2-mutation-bad-status",
   "meta": { "profile": ["https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationStatement"] },
   "status": "bogus",
   "medicationCodeableConcept": { "text": "黃藥水 0.2%" },

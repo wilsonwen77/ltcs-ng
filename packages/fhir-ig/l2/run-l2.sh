@@ -41,18 +41,24 @@ fi
 got_jar="$(docker run --rm --network none --entrypoint sh "$IMAGE" -c 'sha256sum /validator/validator_cli.jar | cut -d" " -f1' 2>/dev/null || true)"
 [[ "$got_jar" == "$JAR_EXPECT" ]] || status_unknown "jar sha256 不符：got=$got_jar expect=$JAR_EXPECT"
 
-# 3) 組 -ig 參數（每個釘版 tgz）＋ 離線旗標
-IG_ARGS=""; for key in "${NEED[@]}"; do IG_ARGS="$IG_ARGS -ig /work/cache/$key.tgz"; done
-COMMON="-version 4.0.1 -tx n/a $IG_ARGS"   # -tx n/a：離線、不連 terminology server（限制見 README）
-# 藥品實例(fixture)驗證另需載入我方 clinical profile/extension，meta.profile 才解得出：
-OUR_IG="-ig /work/pkg/structuredefinitions/clinical -ig /work/pkg/structuredefinitions/clinical/extensions"
+# 3) 離線 package cache：validator 以 -version 載 R4 core 時會去 package server 抓，
+#    故須把 5 套件解壓成 ~/.fhir/packages 佈局掛入（容器 HOME=/home/ubuntu），核心即從 cache 載、不連網。
+PKGCACHE="$HERE/pkgcache"
+[[ -d "$PKGCACHE/hl7.fhir.r4.core#4.0.1/package" ]] || status_unknown "pkgcache 未建（先跑 provision-cache.sh 或解壓 cache/*.tgz 到 pkgcache/<id>/package）"
+# -ig：core 由 -version 自 cache 載，其餘 4 套件以 tgz 掛為 IG（依賴亦自 cache 解析）
+IG_ARGS=""; for key in "${NEED[@]}"; do [[ "$key" == hl7.fhir.r4.core#* ]] && continue; IG_ARGS="$IG_ARGS -ig /work/cache/$key.tgz"; done
+# 我方完整 IG context：含 vendor-custom-flag(structuredefinitions/ 根)、Basic 欄位 ext、clinical profile/ext、output 的 CS/VS，
+# 否則 SD 上掛的 meta-extension(vendor-custom-flag) 與我方碼表解不出 → 誤報 error。驗證目標同時在 -ig 中，validator 依 canonical 去重。
+OUR_IG="-ig /work/pkg/structuredefinitions -ig /work/pkg/structuredefinitions/extensions -ig /work/pkg/structuredefinitions/clinical -ig /work/pkg/structuredefinitions/clinical/extensions -ig /work/pkg/output"
+COMMON="-version 4.0.1 -tx n/a $IG_ARGS $OUR_IG"   # -tx n/a：離線、不連 terminology server（限制見 README）
+CACHE_MOUNT="-v $PKGCACHE:/home/ubuntu/.fhir/packages"
 
 # 4) 離線驗證（--network none、非 root），輸出 raw
 run_validator() { # $1=label  $2=sources(容器內路徑, 空白分隔)  $3=outfile  $4=extra-ig(選)
   local label="$1" sources="$2" outfile="$3" extra="${4:-}"
   echo "[l2] validating $label ..."
   docker run --rm --network none --user "$RUN_UID:$RUN_UID" \
-    -v "$PKG_ROOT":/work/pkg:ro -v "$CACHE_DIR":/work/cache:ro -v "$OUT_DIR":/work/out \
+    -v "$PKG_ROOT":/work/pkg:ro -v "$CACHE_DIR":/work/cache:ro -v "$OUT_DIR":/work/out $CACHE_MOUNT \
     --entrypoint sh "$IMAGE" -c \
     "java -jar /validator/validator_cli.jar $sources $COMMON $extra -output /work/out/$outfile.json" \
     > "$OUT_DIR/$label.stdout.txt" 2> "$OUT_DIR/$label.stderr.txt"
@@ -66,28 +72,32 @@ run_validator extensions "/work/pkg/structuredefinitions/clinical/extensions/Str
 run_validator drug-cs-vs "/work/pkg/output/CodeSystem-NHIDrugCode.json /work/pkg/output/CodeSystem-TFDALicense.json /work/pkg/output/ValueSet-MedicationCode.json" result-drug-term
 for fx in allow deny mutation; do
   [[ -f "$HERE/fixtures/med-$fx.json" ]] && cp "$HERE/fixtures/med-$fx.json" "$PKG_ROOT/output/.l2-fx-med-$fx.json" 2>/dev/null
-  run_validator "drug-$fx" "/work/pkg/output/.l2-fx-med-$fx.json" "result-drug-$fx" "$OUR_IG"
+  run_validator "drug-$fx" "/work/pkg/output/.l2-fx-med-$fx.json" "result-drug-$fx"
   rm -f "$PKG_ROOT/output/.l2-fx-med-$fx.json" 2>/dev/null
 done
 set -e
 
-# 5) 彙整（誠實：exit 0 才算該批 fresh 通過；allow 期望 0、deny/mutation 期望非 0）
-P_EXIT="$(cat "$OUT_DIR/profiles.exitcode")"; X_EXIT="$(cat "$OUT_DIR/extensions.exitcode")"
-A_EXIT="$(cat "$OUT_DIR/drug-allow.exitcode" 2>/dev/null || echo NA)"
-D_EXIT="$(cat "$OUT_DIR/drug-deny.exitcode" 2>/dev/null || echo NA)"
-M_EXIT="$(cat "$OUT_DIR/drug-mutation.exitcode" 2>/dev/null || echo NA)"
-{
-  echo "{"
-  echo "  \"status\": \"fresh-run\","
-  echo "  \"at\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\","
-  echo "  \"validator\": \"7.0.3\", \"jarSha256\": \"$JAR_EXPECT\","
-  echo "  \"network\": \"none\", \"runUid\": \"$RUN_UID\","
-  echo "  \"profilesExit\": $P_EXIT, \"extensionsExit\": $X_EXIT,"
-  echo "  \"drugAllowExit\": \"$A_EXIT\", \"drugDenyExit\": \"$D_EXIT\", \"drugMutationExit\": \"$M_EXIT\","
-  echo "  \"pass\": $([[ "$P_EXIT" == 0 && "$X_EXIT" == 0 ]] && echo true || echo false),"
-  echo "  \"rawOutputs\": \"$OUT_DIR\""
-  echo "}"
-} > "$OUT_DIR/status.json"
+# 5) 彙整（誠實：**解析 result JSON 的 error 數**，不信多檔批次的 process exit code——
+#    官方 validator 多檔批次即使有內容 error 仍可能 exit 0，只看 exit 會假綠。）
+#    判定：profiles/extensions/drug-term/drug-allow 期望 errors=0；drug-deny/drug-mutation 期望 errors>0（故意違規被擋）。
+node -e '
+const fs=require("fs"),dir=process.argv[1];
+function errs(f){const fp=dir+"/"+f;if(!fs.existsSync(fp))return null;const j=JSON.parse(fs.readFileSync(fp,"utf8"));
+  const cnt=iss=>(iss||[]).filter(i=>["error","fatal"].includes((i.severity||"").toLowerCase())).length;
+  if(j.resourceType==="Bundle"){let e=0,n=0;for(const en of j.entry||[]){const o=en.resource;if(o&&o.resourceType==="OperationOutcome"){n++;e+=cnt(o.issue);}}return{files:n,errors:e};}
+  if(j.resourceType==="OperationOutcome")return{files:1,errors:cnt(j.issue)};return{files:0,errors:0};}
+const P=errs("result-profiles.json"),X=errs("result-extensions.json"),T=errs("result-drug-term.json"),
+      A=errs("result-drug-allow.json"),D=errs("result-drug-deny.json"),M=errs("result-drug-mutation.json");
+const pass = P&&X&&A&&D&&M && P.errors===0 && X.errors===0 && (T?T.errors===0:true) && A.errors===0 && D.errors>0 && M.errors>0;
+const out={status:"fresh-run",at:new Date().toISOString(),validator:"7.0.3",jarSha256:process.argv[2],
+  network:"none",runUid:process.argv[3],verdictBasis:"parsed result JSON error counts (NOT process exit code)",
+  profiles:P,extensions:X,drugTerm:T,drugAllow:A,drugDeny:D,drugMutation:M,
+  pass:!!pass, rawOutputs:dir};
+fs.writeFileSync(dir+"/status.json",JSON.stringify(out,null,2));
+console.log("[l2] parsed verdict: pass="+pass+" profiles.errors="+(P&&P.errors)+" extensions.errors="+(X&&X.errors)+" deny.errors="+(D&&D.errors)+" mutation.errors="+(M&&M.errors));
+process.exit(pass?0:1);
+' "$OUT_DIR" "$JAR_EXPECT" "$RUN_UID"
+L2_PASS=$?
 cat "$OUT_DIR/status.json"
 echo "[l2] done. raw evidence in $OUT_DIR"
-[[ "$P_EXIT" == 0 && "$X_EXIT" == 0 ]] || { echo "[l2] 非全綠：見 result-*.json" >&2; exit 1; }
+[[ "$L2_PASS" == 0 ]] || { echo "[l2] 非全綠或故意違規未被擋：見 result-*.json / status.json" >&2; exit 1; }
