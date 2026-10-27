@@ -162,4 +162,59 @@ describe('MedicationStatement conditional create endpoint', () => {
       .set({ Authorization: `Bearer ${scoped}` }).send(body('pat-B1'));
     expect(other.status).toBe(403);
   });
+
+  // ── 功能②：列個案現有 active MedicationStatement（唯讀）──
+  const list = (patientId = 'pat-A1', scope = 'user/Patient.r user/MedicationStatement.r', extraHeaders: Record<string, string> = {}) =>
+    request(app.getHttpServer())
+      .get(`/medication/statements/active?patientId=${encodeURIComponent(patientId)}`)
+      .set({ Authorization: `Bearer ${token(scope)}`, ...extraHeaders });
+
+  it('🔴 allow：列個案 active 用藥（唯讀）＋ ETag 命中回 304', async () => {
+    await submit(); // 先建一筆 active（pat-A1）
+    const r1 = await list();
+    expect(r1.status).toBe(200);
+    expect(r1.body.patientId).toBe('pat-A1');
+    expect(r1.body.total).toBe(1);
+    expect(r1.body.entries[0].resourceType).toBe('MedicationStatement');
+    expect(r1.body.entries[0].status).toBe('active');
+    expect(r1.body.entries[0].subject.reference).toBe('Patient/pat-A1');
+    const etag = r1.headers.etag as string;
+    expect(etag).toBeTruthy();
+    const r2 = await list('pat-A1', undefined, { 'If-None-Match': etag });
+    expect(r2.status).toBe(304);
+  });
+
+  it('allow：無 active 用藥的個案 → 200 空清單', async () => {
+    const r = await list('pat-A1'); // 本測試未建任何用藥（beforeEach 新 store）
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(0);
+    expect(r.body.entries).toHaveLength(0);
+  });
+
+  it('🔴 deny：缺 MedicationStatement.r 讀 scope → 403', async () => {
+    expect((await list('pat-A1', 'user/Patient.r')).status).toBe(403);
+    expect((await list('pat-A1', 'user/MedicationStatement.r')).status).toBe(403); // 缺 Patient.r 亦拒
+  });
+
+  it('🔴 deny(dependency/隔離)：patient-scope 可列本人、列他病人 → 403；跨租戶病人 → 403', async () => {
+    const scoped = mintToken({
+      tenant: TENANT_A, role: 'family', patient: 'pat-A1',
+      overrides: { scope: 'patient/Patient.r patient/MedicationStatement.r' },
+    });
+    const own = await request(app.getHttpServer()).get('/medication/statements/active?patientId=pat-A1')
+      .set({ Authorization: `Bearer ${scoped}` });
+    expect(own.status).toBe(200);
+    // 同租戶他病人(patient-scope 綁 pat-A1) → patientId≠launch explicit 擋 CROSS_PATIENT。
+    const otherSame = await request(app.getHttpServer()).get('/medication/statements/active?patientId=pat-A2')
+      .set({ Authorization: `Bearer ${scoped}` });
+    expect(otherSame.status).toBe(403);
+    // 跨租戶病人(pat-B1 屬 tenant-B)＋patient-scope → 同樣 patientId≠launch 擋。
+    const crossTenant = await request(app.getHttpServer()).get('/medication/statements/active?patientId=pat-B1')
+      .set({ Authorization: `Bearer ${scoped}` });
+    expect(crossTenant.status).toBe(403);
+  });
+
+  it('🔴 deny：非法 patientId（路徑穿越）→ 400', async () => {
+    expect((await list('../pat-A1')).status).toBe(400);
+  });
 });
