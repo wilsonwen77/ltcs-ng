@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { SmartContext } from '../auth/smart-context';
 import { hasPatientScope } from '../auth/scope';
@@ -7,6 +7,13 @@ import { DeidentificationService } from '../deid/deidentification.service';
 import { assertAssessmentValueInRange } from '../assessment/assessment-validation';
 import { assertSafeReferences } from './reference-validation';
 import { assertReportNoMoney } from './report-validation';
+import { MedicationMasterService } from '../medication/medication-master.service';
+import { NHI_DRUG_CODE_SYSTEM } from '../medication/medication.contract';
+
+const LEGACY_NHI_SYSTEMS = new Set([
+  'https://nhi.gov.tw/CodeSystem/DrugCode',
+  'https://ltcs-ng.tw/fhir/CodeSystem/NHIDrugCode',
+]);
 
 /**
  * 寫入前處理管線 (FhirController 與 ClaimsController 共用，單一真相)：
@@ -18,6 +25,7 @@ export class WritePipelineService {
   constructor(
     private readonly tenantAuthz: TenantAuthzService,
     private readonly deid: DeidentificationService,
+    private readonly medicationMaster: MedicationMasterService,
   ) {}
 
   prepare(ctx: SmartContext, body: FhirResource): FhirResource {
@@ -28,6 +36,7 @@ export class WritePipelineService {
     assertAssessmentValueInRange(body);
     // 🔴 紅線：統計報表(Measure/MeasureReport)不得含金額(請款/給付屬紅線)。非報表型別 no-op。
     assertReportNoMoney(body);
+    this.assertMedicationCodes(body);
     const deidentified = this.deid.deidentify(body);
     const stamped = this.tenantAuthz.stampWriteTenant(deidentified, ctx.tenant);
     if (hasPatientScope(ctx.scopes)) {
@@ -37,5 +46,68 @@ export class WritePipelineService {
       this.tenantAuthz.enforcePatientScope(stamped, ctx.patient);
     }
     return stamped;
+  }
+
+  /**
+   * 客戶端的 source/live 標記不可信。任何正式 FHIR 用藥 coding 都由伺服器以本地主檔複驗；
+   * 只擋宣稱為健保碼的 coding，既有純文字用藥紀錄仍可保存。
+   */
+  private assertMedicationCodes(root: FhirResource): void {
+    const visit = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) {
+        node.forEach(visit);
+        return;
+      }
+      const object = node as Record<string, unknown>;
+      if (object.resourceType === 'CodeSystem' && object.url === NHI_DRUG_CODE_SYSTEM) {
+        throw new BadRequestException({
+          code: 'LTCS-MED-400-NHI-CODESYSTEM-RESERVED',
+          message: '健保藥品 CodeSystem 為受控術語資產，不得經泛用 FHIR 寫入路由建立或覆寫',
+        });
+      }
+      // 不使用資源型別白名單：FHIR 可在 MedicationDispense、Bundle、contained 等多處攜帶 Coding，
+      // Identifier 也可能以 system+value 宣稱為健保碼。任何位置只要使用 canonical 就必須複驗。
+      this.validateClaimedNhiCode(object);
+      Object.values(object).forEach(visit);
+    };
+    visit(root);
+  }
+
+  private validateClaimedNhiCode(candidate: Record<string, unknown>): void {
+    const system = typeof candidate.system === 'string' ? candidate.system : '';
+    if (LEGACY_NHI_SYSTEMS.has(system)) {
+      throw new BadRequestException({
+        code: 'LTCS-MED-400-NHI-SYSTEM-MISMATCH',
+        message: `健保藥品碼只能使用 ${NHI_DRUG_CODE_SYSTEM}`,
+      });
+    }
+    if (system !== NHI_DRUG_CODE_SYSTEM) return;
+    const hasOwn = (key: string): boolean => Object.prototype.hasOwnProperty.call(candidate, key);
+    const claimedCodes: unknown[] = [];
+    if (hasOwn('code')) claimedCodes.push(candidate.code);
+    else if (hasOwn('value')) claimedCodes.push(candidate.value);
+    // ValueSet.compose.include 可合法只寫 system 表示整套碼；若列 concept 才逐碼複驗。
+    if (Array.isArray(candidate.concept)) {
+      for (const concept of candidate.concept) {
+        if (concept && typeof concept === 'object') claimedCodes.push((concept as Record<string, unknown>).code);
+      }
+    }
+    if (claimedCodes.length === 0) return;
+    if (!this.medicationMaster.isReady()) {
+      throw new ServiceUnavailableException({
+        code: 'LTCS-MED-503-MASTER-UNAVAILABLE',
+        message: '藥品主檔尚未就緒，拒絕寫入健保藥品碼',
+      });
+    }
+    for (const rawCode of claimedCodes) {
+      const code = typeof rawCode === 'string' ? rawCode.trim() : '';
+      if (!code || !this.medicationMaster.getByCode(code)) {
+        throw new BadRequestException({
+          code: 'LTCS-MED-400-UNKNOWN-NHI-CODE',
+          message: '健保藥品碼不存在或目前未生效',
+        });
+      }
+    }
   }
 }

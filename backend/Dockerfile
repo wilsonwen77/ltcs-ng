@@ -46,6 +46,7 @@ FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
+ENV DRUG_MASTER_PATH=/app/data/drug-master/master.ndjson
 COPY --from=proddeps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
@@ -54,4 +55,5 @@ EXPOSE 3001
 # healthcheck 打公開 /health (HealthController 無 SmartAuthGuard，無需授權)
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:'+(process.env.PORT||3001)+'/health',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"
-CMD ["node", "dist/main.js"]
+# 用藥 API 已進正式路由後，主檔是啟動必要條件；缺檔不得產生「容器活著但永遠 503」的假健康狀態。
+CMD ["sh", "-c", "test -s \"$DRUG_MASTER_PATH\" || { echo '[startup] FATAL: medication master missing or empty' >&2; exit 1; }; exec node dist/main.js"]
