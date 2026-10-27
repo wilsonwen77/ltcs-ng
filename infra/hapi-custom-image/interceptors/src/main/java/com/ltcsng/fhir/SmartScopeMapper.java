@@ -10,6 +10,7 @@ import ca.uhn.fhir.rest.server.interceptor.auth.RuleBuilder;
 import com.nimbusds.jwt.JWTClaimsSet;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.IdType;
+import org.hl7.fhir.r4.model.CodeSystem;
 
 import java.util.List;
 import java.util.regex.Matcher;
@@ -62,12 +63,22 @@ public class SmartScopeMapper {
         return out;
     }
 
+    static boolean isTerminologyAdmin(JWTClaimsSet claims) {
+        try {
+            Object value = claims.getClaim("ltcsng_terminology_admin");
+            return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public List<IAuthRule> map(JWTClaimsSet claims) {
         IAuthRuleBuilder rb = new RuleBuilder();
         rb = rb.allow("smart-metadata").metadata().andThen();
 
         String patientId = str(claims, "patient");
         boolean readGranted = false;
+        boolean terminologyReadGranted = false;
         boolean txnAllowed = false;   // 有任一資源 scope 才放行 transaction（空 scope token 不得交易）
 
         for (String scope : safeScope(claims).split("\\s+")) {
@@ -106,6 +117,7 @@ public class SmartScopeMapper {
             if (read) {
                 rb = applyRule(rb, "r:" + scope, Verb.READ, res, cls, patientCtx, patientId);
                 readGranted = true;
+                if (res.equals("*") || res.equals("CodeSystem")) terminologyReadGranted = true;
                 txnAllowed = true;
             }
             if (write) {
@@ -125,12 +137,28 @@ public class SmartScopeMapper {
             rb = rb.allow("admin-op-" + op).operation().named(op).onServer().andAllowAllResponses().andThen();
         }
 
+        // 國家術語為 HAPI 不可分區的全域資產；只有專用 claim 可在 DEFAULT partition 維護。
+        if (isTerminologyAdmin(claims)) {
+            String managed = "CodeSystem/" + LtcsngAuthorizationInterceptor.MANAGED_TERMINOLOGY_ID;
+            rb = rb.allow("terminology-admin-read").read().instance(managed).andThen();
+            rb = rb.allow("terminology-admin-write").write().instance(managed).andThen();
+            rb = rb.allow("terminology-admin-delete").delete().instance(managed).andThen();
+            rb = rb.allow("terminology-admin-validate-code").operation().named("validate-code").onType(CodeSystem.class)
+                    .andAllowAllResponses().andThen();
+        }
+
         // Gate6 Bulk $export：有 read scope 即可匯出，但 **非 ADMIN_OPS → 攔截器租戶檢查照常生效**
         // → A token 僅能 /tenant-A/$export（B→A 仍 403）；HAPI partition 再把輸出限於該 partition。高風險 egress 的租戶綁定由此雙層達成。
         if (readGranted) {
             rb = rb.allow("bulk-export-server").operation().named("export").onServer().andAllowAllResponses().andThen();
             rb = rb.allow("bulk-export-poll").operation().named("export-poll-status").onServer().andAllowAllResponses().andThen();
             rb = rb.allow("bulk-export-type").operation().named("export").onAnyType().andAllowAllResponses().andThen();
+        }
+
+        // CodeSystem $validate-code 是唯讀 terminology operation；只有 CodeSystem 或 wildcard read scope 可用。
+        if (terminologyReadGranted) {
+            rb = rb.allow("terminology-validate-code").operation().named("validate-code").onType(CodeSystem.class)
+                    .andAllowAllResponses().andThen();
         }
 
         // FHIR transaction/batch：HAPI 唯一授權形式＝withAnyOperation().andApplyNormalRules()。

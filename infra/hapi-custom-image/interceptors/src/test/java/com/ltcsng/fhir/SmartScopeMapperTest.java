@@ -45,7 +45,21 @@ class SmartScopeMapperTest {
 
     @Test
     void wildcardStar_9rules() {
-        assertEquals(9, rules("user/*.*"), "metadata + read + write + delete + export(3) + transaction + denyAll");
+        assertEquals(10, rules("user/*.*"), "metadata + read + write + delete + export(3) + validate-code + transaction + denyAll");
+    }
+
+    @Test
+    void codeSystemRead_grantsValidateCodeOperation() {
+        List<IAuthRule> r = m.map(new JWTClaimsSet.Builder().claim("scope", "user/CodeSystem.read").build());
+        assertTrue(r.stream().anyMatch(x -> "terminology-validate-code".equals(x.getName())),
+                "CodeSystem read scope must allow the read-only $validate-code operation");
+    }
+
+    @Test
+    void unrelatedRead_doesNotGrantValidateCodeOperation() {
+        List<IAuthRule> r = m.map(new JWTClaimsSet.Builder().claim("scope", "user/Patient.read").build());
+        assertFalse(r.stream().anyMatch(x -> "terminology-validate-code".equals(x.getName())),
+                "unrelated read scope must not gain terminology operation access");
     }
 
     @Test
@@ -70,7 +84,7 @@ class SmartScopeMapperTest {
         // metadata + read + write + export(3) + transaction + denyAll = 8（無 delete）。
         List<IAuthRule> r = m.map(new JWTClaimsSet.Builder()
                 .claim("scope", "patient/*.*").claim("patient", "X").build());
-        assertEquals(8, r.size(), "patient-scope 無 delete 規則");
+        assertEquals(9, r.size(), "patient-scope 無 delete 規則，但 wildcard read 可執行 validate-code");
         assertFalse(r.stream().anyMatch(x -> x.getName() != null && x.getName().startsWith("d:")),
                 "patient-scope 不得產生 delete 規則");
     }
@@ -102,7 +116,7 @@ class SmartScopeMapperTest {
     void systemScopeAlone_noAdminOps_9rules() {
         // Codex M-7：system scope 本身不授權任何 admin op（需 ltcsng_admin claim）。
         // 含 read → metadata+read+write+delete+export(3)+transaction+denyAll=9；無 reindex 等 admin op。
-        assertEquals(9, rules("system/*.*"), "system scope 含 export+transaction 但不得取得 admin operation");
+        assertEquals(10, rules("system/*.*"), "system scope 含 export+validate-code+transaction 但不得取得 admin operation");
     }
 
     @Test
@@ -125,5 +139,15 @@ class SmartScopeMapperTest {
         // ltcsng_admin claim 僅取白名單內、濾掉無效 op
         assertEquals(java.util.Set.of("reindex"),
                 SmartScopeMapper.adminOps(new JWTClaimsSet.Builder().claim("ltcsng_admin", "reindex bogus-op partition-management-delete-partition").build()));
+    }
+
+    @Test
+    void terminologyAdminClaim_grantsOnlyCodeSystemMaintenanceRules() {
+        List<IAuthRule> r = m.map(new JWTClaimsSet.Builder().claim("ltcsng_terminology_admin", true).build());
+        assertTrue(r.stream().anyMatch(x -> "terminology-admin-read".equals(x.getName())));
+        assertTrue(r.stream().anyMatch(x -> "terminology-admin-write".equals(x.getName())));
+        assertTrue(r.stream().anyMatch(x -> "terminology-admin-delete".equals(x.getName())));
+        assertTrue(r.stream().anyMatch(x -> "terminology-admin-validate-code".equals(x.getName())));
+        assertEquals(6, r.size(), "metadata + CodeSystem read/write/delete/validate-code + denyAll");
     }
 }

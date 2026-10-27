@@ -14,6 +14,7 @@ import ca.uhn.fhir.rest.server.interceptor.auth.IAuthRule;
 import ca.uhn.fhir.rest.server.interceptor.auth.RuleBuilder;
 import com.nimbusds.jwt.JWTClaimsSet;
 import org.hl7.fhir.instance.model.api.IBaseResource;
+import org.hl7.fhir.r4.model.CodeSystem;
 
 import java.util.List;
 
@@ -44,6 +45,9 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     private final TenantProvenanceGuard tenantGuard = new TenantProvenanceGuard();
     /** RequestDetails.userData key：patient-scope 的 launch patient 裸 id（buildRuleList 存、storage hook 讀）。 */
     static final String UD_LAUNCH_PATIENT = "ltcsng.patientScope.launchPatient";
+    static final String UD_TERMINOLOGY_ADMIN = "ltcsng.terminologyAdmin";
+    static final String MANAGED_TERMINOLOGY_ID = "ltcs-NHIDrugCode";
+    static final String MANAGED_TERMINOLOGY_CANONICAL = "https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode";
 
     /** 正式：no-arg，從環境載入設定。 */
     public LtcsngAuthorizationInterceptor() {
@@ -96,9 +100,17 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
                 && SmartScopeMapper.adminOps(claims).contains(stripDollar(theRequestDetails.getOperation()));
         String tokenTenant = extractTenant(claims);
         String requestTenant = theRequestDetails.getTenantId();
-        if (!isMetadata && !adminServerOp && !isTenantAllowed(tokenTenant, requestTenant)) {
+        boolean defaultPartition = isDefaultPartition(requestTenant);
+        boolean terminologyAdmin = defaultPartition && SmartScopeMapper.isTerminologyAdmin(claims)
+                && "CodeSystem".equals(theRequestDetails.getResourceName());
+        boolean sharedTerminologyRead = defaultPartition && isSharedTerminologyRead(theRequestDetails);
+        if (!isMetadata && !adminServerOp && !terminologyAdmin && !sharedTerminologyRead
+                && !isTenantAllowed(tokenTenant, requestTenant)) {
             throw new ForbiddenOperationException(
                     "跨租戶拒絕: token.tenant=" + tokenTenant + " request.tenant=" + requestTenant);
+        }
+        if (terminologyAdmin && theRequestDetails.getUserData() != null) {
+            theRequestDetails.getUserData().put(UD_TERMINOLOGY_ADMIN, Boolean.TRUE);
         }
 
         // Gate5 §7：若為 patient-scope（含任一 patient/ scope）且有 launch patient，記入 userData 供 storage hook 深掃。
@@ -150,12 +162,14 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     // transaction/batch Bundle 內每筆寫入 entry 落地前各自觸發；偽造他租戶 tag／無 tag／多 tag → 403（零落地）。
     @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_CREATED)
     public void tenantGuardPreCreate(IBaseResource theResource, RequestDetails theRequestDetails) {
+        if (isTerminologyAdminRequest(theResource, theRequestDetails)) return;
         tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
     }
 
     @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_UPDATED)
     public void tenantGuardPreUpdate(IBaseResource theOldResource, IBaseResource theResource,
                                      RequestDetails theRequestDetails) {
+        if (isTerminologyAdminRequest(theResource, theRequestDetails)) return;
         tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
     }
 
@@ -163,6 +177,7 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     // 其租戶≠請求租戶 → 403（partition 之上的縱深）。theResource 為 null（按 id 刪未載入）時 guard 自然略過。
     @Hook(Pointcut.STORAGE_PRESTORAGE_RESOURCE_DELETED)
     public void tenantGuardPreDelete(IBaseResource theResource, RequestDetails theRequestDetails) {
+        if (isTerminologyAdminRequest(theResource, theRequestDetails)) return;
         tenantGuard.assertTenant(theResource, theRequestDetails == null ? null : theRequestDetails.getTenantId());
     }
 
@@ -181,6 +196,42 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
         if (rd == null || rd.getUserData() == null) return null;
         Object v = rd.getUserData().get(UD_LAUNCH_PATIENT);
         return v == null ? null : String.valueOf(v);
+    }
+
+    private static boolean isTerminologyAdminRequest(IBaseResource resource, RequestDetails rd) {
+        boolean verifiedAdmin = rd != null && rd.getUserData() != null
+                && Boolean.TRUE.equals(rd.getUserData().get(UD_TERMINOLOGY_ADMIN));
+        if (!verifiedAdmin) return false;
+        if (!isDefaultPartition(rd.getTenantId()) || !"CodeSystem".equals(rd.getResourceName())) {
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 僅可維護 DEFAULT 的指定健保碼表");
+        }
+        if (resource == null) {
+            if (rd.getId() != null && MANAGED_TERMINOLOGY_ID.equals(rd.getId().getIdPart())) return true;
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin DELETE 缺指定健保碼表 id");
+        }
+        if (!(resource instanceof CodeSystem)) {
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 僅可維護 CodeSystem");
+        }
+        CodeSystem codeSystem = (CodeSystem) resource;
+        if (!MANAGED_TERMINOLOGY_ID.equals(codeSystem.getIdElement().getIdPart())
+                || !MANAGED_TERMINOLOGY_CANONICAL.equals(codeSystem.getUrl())) {
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 不得維護其他 CodeSystem");
+        }
+        return true;
+    }
+
+    /** URL-based partition 的全域資產只接受 HAPI DEFAULT；測試/內部表示可能為 null，空字串 fail-closed。 */
+    static boolean isDefaultPartition(String requestTenant) {
+        return requestTenant == null || "DEFAULT".equals(requestTenant);
+    }
+
+    static boolean isSharedTerminologyRead(RequestDetails rd) {
+        if (rd == null || !"CodeSystem".equals(rd.getResourceName())) return false;
+        RestOperationTypeEnum op = rd.getRestOperationType();
+        if (op == RestOperationTypeEnum.READ || op == RestOperationTypeEnum.VREAD
+                || op == RestOperationTypeEnum.SEARCH_TYPE || op == RestOperationTypeEnum.HISTORY_TYPE) return true;
+        return op == RestOperationTypeEnum.EXTENDED_OPERATION_TYPE
+                && "validate-code".equals(stripDollar(rd.getOperation()));
     }
 
     String extractTenant(JWTClaimsSet claims) {

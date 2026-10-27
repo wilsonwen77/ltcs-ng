@@ -7,12 +7,17 @@ import ca.uhn.fhir.rest.server.exceptions.ForbiddenOperationException;
 import ca.uhn.fhir.rest.server.interceptor.auth.IAuthRule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.hl7.fhir.r4.model.CodeSystem;
+import org.hl7.fhir.r4.model.IdType;
 
 import java.util.List;
+import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -117,5 +122,86 @@ class LtcsngAuthorizationInterceptorTest {
         when(rd.getHeader("Authorization")).thenReturn("Bearer " + tok);
         when(rd.getTenantId()).thenReturn("tenant-A");
         assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(rd));
+    }
+
+    @Test
+    void tenantUser_canReadGlobalCodeSystem_butCannotWriteIt() throws Exception {
+        String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.read").claim("tenant", "tenant-A").build());
+        RequestDetails read = req("Bearer " + tok, RestOperationTypeEnum.READ, null);
+        when(read.getResourceName()).thenReturn("CodeSystem");
+        assertFalse(itc.buildRuleList(read).isEmpty());
+
+        String writeTok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.write").claim("tenant", "tenant-A").build());
+        RequestDetails write = req("Bearer " + writeTok, RestOperationTypeEnum.UPDATE, null);
+        when(write.getResourceName()).thenReturn("CodeSystem");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(write));
+    }
+
+    @Test
+    void terminologyAdmin_canMaintainOnlyGlobalCodeSystem() throws Exception {
+        String tok = t.sign(TestJwt.base().claim("ltcsng_terminology_admin", true).build());
+        RequestDetails codeSystem = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, null);
+        when(codeSystem.getResourceName()).thenReturn("CodeSystem");
+        when(codeSystem.getUserData()).thenReturn(new HashMap<>());
+        List<IAuthRule> rules = itc.buildRuleList(codeSystem);
+        assertTrue(rules.stream().anyMatch(x -> "terminology-admin-write".equals(x.getName())));
+        CodeSystem managed = new CodeSystem();
+        managed.setId("CodeSystem/ltcs-NHIDrugCode");
+        managed.setUrl("https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode");
+        assertDoesNotThrow(() -> itc.tenantGuardPreCreate(managed, codeSystem),
+                "global CodeSystem must bypass tenant tag guard only after verified admin claim");
+
+        CodeSystem other = new CodeSystem();
+        other.setId("CodeSystem/other");
+        other.setUrl("https://example.invalid/CodeSystem/other");
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreCreate(other, codeSystem));
+        when(codeSystem.getId()).thenReturn(new IdType("CodeSystem", "ltcs-NHIDrugCode"));
+        assertDoesNotThrow(() -> itc.tenantGuardPreDelete(null, codeSystem),
+                "HAPI id-based DELETE may omit the resource; the fixed request id remains sufficient");
+
+        RequestDetails otherDelete = req("Bearer " + tok, RestOperationTypeEnum.DELETE, null);
+        when(otherDelete.getResourceName()).thenReturn("CodeSystem");
+        when(otherDelete.getUserData()).thenReturn(new HashMap<>());
+        when(otherDelete.getId()).thenReturn(new IdType("CodeSystem", "other"));
+        otherDelete.getUserData().put(LtcsngAuthorizationInterceptor.UD_TERMINOLOGY_ADMIN, Boolean.TRUE);
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreDelete(null, otherDelete));
+
+        RequestDetails valueSet = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, null);
+        when(valueSet.getResourceName()).thenReturn("ValueSet");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(valueSet));
+    }
+
+    @Test
+    void tenantUser_cannotReuseGlobalTerminologyBypassAgainstAnotherTenant() throws Exception {
+        String tok = t.sign(TestJwt.base().claim("scope", "user/CodeSystem.read")
+                .claim("tenant", "tenant-A").build());
+
+        RequestDetails readOtherTenant = req("Bearer " + tok, RestOperationTypeEnum.READ, "tenant-B");
+        when(readOtherTenant.getResourceName()).thenReturn("CodeSystem");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(readOtherTenant));
+
+        RequestDetails validateOtherTenant = req("Bearer " + tok, RestOperationTypeEnum.EXTENDED_OPERATION_TYPE, "tenant-B");
+        when(validateOtherTenant.getResourceName()).thenReturn("CodeSystem");
+        when(validateOtherTenant.getOperation()).thenReturn("$validate-code");
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(validateOtherTenant));
+    }
+
+    @Test
+    void terminologyAdmin_cannotMaintainCodeSystemInsideTenantPartition() throws Exception {
+        String tok = t.sign(TestJwt.base().claim("ltcsng_terminology_admin", true).build());
+        for (RestOperationTypeEnum operation : List.of(RestOperationTypeEnum.UPDATE, RestOperationTypeEnum.DELETE)) {
+            RequestDetails rd = req("Bearer " + tok, operation, "tenant-B");
+            when(rd.getResourceName()).thenReturn("CodeSystem");
+            when(rd.getUserData()).thenReturn(new HashMap<>());
+            assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(rd));
+        }
+    }
+
+    @Test
+    void defaultPartitionRepresentation_isExactAndBlankFailsClosed() {
+        assertTrue(LtcsngAuthorizationInterceptor.isDefaultPartition(null));
+        assertTrue(LtcsngAuthorizationInterceptor.isDefaultPartition("DEFAULT"));
+        assertFalse(LtcsngAuthorizationInterceptor.isDefaultPartition(""));
+        assertFalse(LtcsngAuthorizationInterceptor.isDefaultPartition("tenant-A"));
     }
 }

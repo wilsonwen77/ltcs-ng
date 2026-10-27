@@ -8,6 +8,7 @@ import ca.uhn.fhir.rest.server.interceptor.auth.AuthorizationInterceptor;
 import ca.uhn.fhir.rest.server.interceptor.auth.PolicyEnum;
 import com.nimbusds.jwt.JWTClaimsSet;
 import org.hl7.fhir.r4.model.IdType;
+import org.hl7.fhir.r4.model.CodeSystem;
 import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+
+import java.util.HashMap;
 
 /**
  * Codex R1 #4：真執行 rule 判斷（非只數規則數）。
@@ -55,6 +58,20 @@ class InterceptorRuleExecutionTest {
         return rd;
     }
 
+    private RequestDetails operationReq(String token, String resourceName) {
+        RequestDetails rd = mock(RequestDetails.class);
+        when(rd.getRestOperationType()).thenReturn(RestOperationTypeEnum.EXTENDED_OPERATION_TYPE);
+        when(rd.getOperation()).thenReturn("$validate-code");
+        when(rd.getResourceName()).thenReturn(resourceName);
+        when(rd.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(rd.getTenantId()).thenReturn("A");
+        when(rd.getFhirContext()).thenReturn(CTX);
+        ca.uhn.fhir.rest.server.IRestfulServerDefaults server = mock(ca.uhn.fhir.rest.server.IRestfulServerDefaults.class);
+        when(server.getFhirContext()).thenReturn(CTX);
+        when(rd.getServer()).thenReturn(server);
+        return rd;
+    }
+
     @Test
     void patientX_canRead_ownRecord_ALLOW() {
         Patient x = new Patient();
@@ -73,5 +90,54 @@ class InterceptorRuleExecutionTest {
                 RestOperationTypeEnum.READ, req(), null, new IdType("Patient", "Y"), y,
                 Pointcut.STORAGE_PRESHOW_RESOURCES);
         assertEquals(PolicyEnum.DENY, verdict.getDecision());
+    }
+
+    @Test
+    void codeSystemRead_allowsCodeSystemValidateCode_butDeniesValueSetValidateCode() throws Exception {
+        String token = t.sign(TestJwt.base()
+                .claim("scope", "user/CodeSystem.read")
+                .claim("tenant", "A")
+                .build());
+
+        AuthorizationInterceptor.Verdict codeSystemVerdict = itc.applyRulesAndReturnDecision(
+                RestOperationTypeEnum.EXTENDED_OPERATION_TYPE,
+                operationReq(token, "CodeSystem"), null, null, null,
+                Pointcut.SERVER_INCOMING_REQUEST_PRE_HANDLED);
+        assertEquals(PolicyEnum.ALLOW, codeSystemVerdict.getDecision());
+
+        AuthorizationInterceptor.Verdict valueSetVerdict = itc.applyRulesAndReturnDecision(
+                RestOperationTypeEnum.EXTENDED_OPERATION_TYPE,
+                operationReq(token, "ValueSet"), null, null, null,
+                Pointcut.SERVER_INCOMING_REQUEST_PRE_HANDLED);
+        assertEquals(PolicyEnum.DENY, valueSetVerdict.getDecision());
+    }
+
+    @Test
+    void terminologyAdmin_writeRuleAllowsOnlyManagedNhiCodeSystemInstance() throws Exception {
+        String token = t.sign(TestJwt.base().claim("ltcsng_terminology_admin", true).build());
+        RequestDetails rd = req();
+        when(rd.getRestOperationType()).thenReturn(RestOperationTypeEnum.UPDATE);
+        when(rd.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(rd.getTenantId()).thenReturn(null);
+        when(rd.getResourceName()).thenReturn("CodeSystem");
+        when(rd.getUserData()).thenReturn(new HashMap<>());
+
+        CodeSystem managed = new CodeSystem();
+        managed.setId("CodeSystem/ltcs-NHIDrugCode");
+        managed.setUrl("https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode");
+        AuthorizationInterceptor.Verdict managedVerdict = itc.applyRulesAndReturnDecision(
+                RestOperationTypeEnum.UPDATE, rd, null,
+                new IdType("CodeSystem", "ltcs-NHIDrugCode"), managed,
+                Pointcut.STORAGE_PRESTORAGE_RESOURCE_UPDATED);
+        assertEquals(PolicyEnum.ALLOW, managedVerdict.getDecision());
+
+        CodeSystem other = new CodeSystem();
+        other.setId("CodeSystem/other");
+        other.setUrl("https://example.invalid/CodeSystem/other");
+        AuthorizationInterceptor.Verdict otherVerdict = itc.applyRulesAndReturnDecision(
+                RestOperationTypeEnum.UPDATE, rd, null,
+                new IdType("CodeSystem", "other"), other,
+                Pointcut.STORAGE_PRESTORAGE_RESOURCE_UPDATED);
+        assertEquals(PolicyEnum.DENY, otherVerdict.getDecision());
     }
 }
