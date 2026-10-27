@@ -89,6 +89,37 @@ async function verifyPatientExists(patientId: string): Promise<void> {
   }
 }
 
+interface ActiveListResponse { patientId?: unknown; total?: unknown; entries?: unknown }
+
+/**
+ * 列個案現有 active 用藥的健保碼（供快選「個案在用優先」排序）。唯讀 GET /medication/statements/active。
+ * 後端已做 patient-scope／租戶／compartment 隔離；前端再防禦性只收 active＋subject=本病人，抽 NHI_SYSTEM code 去重。
+ * 失敗一律丟（呼叫端可降級為空優先，不阻斷快選）。
+ */
+export async function listActiveMedicationNhiCodes(patientId: string): Promise<string[]> {
+  if (!isOpaquePatientId(patientId)) throw new Error('medication statement: 個案識別碼無效');
+  const res = await fetch(
+    `${API_BASE}/medication/statements/active?patientId=${encodeURIComponent(patientId)}`,
+    { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } },
+  );
+  const value = await responseJson(res, 'active GET');
+  const body = (value ?? {}) as ActiveListResponse;
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const codes = new Set<string>();
+  for (const entry of entries) {
+    const row = entry as MedicationStatementResource;
+    if (row?.resourceType !== 'MedicationStatement' || row.status !== 'active') continue;
+    if (row.subject?.reference !== `Patient/${patientId}`) continue;
+    const codings = Array.isArray(row.medicationCodeableConcept?.coding) ? row.medicationCodeableConcept!.coding! : [];
+    for (const coding of codings) {
+      if (coding.system === NHI_SYSTEM && typeof coding.code === 'string' && coding.code.trim() !== '') {
+        codes.add(coding.code.trim());
+      }
+    }
+  }
+  return [...codes];
+}
+
 /**
  * 專用後端以 tenant+patient+NHI code 做原子條件式建立；回應後仍以 server id 再讀一次。
  * 只有 patient、id 與健保碼完全一致才回成功。

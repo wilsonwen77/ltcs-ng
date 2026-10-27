@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { DrugBinding, DrugCandidate } from '../api/medication';
 import { isOpaquePatientId } from '../api/fhir';
-import { createAndVerifyMedicationStatement } from '../api/medicationStatement';
+import { createAndVerifyMedicationStatement, listActiveMedicationNhiCodes } from '../api/medicationStatement';
 import QuickSelect from '../components/medication/QuickSelect';
 
 export default function CaseMedicationPage() {
@@ -21,12 +21,24 @@ export default function CaseMedicationPage() {
   const [, setAttemptedVersion] = useState(0);
   const [confirmed, setConfirmed] = useState<{ key: string; id: string } | null>(null);
   const [errorState, setErrorState] = useState<{ key: string; uncertain: boolean } | null>(null);
+  // 個案現有 active 用藥健保碼→快選「在用優先」；activeRefresh 於確認寫入後 +1 以納入剛加的藥。
+  const [priorityCodes, setPriorityCodes] = useState<string[]>([]);
+  const [activeRefresh, setActiveRefresh] = useState(0);
   const operation = useRef(0);
   const lastRouteId = useRef(id);
   if (lastRouteId.current !== id) {
     lastRouteId.current = id;
     operation.current += 1; // 讓前一個案仍在飛行中的 Promise 失效。
   }
+
+  useEffect(() => {
+    if (!isOpaquePatientId(id)) { setPriorityCodes([]); return; }
+    let alive = true;
+    listActiveMedicationNhiCodes(id)
+      .then((codes) => { if (alive) setPriorityCodes(codes); })
+      .catch(() => { if (alive) setPriorityCodes([]); }); // 在用清單取用失敗→降級空優先，不阻斷快選
+    return () => { alive = false; };
+  }, [id, activeRefresh]);
 
   if (!isOpaquePatientId(id)) return <Navigate to="/cases" replace />;
 
@@ -51,6 +63,7 @@ export default function CaseMedicationPage() {
       });
       if (operation.current === op && lastRouteId.current === patientId) {
         setConfirmed({ key: currentKey, id: result.id });
+        setActiveRefresh((version) => version + 1); // 剛加的藥納入「在用優先」
       }
     } catch (e) {
       console.warn('[caseMedication]', (e as Error).message);
@@ -74,6 +87,7 @@ export default function CaseMedicationPage() {
       <p className="muted">{t('medication.casePage.intro')}</p>
       <section className="card" aria-label={t('medication.quickSelect.label')}>
         <QuickSelect
+          priorityCodes={priorityCodes}
           onSelect={(binding, candidate) => {
             const nextKey = `${id}\u0000${candidate.nhiCode}`;
             operation.current += 1; // 切換候選時，讓先前候選的晚回結果失效。
