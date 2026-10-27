@@ -16,11 +16,11 @@ infra/hapi-custom-image/
 ## 建置（不影響運行中 HAPI；不切換）
 ```bash
 cd D:/life/ltcs-ng/infra/hapi-custom-image
-docker build -t ltcsng-hapi-auth:v7.4.0-0.1.0 .
+docker build -t ltcsng-hapi-auth:v7.4.0-0.1.1 .
 ```
-- 產出本機 image `ltcsng-hapi-auth:v7.4.0-0.1.0`，**不覆蓋**官方 `hapiproject/hapi:v7.4.0`。
+- 產出本機 image `ltcsng-hapi-auth:v7.4.0-0.1.1`，**不覆蓋**官方 `hapiproject/hapi:v7.4.0`。`0.1.1` 新增最小化的 CodeSystem `$validate-code` 唯讀操作授權。
 - 運行中的 `ltcsng-hapi` 容器不受影響（仍用官方映像，直到協調窗口才切換）。
-- 可逆：`docker rmi ltcsng-hapi-auth:v7.4.0-0.1.0` 即還原。
+- 可逆：`docker rmi ltcsng-hapi-auth:v7.4.0-0.1.1` 即還原。
 
 ## 攔截器現況（⚠️ 切換前必讀）
 - 目前為 **fail-closed 基線**：放行 `/metadata`，**FHIR REST 資料操作**（Patient/Observation 等的 read/search/write/$op）一律拒絕（含匿名與任何 Bearer）。
@@ -31,7 +31,7 @@ docker build -t ltcsng-hapi-auth:v7.4.0-0.1.0 .
 
 ## 切換（Gate1 真關閉＋Gate5）＝協調窗口三件一起做
 等 Lane-B 整合測試暫停點 + 控制中樞協調，於 `infra/docker-compose.yml` 的 hapi-fhir 服務：
-1. `image:` 改為 `ltcsng-hapi-auth:v7.4.0-0.1.0`
+1. `image:` 改為 `ltcsng-hapi-auth:v7.4.0-0.1.1`
 2. 加環境變數啟用攔截器：
    ```yaml
    hapi.fhir.custom-interceptor-classes: com.ltcsng.fhir.LtcsngAuthorizationInterceptor

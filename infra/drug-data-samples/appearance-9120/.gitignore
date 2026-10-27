@@ -1,0 +1,11 @@
+# 藥品外觀研究樣本——暫存、大檔不進 git
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.tif
+*.tiff
+*.zip
+*.csv
+*.xml

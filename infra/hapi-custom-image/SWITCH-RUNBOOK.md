@@ -8,7 +8,7 @@
 - [ ] Lane-B 的 BFF→FHIR 整合測試到**暫停點**（控制中樞協調確認）。
 - [ ] 控制中樞喊「窗口」＋執行前**知會 Wilson**（唯一破壞性操作）。
 - [ ] 備份：`cp docker-compose.yml docker-compose.yml.bak.<ts>`；記錄當前 image digest、容器狀態。
-- [ ] 自建 image 已在（`docker images ltcsng-hapi-auth:v7.4.0-0.1.0`）。
+- [ ] 自建 image 已在（`docker images ltcsng-hapi-auth:v7.4.0-0.1.1`）。
 - [ ] Keycloak realm 檔就緒（keycloak/realm-ltcsng.json，見 keycloak-compose-design.md §3）。
 - [ ] 回滾方案確認（§5）。
 
@@ -20,7 +20,7 @@
 
 ### S2 換 HAPI image + 啟攔截器 + partition-in-hashes（**重啟 HAPI**）
 - docker-compose hapi-fhir 服務：
-  - `image: ltcsng-hapi-auth:v7.4.0-0.1.0`
+  - `image: ltcsng-hapi-auth:v7.4.0-0.1.1`
   - env 加：
     ```
     hapi.fhir.custom-interceptor-classes: com.ltcsng.fhir.LtcsngAuthorizationInterceptor

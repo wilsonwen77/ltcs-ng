@@ -21,7 +21,8 @@ services:
 
   hapi-fhir:
     # S2 切換：自建 image（含 LtcsngAuthorizationInterceptor）。回滾改回 hapiproject/hapi:v7.4.0@sha256:f34b41f5002665f384cf344da2d8e653025bd095aa37aa6f5a9d6dc0dac75684
-    image: ltcsng-hapi-auth:v7.4.0-0.1.0
+    # 預設仍跑已部署版；術語變更窗必須明示 HAPI_AUTH_IMAGE_TAG=v7.4.0-0.1.1，避免一般 up 偷切映像。
+    image: ltcsng-hapi-auth:${HAPI_AUTH_IMAGE_TAG:-v7.4.0-0.1.0}
     container_name: ltcsng-hapi
     depends_on:
       postgres:
@@ -116,14 +117,46 @@ services:
       KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/ltcsng/protocol/openid-connect/token
       FHIR_TOKEN_AUDIENCE: ltcsng-fhir
       SMART_AUDIENCE: ltcsng-fhir
+      DRUG_MASTER_PATH: /app/data/drug-master/master.ndjson
       FHIR_CLIENT_ID_A: ltcsng-a
       FHIR_CLIENT_ID_B: ltcsng-b
       # 去敏姓名拒絕清單（dev CSV；正式依去敏鐵規擴充）
       DEID_NAME_DENYLIST: "王,李,陳,林,張,黃,吳,劉,蔡,楊"
     env_file:
       - ./secrets/bff.env            # 機密（client secret、DEID_SALT）；不入 yaml/原始碼
+    volumes:
+      # 官方週更產物只讀掛載；缺檔/空檔時 Dockerfile 啟動閘會直接拒啟，不留下永久 503 的半殘服務。
+      - ../backend/data/drug-master/master.ndjson:/app/data/drug-master/master.ndjson:ro
     ports:
       - "127.0.0.1:8083:3001"        # 僅 loopback
+
+  # 國家健保藥碼一次性載入器。預設不啟動；只有明確指定 terminology-load profile 才執行。
+  # HAPI 7.4 的 CodeSystem 不可分區，因此國家碼表只存 DEFAULT/global 一份；
+  # 業務資源仍維持 URL-based partition。只有專用 terminology-admin client 可維護。
+  terminology-loader:
+    profiles: ["terminology-load"]
+    build:
+      context: ./terminology-loader
+    depends_on:
+      hapi-fhir:
+        condition: service_started
+      keycloak:
+        condition: service_started
+    environment:
+      FHIR_BASE_URL: http://hapi-fhir:8080/fhir
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/ltcsng/protocol/openid-connect/token
+      FHIR_TOKEN_AUDIENCE: ltcsng-fhir
+      TERMINOLOGY_CLIENT_ID: ltcsng-terminology-loader
+      TERMINOLOGY_ARTIFACT_PATH: /data/CodeSystem-NHIDrugCode.populated.json
+      TERMINOLOGY_MANIFEST_PATH: /data/manifest.json
+    # 專用最小憑證；不得注入含 BFF client secrets／DEID_SALT 的 bff.env。缺檔時 loader 自身 fail-closed。
+    env_file:
+      - path: ./secrets/terminology.env
+        required: false
+    volumes:
+      - ../backend/data/drug-master/CodeSystem-NHIDrugCode.populated.json:/data/CodeSystem-NHIDrugCode.populated.json:ro
+      - ../backend/data/drug-master/manifest.json:/data/manifest.json:ro
+    restart: "no"
 
   # 智能化 OCR worker（Lane-I）。BullMQ 佇列消費者，比照 Redis 7 + AOF 可靠性模式；
   # 純消費者、無對外主機埠。金鑰只從 infra/.env（gitignored）或 host env 的 GEMINI_API_KEY 帶入，
@@ -156,12 +189,17 @@ services:
       OCR_CONCURRENCY: "2"
       OCR_MONTHLY_LIMIT_USD: "20"            # 金流硬閘；達到即 fail-closed、不靜默超支
       OCR_PROVIDER: ${OCR_PROVIDER:-stub}    # 預設 stub（無金鑰可跑）
+      OCR_ARTIFACT_DIR: /var/lib/ltcs-ocr/artifacts
+      OCR_ARTIFACT_KEY: ${OCR_ARTIFACT_KEY:-}  # 必須由 secret/env 提供 32-byte base64；空值拒絕啟動
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}    # 無預設、不落 yaml；控制中樞放 infra/.env
     restart: unless-stopped
+    volumes:
+      - ocrartifacts:/var/lib/ltcs-ocr/artifacts
 
 volumes:
   pgdata:
   redisdata:
   keycloakdata:
   ocrcostdata:
+  ocrartifacts:

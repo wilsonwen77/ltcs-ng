@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+import { CANONICAL, loadTerminology, parseCredential, validateArtifact } from '../src/loader.mjs';
+
+const HASH = 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890';
+function artifact(overrides = {}) {
+  return { resourceType: 'CodeSystem', id: 'ltcs-NHIDrugCode', url: CANONICAL,
+    version: '0.1.0+nhi.abcdef123456', content: 'complete', count: 2,
+    concept: [{ code: 'A001', display: 'Drug A' }, { code: 'B002', display: 'Drug B' }], ...overrides };
+}
+function manifest(overrides = {}) {
+  return { terminologyVersion: '0.1.0+nhi.abcdef123456', terminologySha256: HASH, nhiConcepts: 2,
+    codeSystemSha256: createHash('sha256').update(`${JSON.stringify(artifact())}\n`).digest('hex'), ...overrides };
+}
+const credential = { clientId: 'ltcsng-terminology-loader', clientSecret: 'secret' };
+function response(status, body) { return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) }; }
+
+test('accepts only the complete canonical artifact bound to full SHA-256', () => {
+  assert.deepEqual(validateArtifact(artifact(), manifest()), { version: artifact().version, count: 2 });
+  assert.throws(() => validateArtifact(artifact({ content: 'not-present', count: 0, concept: [] }), manifest()), /content=complete/);
+  assert.throws(() => validateArtifact(artifact({ url: 'https://wrong.example/CodeSystem/NHI' }), manifest()), /canonical/);
+  const tampered = artifact(); tampered.concept[0].display = 'TAMPERED';
+  assert.throws(() => validateArtifact(tampered, manifest()), /CodeSystem SHA-256/);
+});
+
+test('rejects count, blank code, duplicate code, and manifest drift', () => {
+  assert.throws(() => validateArtifact(artifact({ count: 1 }), manifest()), /CodeSystem.count/);
+  assert.throws(() => validateArtifact(artifact({ concept: [{ code: ' ' }, { code: 'B002' }] }), manifest()), /blank code/);
+  assert.throws(() => validateArtifact(artifact({ concept: [{ code: 'A001' }, { code: 'A001' }] }), manifest()), /duplicate code/);
+  assert.throws(() => validateArtifact(artifact(), manifest({ nhiConcepts: 3 })), /manifest count/);
+});
+
+test('requires one dedicated terminology-admin credential', () => {
+  assert.deepEqual(parseCredential({ TERMINOLOGY_CLIENT_ID: 'admin', TERMINOLOGY_CLIENT_SECRET: 'x' }), { clientId: 'admin', clientSecret: 'x' });
+  assert.throws(() => parseCredential({ TERMINOLOGY_CLIENT_ID: 'admin' }), /dedicated terminology client/);
+});
+
+test('writes one global CodeSystem with no tenant URL or tag and validates true/false codes', async () => {
+  const calls = []; let stored = null;
+  const fetchFn = async (url, options = {}) => {
+    const value = String(url); calls.push({ value, options });
+    if (value.includes('/token')) return response(200, { access_token: 'token' });
+    if (value.includes('$validate-code')) { const code = new URL(value).searchParams.get('code'); return response(200, { resourceType: 'Parameters', parameter: [{ name: 'result', valueBoolean: code === 'A001' }] }); }
+    if (options.method === 'PUT') { stored = JSON.parse(options.body); return response(200, stored); }
+    return stored ? response(200, stored) : response(404, {});
+  };
+  const summary = await loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn });
+  assert.deepEqual(summary, { version: artifact().version, count: 2 });
+  assert.ok(calls.some(({ value, options }) => options.method === 'PUT' && value === 'http://hapi/fhir/DEFAULT/CodeSystem/ltcs-NHIDrugCode'));
+  assert.ok(calls.some(({ value }) => value.startsWith('http://hapi/fhir/DEFAULT/CodeSystem/$validate-code?')));
+  assert.equal(JSON.stringify(stored).includes('https://ltcs-ng.tw/fhir/tenant'), false);
+});
+
+test('rejects forged full-content readback and restores previous global resource', async () => {
+  const previous = artifact({ title: 'previous' }); let stored = previous; let putCount = 0;
+  const fetchFn = async (url, options = {}) => {
+    if (String(url).includes('/token')) return response(200, { access_token: 'token' });
+    if (options.method === 'PUT') { putCount += 1; stored = JSON.parse(options.body); if (putCount === 1) stored.concept[1].code = 'FORGED'; return response(200, stored); }
+    return response(200, stored);
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }), /content mismatch.*rolled back/);
+  assert.equal(stored.title, 'previous');
+});
+
+test('deletes newly-created global resource when validation fails', async () => {
+  let stored = null; const operations = [];
+  const fetchFn = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes('/token')) return response(200, { access_token: 'token' });
+    if (value.includes('$validate-code')) return response(200, { resourceType: 'Parameters', parameter: [{ name: 'result', valueBoolean: true }] });
+    if (options.method === 'PUT') { operations.push('PUT'); stored = JSON.parse(options.body); return response(200, stored); }
+    if (options.method === 'DELETE') { operations.push('DELETE'); stored = null; return response(204, {}); }
+    return stored ? response(200, stored) : response(404, {});
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }), /fake code was accepted.*rolled back/);
+  assert.deepEqual(operations, ['PUT', 'DELETE']); assert.equal(stored, null);
+});
+
+test('reports global rollback failure without claiming success', async () => {
+  const fetchFn = async (url, options = {}) => {
+    if (String(url).includes('/token')) return response(200, { access_token: 'token' });
+    if (options.method === 'PUT') return response(500, {});
+    if (options.method === 'DELETE') throw new TypeError('timeout');
+    return response(404, {});
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }), /global rollback failed \(TypeError\)/);
+});
+
+test('does not issue a destructive rollback after a definitive 403 denial', async () => {
+  let deleteCalls = 0;
+  const fetchFn = async (url, options = {}) => {
+    if (String(url).includes('/token')) return response(200, { access_token: 'token' });
+    if (options.method === 'PUT') return response(403, {});
+    if (options.method === 'DELETE') deleteCalls += 1;
+    return response(404, {});
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }), /HTTP 403/);
+  assert.equal(deleteCalls, 0);
+});
+
+test('treats an HAPI 410 tombstone as absent and recreates the fixed-id CodeSystem', async () => {
+  let stored = null; let firstRead = true;
+  const fetchFn = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes('/token')) return response(200, { access_token: 'token' });
+    if (value.includes('$validate-code')) {
+      const code = new URL(value).searchParams.get('code');
+      return response(200, { resourceType: 'Parameters', parameter: [{ name: 'result', valueBoolean: code === 'A001' }] });
+    }
+    if (options.method === 'PUT') { stored = JSON.parse(options.body); return response(200, stored); }
+    if (firstRead) { firstRead = false; return response(410, { resourceType: 'OperationOutcome' }); }
+    return response(200, stored);
+  };
+  await assert.doesNotReject(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }));
+  assert.equal(stored.id, 'ltcs-NHIDrugCode');
+});
+
+test('accepts rollback DELETE 410 as already absent instead of reporting rollback failure', async () => {
+  let stored = null;
+  const fetchFn = async (url, options = {}) => {
+    const value = String(url);
+    if (value.includes('/token')) return response(200, { access_token: 'token' });
+    if (value.includes('$validate-code')) return response(200, {
+      resourceType: 'Parameters', parameter: [{ name: 'result', valueBoolean: true }],
+    });
+    if (options.method === 'PUT') { stored = JSON.parse(options.body); return response(200, stored); }
+    if (options.method === 'DELETE') { stored = null; return response(410, { resourceType: 'OperationOutcome' }); }
+    return stored ? response(200, stored) : response(404, {});
+  };
+  await assert.rejects(() => loadTerminology({ artifact: artifact(), manifest: manifest(), credential,
+    fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }),
+  /fake code was accepted; global CodeSystem change rolled back/);
+});

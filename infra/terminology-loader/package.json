@@ -1,0 +1,14 @@
+{
+  "name": "ltcsng-terminology-loader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fail-closed one-shot loader for the LTCS-NG national NHI drug terminology",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node src/loader.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
