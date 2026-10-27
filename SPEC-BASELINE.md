@@ -1,11 +1,19 @@
-# LTCS-NG 規格工作基準（Working Baseline v2.1 — 未凍結，退修中）
+# LTCS-NG 規格工作基準（Working Baseline v2.2 — 未凍結，退修中）
 
 > 🔒 **鎖定位置（本案規格表）**：`D:\life\ltcs-ng\SPEC-BASELINE.md`
 > 🔒 **進度表鎖定位置**：`D:\life\ltcs-ng\docs\PROGRESS.md`
 > 📌 **紀律：每輪有規格/決策變動即更新本檔並記 supersededBy**（Wilson 2026-10-22 指示）
 > 記錄時間：2026-10-22 09:49 台北 ｜ Wilson 指示「紀錄目前版本的規格書作為依據」
-> ⚠️ **狀態：Codex 第二輪判定「退修」，明示「可啟動限定範圍 P0 PoC、不可凍結規格、不可全面遷移」。**
+> ⚠️ **狀態：v2.1 的第二輪退修結論仍保留作歷史；v2.2 已吸收現行多租戶與藥品邊界，但整份規格仍未凍結，不得據此宣稱全面遷移完成。**
 > 故本檔為**聯合開發(PoC)的依據**，非凍結規格。任何子代理施工前必讀；規格變更須更新版次並記 supersededBy。
+> `supersededBy`：v2.1 的藥品／OCR 邊界與多租戶授權決策由 v2.2（2026-10-27）取代；其他未變更條款沿用。
+
+## v2.2 藥品子系統緊急收斂（2026-10-27）
+- 健保碼指公開的**健保藥品品項代碼**，不是病人的健保卡號或身分資料。
+- FHIR 唯一命名空間固定為 `https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode`；前後端／ETL 未一致前不得跨層寫入。
+- 前端 mock／fixture 健保碼不得產生正式 FHIR Coding；正式資料只從受保護的本機藥品主檔 API 取得。
+- 藥袋／處方箋原圖不上雲；本機 OCR 並去除姓名、病人編號、身分證字號及其他可識別欄位後，只有通過檢核的最小化純文字才可送 Gemini；守衛未完成前維持 blocked。
+- `MedicationStatement`＝在用／用藥史，`MedicationRequest`＝醫囑／處方，`MedicationAdministration`＝實際給藥紀錄，不得混稱完成。
 
 ## 🔴 Codex 第二輪（v2.1）結論（收據 `scratchpad/codex_review2_out.txt`）
 第一輪：已修5/部分6/未修0。新發現 **Critical 2 + Major 6**：
@@ -31,13 +39,13 @@
 ## 關鍵決策（凍結）
 1. **全面 FHIR-native** 作 canonical（Wilson 拍板，覆蓋雙 AI 混合式建議；接受 +30~50% 工期）。
 2. 綁 **TW LTC IG**（`tw.iii.ltc` + `tw.gov.mohw.twcore`, R4.0.1）；非臨床資料以 custom resource/Basic+自家 StructureDefinition。
-3. **企業級**：多租戶(Organization階層+compartment+token.tenant)、讀寫/分析分離、事件驅動(Subscription→Flag)。
+3. **企業級**：Organization 階層、HAPI partition／compartment 與 `token.tenant` 只作輸入條件；真正授權必須由伺服器逐物件、逐 Bundle entry 驗證，涵蓋 read/search/chained/_include/history/export，任何無法證明歸屬的資料 fail-closed。另採讀寫／分析分離、事件驅動（Subscription→Flag）。
 4. **資安**：SMART on FHIR v2 scope + fail-closed、break-glass、Argon2id+MFA、對齊 ISO27001/SOC2。
 5. **證照三類**（法定硬擋/可補正/緊急 break-glass）。
 6. **技術棧**：HAPI FHIR + PostgreSQL（docker）｜ NestJS(TS) BFF ｜ React+TS+Vite 前端。
 
 ## 待確認（不阻擋 P0 地基，阻擋領域建模定案）
-🔴 Codex 第二輪複審（v2.1）進行中；🔴 FHIR server 最終選型(HAPI vs Aidbox/Medplum)；🔴 TW LTC IG 生產開放時程。
+🔴 v2.2 整批非作者審查與 L 級 final gate 尚未完成；FHIR server 現行實作已採 HAPI FHIR（是否更換不再是本批待選項）；🔴 TW LTC IG 生產開放時程仍待確認。
 
 ## 單一寫入者分工（QF-05，聯合開發不碰同檔）
 | 元件 | 目錄 | writer |

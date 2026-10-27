@@ -62,7 +62,10 @@
 |---|---|---|---|---|
 | 服務紀錄單/活動紀錄/每日紀錄（05·16·26） | Procedure、Observation、DocumentReference | 排班、照護計畫 | 服務執行留痕、可列印紙本 | M |
 | 生理測量/身高體重（05·16·26） | Observation（vital-signs profile） | 個案 | 測量值+趨勢 | S |
-| 菜單/伙食/倉儲/藥品（25，住民） | **InventoryItem（Basic，Lane-G 已產）**、NutritionOrder、MedicationStatement | 機構 | 庫存量、菜單、給藥（⚠️eMAR 非閉環） | M |
+| 菜單／伙食／倉儲（25，住民） | **InventoryItem（Basic，Lane-G 已產）**、NutritionOrder | 機構 | 庫存量、菜單、飲食醫囑 | M |
+| 在用藥／用藥史 | MedicationStatement | Patient、官方藥品主檔 | 建立「病人目前／曾使用什麼藥」；不代表醫囑或已給藥 | M |
+| 開藥／醫囑 | MedicationRequest | Patient、官方藥品主檔、Practitioner | 建立處方／醫囑及狀態；不代表已執行 | M |
+| eMAR 實際給藥 | MedicationAdministration | MedicationRequest、Patient、Practitioner | 留下何時、誰、實際給了什麼；五對閉環另驗 | L（用藥安全） |
 
 ### Batch 7 — 請款/申報/政府上傳（🔴 高風險）
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
