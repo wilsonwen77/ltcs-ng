@@ -68,7 +68,8 @@ writeJson(resolve(outDir, "CodeSystem-NHIDrugCode.json"), {
 writeJson(resolve(outDir, "ValueSet-NHIDrugCode.json"), {
   resourceType: "ValueSet", id: "ltcs-NHIDrugCode", url: vsUrl("NHIDrugCode"), version: IG.version, name: "NHIDrugCode",
   title: "LTCS-NG 健保藥碼 ValueSet", status: "draft", experimental: true, date, publisher: IG.publisher,
-  compose: { include: [{ system: csUrl("NHIDrugCode"), version: IG.version }] },
+  // NHI 資料版號由 ETL 內容 hash 決定，不可釘到 IG 空殼版號。
+  compose: { include: [{ system: csUrl("NHIDrugCode") }] },
 });
 
 // TFDALicense：許可證字號，content=fragment，10 筆真實種子＋property(仿單/外盒真實連結)。
@@ -100,7 +101,8 @@ writeJson(resolve(outDir, "ValueSet-MedicationCode.json"), {
   title: "LTCS-NG 藥品編碼 ValueSet (健保/TFDA/ATC/RxNorm 多重編碼，extensible)", status: "draft", experimental: true, date, publisher: IG.publisher,
   description: "MedicationStatement.medication[x] 綁定(extensible)。實例以 CodeableConcept.coding[] 多重編碼：健保碼(主)+ATC(治療分類)+RxNorm(國際)。官方碼待 ETL，不捏造。",
   compose: { include: [
-    { system: csUrl("NHIDrugCode"), version: IG.version },
+    // 使用部署時的完整 ETL CodeSystem；不得釘到 IG not-present 空殼版號。
+    { system: csUrl("NHIDrugCode") },
     { system: csUrl("TFDALicense"), version: IG.version },
     { system: ATC_SYSTEM },
     { system: RXNORM_SYSTEM },

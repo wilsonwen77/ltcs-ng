@@ -7,7 +7,7 @@
   "title": "LTCS-NG PayrollRun.generatedAt extension",
   "status": "draft",
   "experimental": true,
-  "date": "2026-10-26",
+  "date": "2026-10-27",
   "publisher": "LTCS-NG (vendor custom PoC)",
   "fhirVersion": "4.0.1",
   "kind": "complex-type",

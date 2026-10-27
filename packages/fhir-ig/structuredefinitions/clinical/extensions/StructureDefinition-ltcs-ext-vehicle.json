@@ -7,7 +7,7 @@
   "title": "LTCS-NG 交通車（日照接送車輛，以 Location 表示）",
   "status": "draft",
   "experimental": true,
-  "date": "2026-10-26",
+  "date": "2026-10-27",
   "publisher": "LTCS-NG (vendor custom PoC)",
   "fhirVersion": "4.0.1",
   "kind": "complex-type",
