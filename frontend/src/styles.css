@@ -337,3 +337,23 @@ button { font: inherit; cursor: pointer; }
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2);
 }
 @media (max-width: 600px) { .med-monograph-frame { height: 60vh; min-height: 320px; } }
+
+/* 藥品捷徑：我的最愛／近期查看 chips（SPEC §四-2，少打字） */
+.med-shortcuts { display: flex; flex-direction: column; gap: 12px; }
+.med-chip-group { display: flex; flex-direction: column; gap: 8px; }
+.med-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.med-chip {
+  display: inline-flex; align-items: stretch; border: 1px solid var(--border);
+  border-radius: 999px; overflow: hidden; background: var(--surface-2);
+}
+.med-chip-pick {
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+  padding: 6px 12px; font-size: .9rem; min-height: var(--touch);
+}
+.med-chip-pick:hover { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+.med-chip-star {
+  border: 0; border-left: 1px solid var(--border); background: transparent;
+  color: var(--text-muted); cursor: pointer; padding: 0 10px; font-size: 1rem; min-height: var(--touch);
+}
+.med-chip-star.on { color: var(--warn); }
+.med-chip-pick:focus-visible, .med-chip-star:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }

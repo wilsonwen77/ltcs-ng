@@ -5,6 +5,8 @@ import App from '../App';
 import { NHI_SYSTEM, searchDrugs, toBinding, type DrugCandidate } from '../api/medication';
 import QuickSelect from '../components/medication/QuickSelect';
 import MedicationDetail from '../components/medication/MedicationDetail';
+import MedicationPage from '../pages/MedicationPage';
+import { isFavorite, pushRecent, readFavorites, readRecent, toggleFavorite } from '../lib/recentDrugs';
 
 vi.mock('../state/AppState', () => ({
   useApp: () => ({
@@ -31,6 +33,7 @@ function response(body: unknown, ok = true, status = 200): Response {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  try { localStorage.clear(); } catch { /* jsdom 一律有，保險 */ }
 });
 
 describe('medication live API contract', () => {
@@ -152,6 +155,26 @@ describe('MedicationDetail 三層詳細頁', () => {
     expect(screen.queryByTitle(/完整仿單/)).toBeNull();
   });
 
+  it('外盒次要層：有 cartonPdfUrl 才給「看外盒」，點了才內嵌官方 PDF（no-referrer）', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      response({ ...fullDrug, cartonPdfUrl: 'https://mcp.fda.gov.tw/carton/0001.pdf' }),
+    ));
+    render(<MedicationDetail candidate={candidate} />);
+    const btn = await screen.findByRole('button', { name: '看外盒' });
+    expect(screen.queryByTitle(/看外盒/)).toBeNull();
+    fireEvent.click(btn);
+    const frame = screen.getByTitle(/有效測試藥.*看外盒/) as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toBe('https://mcp.fda.gov.tw/carton/0001.pdf');
+    expect(frame.getAttribute('referrerpolicy')).toBe('no-referrer');
+  });
+
+  it('無外盒檔：顯示 fallback、不給外盒按鈕（不假裝有檔）', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(fullDrug))); // fullDrug.cartonPdfUrl = null
+    render(<MedicationDetail candidate={candidate} />);
+    expect(await screen.findByText('無外盒圖')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '看外盒' })).toBeNull();
+  });
+
   it('無外觀圖／無仿單：顯示 fallback、不給仿單按鈕（不假裝有檔）', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       response({ ...fullDrug, appearanceImageUrl: null, monographPdfUrl: null }),
@@ -182,5 +205,61 @@ describe('MedicationDetail 三層詳細頁', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('藥品資料載入失敗');
     await waitFor(() => expect(screen.queryByRole('img')).toBeNull());
+  });
+});
+
+describe('recentDrugs 本機捷徑（近期/最愛）', () => {
+  const other: DrugCandidate = { ...candidate, nhiCode: 'B200000002', nameZh: '另一種藥' };
+
+  it('pushRecent：最新置頂、依健保碼去重、上限 8', () => {
+    pushRecent(candidate);
+    pushRecent(other);
+    pushRecent(candidate); // 重複 → 置頂且不重複
+    const recent = readRecent();
+    expect(recent.map((c) => c.nhiCode)).toEqual(['A100000001', 'B200000002']);
+    for (let i = 0; i < 12; i += 1) pushRecent({ ...candidate, nhiCode: `C${i}`, source: 'live' });
+    expect(readRecent().length).toBe(8);
+  });
+
+  it('只存 live 公開候選，mock/非法不入（不回寫假資料）', () => {
+    pushRecent({ ...candidate, source: 'mock' } as DrugCandidate);
+    expect(readRecent()).toEqual([]);
+    toggleFavorite({ ...candidate, source: 'mock' } as DrugCandidate);
+    expect(readFavorites()).toEqual([]);
+  });
+
+  it('toggleFavorite：加入再移除、isFavorite 一致', () => {
+    toggleFavorite(candidate);
+    expect(isFavorite('A100000001')).toBe(true);
+    toggleFavorite(candidate);
+    expect(isFavorite('A100000001')).toBe(false);
+  });
+
+  it('壞資料 fail-safe：localStorage 內非陣列 → 回空、不丟例外', () => {
+    localStorage.setItem('ltcs.med.recent.v1', '{not json');
+    expect(readRecent()).toEqual([]);
+    localStorage.setItem('ltcs.med.favorites.v1', '{"a":1}');
+    expect(readFavorites()).toEqual([]);
+  });
+});
+
+describe('MedicationPage 捷徑面板', () => {
+  it('顯示近期/最愛 chip，點選帶入已選，點星切換最愛並持久化', async () => {
+    // 先播種一筆 live 近期（公開主檔、無 PII）
+    localStorage.setItem('ltcs.med.recent.v1', JSON.stringify([candidate]));
+    render(<MedicationPage />);
+    // 近期 chip 出現
+    const pickBtn = await screen.findByRole('button', { name: '有效測試藥' });
+    fireEvent.click(pickBtn);
+    // 點選後出現已選卡
+    expect(await screen.findByRole('heading', { name: '已選：有效測試藥' })).toBeTruthy();
+    // 點星→加入最愛並寫入 localStorage
+    fireEvent.click(screen.getByRole('button', { name: '加入我的最愛' }));
+    expect(isFavorite('A100000001')).toBe(true);
+  });
+
+  it('沒有近期/最愛時不渲染捷徑面板', () => {
+    render(<MedicationPage />);
+    expect(screen.queryByRole('button', { name: '有效測試藥' })).toBeNull();
   });
 });

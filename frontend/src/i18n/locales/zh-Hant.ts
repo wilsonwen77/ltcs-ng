@@ -399,6 +399,13 @@ export const zhHant = {
       back: '返回',
       errGeneric: '藥品資料載入失敗',
     },
+    shortcuts: {
+      favorites: '我的最愛',
+      recent: '近期查看',
+      star: '加入我的最愛',
+      unstar: '移除我的最愛',
+      pick: '選用 {{name}}',
+    },
     pharmacist: {
       title: '藥師用藥檢視',
       queue: '待審清單',

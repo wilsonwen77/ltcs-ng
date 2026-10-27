@@ -21,6 +21,7 @@ export default function MedicationDetail({ candidate }: MedicationDetailProps) {
   const [drug, setDrug] = useState<Drug | null>(null);
   const [status, setStatus] = useState<DetailStatus>('loading');
   const [monographOpen, setMonographOpen] = useState(false);
+  const [cartonOpen, setCartonOpen] = useState(false);
   const reqSeq = useRef(0);
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function MedicationDetail({ candidate }: MedicationDetailProps) {
     setStatus('loading');
     setDrug(null);
     setMonographOpen(false);
+    setCartonOpen(false);
     getDrug(candidate.nhiCode)
       .then((loaded) => {
         if (reqSeq.current !== seq) return; // 切換藥品時讓晚回結果失效
@@ -114,6 +116,19 @@ export default function MedicationDetail({ candidate }: MedicationDetailProps) {
         ) : (
           <p className="muted">{t('medication.detail.noMonograph')}</p>
         )}
+        {/* 外盒為次要層：有檔才給按鈕，比照仿單 on-demand；無檔顯 fallback、不假裝有。 */}
+        {drug.cartonPdfUrl ? (
+          <button
+            type="button"
+            className="btn-text"
+            aria-expanded={cartonOpen}
+            onClick={() => setCartonOpen((open) => !open)}
+          >
+            {cartonOpen ? t('medication.detail.close') : t('medication.detail.viewCarton')}
+          </button>
+        ) : (
+          <p className="muted">{t('medication.detail.noCarton')}</p>
+        )}
       </div>
 
       {monographOpen && drug.monographPdfUrl && (
@@ -133,6 +148,23 @@ export default function MedicationDetail({ candidate }: MedicationDetailProps) {
             className="med-monograph-frame"
             src={drug.monographPdfUrl}
             title={`${drug.nameZh} ${t('medication.detail.monographTitle')}`}
+            referrerPolicy="no-referrer"
+          />
+        </section>
+      )}
+
+      {cartonOpen && drug.cartonPdfUrl && (
+        <section className="med-monograph" aria-label={t('medication.detail.viewCarton')}>
+          <div className="med-monograph-head">
+            <h3 className="med-detail-sub">{t('medication.detail.viewCarton')}</h3>
+            <a className="btn-text" href={drug.cartonPdfUrl} target="_blank" rel="noreferrer">
+              {t('medication.detail.openNewTab')}
+            </a>
+          </div>
+          <iframe
+            className="med-monograph-frame"
+            src={drug.cartonPdfUrl}
+            title={`${drug.nameZh} ${t('medication.detail.viewCarton')}`}
             referrerPolicy="no-referrer"
           />
         </section>
