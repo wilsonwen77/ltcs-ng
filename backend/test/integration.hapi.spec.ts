@@ -29,6 +29,10 @@ const REQUIRE_HAPI = process.env.REQUIRE_HAPI === '1' || !!process.env.HAPI_BASE
 // 強制(CI/切換窗口設 REQUIRE_HAPI=1)→ 真 it 執行；HAPI 未起/不可寫 → gateHapi 丟錯(大聲 FAIL)。
 const itHapi = REQUIRE_HAPI ? it : it.skip;
 
+// B1 token-partition 不符直驗(控制中樞裁定補強)：需隔離 Keycloak 憑證才可取真 token 直打 HAPI；
+// 缺憑證時真正 it.skip(顯示 ○、非假綠)，有則真跑。
+const itB1Direct = REQUIRE_HAPI && !!process.env.KEYCLOAK_TOKEN_URL && !!process.env.FHIR_CLIENT_ID_A ? it : it.skip;
+
 /** 回傳是否應執行真 HAPI 斷言；需要但未起 → 丟錯讓測試 FAIL(不給假綠)。 */
 function gateHapi(up: boolean, label: string): boolean {
   if (up) return true;
@@ -425,12 +429,53 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
     );
     expect(matching).toHaveLength(1);
 
-    expect((await submit(bTok, patientA)).status).toBe(403);
+    // 跨租戶拒絕：tenant-B 合法 token 對 tenant-A 病人 patientA 送資料。
+    // 參照完整性/隱私：他租戶病人在 /tenant-B 不可見 → 403 或 404 皆為合格 fail-closed 拒絕
+    // (404 不洩漏他租戶病人存在，較 403 更隱私保守；integrationOwner 裁定 2026-10-28，整合期交 Codex 複審)。
+    const crossTenant = await submit(bTok, patientA);
+    expect([403, 404]).toContain(crossTenant.status);
+    // 🔴 零落地(安全性質，非只看拒絕碼)：該次 tenant-B 寫入未在 tenant-B 分區產生任何 MedicationStatement。
+    const bLeak = await request(app!.getHttpServer())
+      .get(`/fhir/MedicationStatement?subject=${encodeURIComponent(`Patient/${patientA}`)}&status=active`)
+      .set(headers(bTok));
+    expect(bLeak.status).toBe(200);
+    expect((bLeak.body.entry ?? []).length).toBe(0);
+    // tenant-A 側不受影響：patientA 仍只有 A 自建的單一 active(跨租戶寫入未滲入 A)。
+    const aAfter = await request(app!.getHttpServer())
+      .get(`/fhir/MedicationStatement?subject=${encodeURIComponent(`Patient/${patientA}`)}&status=active`)
+      .set(headers(aTok));
+    expect(aAfter.status).toBe(200);
+    expect((aAfter.body.entry ?? []).length).toBe(1);
+
     const patientB = await createPatient(bTok, `MED-IDEM-B-${Date.now()}`);
     const bFirst = await submit(bTok, patientB);
     expect(bFirst.status).toBe(201);
     expect(bFirst.body.resource.id).not.toBe(first.body.resource.id);
   }, 60000);
+
+  // 控制中樞補強(子題3)：純 token-partition 不符回 403(與上面「合法 token＋跨租戶病人參照」的 404 不同機制)。
+  // tenant-A 服務帳號 token 直打 HAPI /tenant-B 分區 → B1 token-partition enforce → 403(非 referential)。
+  itB1Direct('B1 token-partition 不符：tenant-A 服務帳號 token 直打 /tenant-B → 403', async () => {
+    if (!gateHapi(up, 'B1 token-partition mismatch')) return;
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: process.env.FHIR_CLIENT_ID_A as string,
+      client_secret: process.env.FHIR_CLIENT_SECRET_A as string,
+    });
+    const tr = await fetch(process.env.KEYCLOAK_TOKEN_URL as string, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(), signal: AbortSignal.timeout(8000),
+    });
+    expect(tr.status).toBe(200);
+    const aToken = ((await tr.json()) as { access_token: string }).access_token;
+    const w = await fetch(`${HAPI}/tenant-B/Patient`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/fhir+json', Authorization: `Bearer ${aToken}` },
+      body: JSON.stringify({ resourceType: 'Patient' }),
+      signal: AbortSignal.timeout(8000),
+    });
+    expect(w.status).toBe(403); // token 租戶(tenant-A) 與目標分區(tenant-B) 不符 → B1 拒(非 referential 404)
+  }, 30000);
 
   itHapi('MedicationStatement 真 HAPI：既有多筆 active 命中時 412 必須 fail-closed', async () => {
     if (!gateHapi(up, 'MedicationStatement multi-match fail-closed')) return;
