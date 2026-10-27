@@ -26,8 +26,9 @@ export interface LocalOcrEngine {
   /** 引擎識別名（寫入 provider 稽核；須符 /^[a-z0-9-]{1,32}$/）。 */
   readonly name: string;
   /**
-   * 純本機 CPU 辨識一張本機影像/PDF。realPath＝已由 producer.parse 重驗存在/權限/MIME/TTL/大小的本機路徑。
-   * 絕不外送影像；失敗擲錯（由呼叫端分類可重試/ fail-closed）。
+   * 純本機 CPU 辨識一張本機【影像】（image/jpeg|png|webp）。realPath＝已由 producer.parse 重驗存在/權限/MIME/TTL/
+   * 大小的本機路徑。⚠️ 不處理 PDF——Tesseract/tesseract.js 不吃 PDF，PDF 須由呼叫端先本機 render 成影像或 fail-closed
+   * 退件（見 pipeline LTCS-OCR-028）。絕不外送影像；失敗擲錯（由呼叫端分類可重試/ fail-closed）。
    */
   recognize(realPath: string, mimeType: string): Promise<LocalOcrEngineResult>;
 }

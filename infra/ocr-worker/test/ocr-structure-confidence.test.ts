@@ -18,8 +18,8 @@ describe('structureMedication', () => {
     };
     const f = structureMedication(r);
     expect(f.lines.map((l) => l.value)).toEqual(['普拿疼 500mg', '12345', 'Amoxicillin']);
-    expect(f.drugNameCandidates.map((l) => l.value)).toEqual(['普拿疼 500mg', 'Amoxicillin']); // 12345 不是候選
-    expect(f.drugNameCandidates[1].confidence).toBe(0.7);
+    expect(f.candidateLines.map((l) => l.value)).toEqual(['普拿疼 500mg', 'Amoxicillin']); // 12345 不是候選（純數字）
+    expect(f.candidateLines[1].confidence).toBe(0.7);
   });
 
   it('無 blocks 時退回以整體信心切行', () => {
@@ -33,10 +33,10 @@ describe('structureMedication', () => {
 describe('classifyConfidence 信心分層', () => {
   const mk = (vals: Array<[string, number]>): any => ({
     lines: vals.map(([value, confidence]) => ({ value, confidence })),
-    drugNameCandidates: vals.map(([value, confidence]) => ({ value, confidence })),
+    candidateLines: vals.map(([value, confidence]) => ({ value, confidence })),
   });
 
-  it('高信心→auto-adopt、低信心→needs-review，reviewRequired 於有低信心時為真', () => {
+  it('高信心→auto-adopt、低信心→needs-review；reviewRequired 恆真（OCR 一律人工覆核）', () => {
     const t = classifyConfidence(mk([['普拿疼', 0.95], ['安柏寧', 0.5]]), DEFAULT_THRESHOLDS);
     expect(t.decisions[0].decision).toBe('auto-adopt');
     expect(t.decisions[1].decision).toBe('needs-review');
@@ -45,15 +45,15 @@ describe('classifyConfidence 信心分層', () => {
     expect(t.reviewRequired).toBe(true);
   });
 
-  it('全高信心→全 auto-adopt，但仍... reviewRequired 僅在有低信心或無候選時為真', () => {
+  it('全高信心→全 auto-adopt（可預填），但 reviewRequired 仍恆為真（高信心不得略過人工，Codex P1-2）', () => {
     const t = classifyConfidence(mk([['普拿疼', 0.9], ['阿斯匹靈', 0.88]]), DEFAULT_THRESHOLDS);
     expect(t.autoAdoptCount).toBe(2);
     expect(t.reviewCount).toBe(0);
-    expect(t.reviewRequired).toBe(false);
+    expect(t.reviewRequired).toBe(true); // OCR 一律人工覆核
   });
 
-  it('無任何藥名候選 → reviewRequired 為真（OCR 不得自動放行）', () => {
-    const t = classifyConfidence({ lines: [], drugNameCandidates: [] }, DEFAULT_THRESHOLDS);
+  it('無任何候選行 → reviewRequired 仍為真（OCR 不得自動放行）', () => {
+    const t = classifyConfidence({ lines: [], candidateLines: [] }, DEFAULT_THRESHOLDS);
     expect(t.decisions).toEqual([]);
     expect(t.reviewRequired).toBe(true);
   });

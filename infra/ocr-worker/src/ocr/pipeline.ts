@@ -58,6 +58,11 @@ export async function processMedicationOcrJob(
     // 消費時點以 producer.parse 重新證明來源可用（fail-closed；過期/不存在/權限/大小/MIME 皆擲 SourceHandleError）。
     const resolved = await producer.parse(job.data.source.handle);
 
+    // PDF 來源暫不支援（Codex：tesseract.js 7 不吃 PDF；需本機先 render 成影像）。fail-closed、不重試外呼。
+    if (resolved.mimeType === 'application/pdf') {
+      throw new UnrecoverableError('LTCS-OCR-028 PDF 來源暫不支援地端辨識（需本機先轉影像）；fail-closed 退件');
+    }
+
     // 純本機 CPU 辨識；影像絕不外送。
     const out = await engine.recognize(resolved.realPath, resolved.mimeType);
 

@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "bullmq": "5.81.5",
-    "ioredis": "5.11.1"
+    "ioredis": "5.11.1",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@types/node": "20.17.6",

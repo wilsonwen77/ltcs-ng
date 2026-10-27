@@ -1,9 +1,13 @@
+import { join } from 'node:path';
 import { loadConfig } from './config';
 import { createRedis } from './queue';
 import { RedisCostGate, RedisLike } from './cost-gate';
 import { buildOcrClient } from './provider-factory';
 import { createOcrWorker } from './worker';
 import { EncryptedOcrArtifactStore } from './artifact-store';
+import { LocalSourceHandleProducer } from './producer/source-handle';
+import { TesseractLocalEngine } from './ocr/tesseract-engine';
+import { createMedicationOcrWorker } from './ocr/pipeline';
 
 /** 進入點：組裝 config → Redis → 成本閘 → client → worker，並啟動。 */
 async function main(): Promise<void> {
@@ -32,9 +36,6 @@ async function main(): Promise<void> {
   // M3：成本帳本用**獨立** redis 實例（appendfsync always、零遺失），與 BullMQ 隔離不拖累其效能。
   const costConnection = createRedis(cfg.costRedisUrl);
   const costGate = new RedisCostGate(costConnection as unknown as RedisLike, cfg.monthlyLimitUsd);
-  const client = buildOcrClient(cfg, costGate, {
-    onFallback: (reason) => console.warn('[ocr-worker] fallback:', reason),
-  });
   const artifacts = new EncryptedOcrArtifactStore(cfg.artifactDir, artifactKey);
   await artifacts.purgeExpired();
   const artifactJanitor = setInterval(() => {
@@ -42,7 +43,42 @@ async function main(): Promise<void> {
   }, 60_000);
   artifactJanitor.unref?.();
 
-  const worker = createOcrWorker(cfg.queueName, connection, client, cfg.concurrency, artifacts);
+  // 地端藥品 OCR 管線（task B）：OCR_LOCAL_CPU=1 時啟用 producer.parse→TesseractLocalEngine(chi_tra,地端 CPU)→
+  // 結構化+信心分層→加密 artifact 的端到端路徑；否則維持既有 provider（stub/gemini）路徑。影像鎖地端、原文不進 Redis。
+  const localCpu = process.env.OCR_LOCAL_CPU === '1';
+  const worker = localCpu
+    ? (() => {
+        const registryDir = process.env.OCR_SOURCE_REGISTRY_DIR || join(cfg.artifactDir, 'source-registry');
+        const producer = new LocalSourceHandleProducer(registryDir);
+        // 模型完整性（Codex P1-4）：OCR_MODEL_DIR＋OCR_MODEL_SHA256(JSON) 都設時，正式入口即以 sha256 驗證本機模型
+        //（createWorker 前驗、不符 fail-closed、cacheMethod none 杜絕快取旁路）。正式部署【必設】這兩個 env。
+        let modelIntegrity: { dir: string; sha256: Record<string, string> } | undefined;
+        const modelDir = process.env.OCR_MODEL_DIR;
+        const modelSha = process.env.OCR_MODEL_SHA256;
+        if (modelDir && modelSha) {
+          try {
+            const sha256 = JSON.parse(modelSha) as Record<string, string>;
+            modelIntegrity = { dir: modelDir, sha256 };
+          } catch {
+            throw new Error('LTCS-OCR-030 OCR_MODEL_SHA256 非合法 JSON（需 {"<lang>":"<sha256>"}）；拒絕啟動');
+          }
+        } else {
+          console.warn('[ocr-worker] ⚠️ 未設 OCR_MODEL_DIR/OCR_MODEL_SHA256：模型完整性未強制（僅釘 URL）；正式部署應設定');
+        }
+        const engine = new TesseractLocalEngine({
+          ...(modelIntegrity ? { modelIntegrity } : {}),
+          ...(process.env.OCR_MODEL_CACHE_DIR ? { cachePath: process.env.OCR_MODEL_CACHE_DIR } : {}),
+        });
+        console.log('[ocr-worker] 地端 CPU OCR 管線啟用（tesseract.js chi_tra；影像鎖地端、原文不進 Redis）');
+        return createMedicationOcrWorker(cfg.queueName, connection, producer, engine, cfg.concurrency, artifacts);
+      })()
+    : createOcrWorker(
+        cfg.queueName,
+        connection,
+        buildOcrClient(cfg, costGate, { onFallback: (reason) => console.warn('[ocr-worker] fallback:', reason) }),
+        cfg.concurrency,
+        artifacts,
+      );
   worker.on('completed', (job) => console.log('[ocr-worker] completed', job.id));
   worker.on('failed', (job, err) => console.warn('[ocr-worker] failed', job?.id, err?.name, err?.message));
 

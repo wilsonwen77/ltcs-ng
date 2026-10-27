@@ -1,11 +1,12 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, afterAll } from 'vitest';
 import { UnrecoverableError } from 'bullmq';
 import { LocalSourceHandleProducer } from '../src/producer/source-handle';
 import { EncryptedOcrArtifactStore, type OcrArtifactStore } from '../src/artifact-store';
-import { processMedicationOcrJob } from '../src/ocr/pipeline';
+import { processMedicationOcrJob, createMedicationOcrWorker } from '../src/ocr/pipeline';
+import { createRedis, createQueue, enqueueOcr } from '../src/queue';
 import type { LocalOcrEngine, LocalOcrEngineResult } from '../src/ocr/local-engine';
 import type { OcrJob } from '../src/ocr-client';
 
@@ -68,8 +69,8 @@ describe('processMedicationOcrJob 地端藥品 OCR 端到端（注入假引擎�
       expect(result.provider).toBe('local-cpu');
       expect(result.textHandle).toBe('f'.repeat(64));
       expect(result.confidence).toBe(0.95);
-      expect(result.reviewRequired).toBe(false); // 兩行皆高信心
-      expect(result.autoAdoptCount).toBe(2); // 兩行皆含中文＝候選（啟發式粗，MVP 輔助；用法行仍須人工判別）
+      expect(result.reviewRequired).toBe(true); // OCR 一律人工覆核（高信心僅預填、不略過人工，Codex P1-2）
+      expect(result.autoAdoptCount).toBe(2); // 兩行皆含中文＝候選行（啟發式粗、非藥名判定；人工分類）
       expect(JSON.stringify(result)).not.toContain(DRUG); // 🔴 原文不得進 Redis 結果
 
       // 敏感內容確實進了 artifact（加密存放層）。
@@ -116,6 +117,23 @@ describe('processMedicationOcrJob 地端藥品 OCR 端到端（注入假引擎�
     }
   });
 
+  it('fail-closed（Codex P1-3）：PDF 來源 → UnrecoverableError（tesseract.js 不支援 PDF）、不辨識', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ltcs-ocr-pipe-'));
+    const src = join(dir, 'rx.pdf');
+    try {
+      await writeFile(src, Buffer.from('%PDF-1.4 fake'));
+      const producer = new LocalSourceHandleProducer(join(dir, 'registry'), () => 1_700_000_000_000);
+      const source = await producer.produce(src, { mimeType: 'application/pdf', ttlMs: 60_000 });
+      const job: OcrJob = { jobId: 'rx-pdf', tenant: 'tenant-A', source };
+      const engine = fakeEngine({ text: DRUG, confidence: 0.9, blocks: [] });
+      const artifacts: OcrArtifactStore = { put: async () => 'f'.repeat(64), get: async () => '', purgeExpired: async () => 0 };
+      await expect(processMedicationOcrJob({ data: job }, producer, engine, artifacts)).rejects.toThrow(/LTCS-OCR-028/);
+      expect(engine.calls).toHaveLength(0); // 未進引擎
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('🔴 紅線：非 local-file 來源（雲端影像）→ UnrecoverableError、不辨識', async () => {
     const { dir, producer } = await setup();
     try {
@@ -147,4 +165,61 @@ describe('processMedicationOcrJob 地端藥品 OCR 端到端（注入假引擎�
       await rm(dir, { recursive: true, force: true });
     }
   });
+});
+
+/**
+ * 真 Redis + BullMQ 端到端（Codex P1-1）：證「produce 來源 handle → enqueueOcr 入列 → createMedicationOcrWorker
+ * 消費 → producer.parse → engine → 結構化/分層 → 加密 artifact」整條資料流【程式面接通】。引擎注入假引擎（免網路）。
+ * ⚠️ 正式「來源產生→入列」呼叫者＝BFF/上傳端（backend，非本寫者範圍）；compose env 注入＝Lane-I（禁改主 compose）
+ *    ＝integration-owner 殘留。Redis 不可達→self-skip。
+ */
+const E2E_REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:16379';
+const e2eRedisUp = await (async () => {
+  try {
+    const r = createRedis(E2E_REDIS_URL);
+    await r.ping();
+    r.disconnect();
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+describe.skipIf(!e2eRedisUp)('地端藥品 OCR 真 Redis 端到端（produce→enqueue→worker）', () => {
+  const connection = createRedis(E2E_REDIS_URL);
+  afterAll(() => connection.disconnect());
+
+  it('produce→enqueueOcr→createMedicationOcrWorker 消費→加密 artifact；Redis 結果只有 handle＋摘要（無原文）', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ltcs-ocr-e2e-'));
+    const queueName = `ocr-e2e-${process.pid}-${Date.now()}`;
+    const queue = createQueue(queueName, connection);
+    const producer = new LocalSourceHandleProducer(join(dir, 'registry'));
+    const engine: LocalOcrEngine = { name: 'local-cpu', async recognize() { return { text: DRUG, confidence: 0.9, blocks: [{ text: DRUG, confidence: 0.9 }] }; } };
+    const artifacts = new EncryptedOcrArtifactStore(join(dir, 'artifacts'), Buffer.alloc(32, 7));
+    const worker = createMedicationOcrWorker(queueName, connection, producer, engine, 1, artifacts);
+    try {
+      const src = join(dir, 'rx.png');
+      await writeFile(src, Buffer.from('fake-png'));
+      const source = await producer.produce(src, { mimeType: 'image/png', ttlMs: 60_000 });
+      // 經正式入列路徑（safeJob 驗 handle 64hex/mime/bytes/expiresAt）＝證 producer 產物與 queue 契約相容。
+      await enqueueOcr(queue, { jobId: 'e2e-rx-1', tenant: 'tenant-A', source });
+
+      const result: any = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('worker 逾時未完成')), 20_000);
+        worker.on('completed', (_job, ret) => { clearTimeout(timer); resolve(ret); });
+        worker.on('failed', (_job, err) => { clearTimeout(timer); reject(err ?? new Error('job failed')); });
+      });
+
+      expect(result.provider).toBe('local-cpu');
+      expect(result.textHandle).toMatch(/^[a-f0-9]{64}$/);
+      expect(result.reviewRequired).toBe(true);
+      expect(JSON.stringify(result)).not.toContain(DRUG); // 🔴 原文不進 Redis 結果
+      expect(await artifacts.get(result.textHandle)).toContain(DRUG); // 敏感內容在加密 artifact
+    } finally {
+      await worker.close();
+      await queue.obliterate({ force: true }).catch(() => {});
+      await queue.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

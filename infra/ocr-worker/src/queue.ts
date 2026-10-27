@@ -46,12 +46,14 @@ export function createQueue(queueName: string, connection: Redis): Queue<OcrJob>
 }
 
 /**
- * 入列一筆 OCR job。M4：BullMQ jobId 以 `tenant:jobId` 命名空間，避免跨租戶碰撞/阻斷/結果錯配。
+ * 入列一筆 OCR job。M4：BullMQ jobId 以 `tenant#jobId` 命名空間，避免跨租戶碰撞/阻斷/結果錯配。
+ * 註：分隔符用 `#` 不用 `:`——BullMQ v5 的 custom id【不得含 `:`】（會擲 "Custom Id cannot contain :"）；
+ *     jobId 已限 `[A-Za-z0-9._-]`（不含 `#`），故 `#` 為無歧義且相容的分隔符（真 Redis 端到端測試證）。
  */
 export async function enqueueOcr(queue: Queue<OcrJob>, job: OcrJob): Promise<void> {
   if (!job.tenant || job.tenant.includes(':')) {
     throw new Error('LTCS-OCR-005 無效 tenant（不得為空或含冒號）');
   }
   const sanitized = safeJob(job);
-  await queue.add('ocr', sanitized, { ...DEFAULT_JOB_OPTS, jobId: `${sanitized.tenant}:${sanitized.jobId}` });
+  await queue.add('ocr', sanitized, { ...DEFAULT_JOB_OPTS, jobId: `${sanitized.tenant}#${sanitized.jobId}` });
 }

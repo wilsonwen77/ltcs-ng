@@ -2,6 +2,8 @@ node_modules/
 dist/
 coverage/
 *.log
+# 本機 OCR 語言模型快取（大檔，不入 repo；來源/sha256 見 src/ocr/OCR-ENGINE-PROVENANCE.md）
+.ocr-models/
 # 金鑰/機密：絕不入 repo（Wilson 紅線）
 .env
 .env.*

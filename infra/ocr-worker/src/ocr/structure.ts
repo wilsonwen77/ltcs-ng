@@ -14,12 +14,16 @@ export interface OcrField {
 export interface MedicationOcrFields {
   /** 全部非空行（去前後空白）＋各自信心。 */
   lines: OcrField[];
-  /** 看起來像藥名的候選行（啟發式；仍須人工覆核）。 */
-  drugNameCandidates: OcrField[];
+  /**
+   * 「含文字的候選行」（啟發式：含中日文字或 2+ 連續字母）。
+   * ⚠️ 命名刻意【不叫 drugName】：OCR 無法判定語意，候選行可能是藥名、也可能是用法/劑量/醫院名；
+   * 一律【人工覆核分類】，本模組不冒稱藥名權威（SPEC §十一：OCR＝輔助、非唯一真實來源）。
+   */
+  candidateLines: OcrField[];
 }
 
-// 純數字/純標點/過短的行不太可能是藥名；含至少一個中日文字或 2+ 連續英數字母視為候選。
-const DRUG_NAME_RE = /[一-鿿぀-ヿ]|[A-Za-z]{2,}/;
+// 含文字的候選行：含至少一個中日文字或 2+ 連續英數字母（排除純數字/純標點/過短）。非藥名判定。
+const TEXT_LINE_RE = /[一-鿿぀-ヿ]|[A-Za-z]{2,}/;
 
 function clamp01(n: number): number {
   if (!Number.isFinite(n)) return 0;
@@ -40,6 +44,6 @@ export function structureMedication(result: LocalOcrEngineResult): MedicationOcr
     if (value === '') continue;
     lines.push({ value, confidence: clamp01(b.confidence) });
   }
-  const drugNameCandidates = lines.filter((l) => DRUG_NAME_RE.test(l.value));
-  return { lines, drugNameCandidates };
+  const candidateLines = lines.filter((l) => TEXT_LINE_RE.test(l.value));
+  return { lines, candidateLines };
 }
