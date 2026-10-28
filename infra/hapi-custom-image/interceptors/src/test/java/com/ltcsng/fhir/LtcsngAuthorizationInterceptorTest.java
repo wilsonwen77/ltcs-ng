@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.hl7.fhir.r4.model.CodeSystem;
 import org.hl7.fhir.r4.model.IdType;
+import org.hl7.fhir.r4.model.ValueSet;
 
 import java.util.List;
 import java.util.HashMap;
@@ -174,9 +175,12 @@ class LtcsngAuthorizationInterceptorTest {
         otherDelete.getUserData().put(LtcsngAuthorizationInterceptor.UD_TERMINOLOGY_ADMIN, Boolean.TRUE);
         assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreDelete(null, otherDelete));
 
+        // ValueSet 現已納入受控術語：terminology-admin 授權層放行（維護細節見
+        // terminologyAdmin_canMaintainManagedValueSets_butNotOthers）。
         RequestDetails valueSet = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, null);
         when(valueSet.getResourceName()).thenReturn("ValueSet");
-        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(valueSet));
+        when(valueSet.getUserData()).thenReturn(new HashMap<>());
+        assertFalse(itc.buildRuleList(valueSet).isEmpty());
     }
 
     @Test
@@ -256,6 +260,54 @@ class LtcsngAuthorizationInterceptorTest {
         RequestDetails patient = req("Bearer " + tok, RestOperationTypeEnum.READ, "DEFAULT");
         when(patient.getResourceName()).thenReturn("Patient");
         assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(patient));
+    }
+
+    @Test
+    void terminologyAdmin_canMaintainManagedValueSets_butNotOthers() throws Exception {
+        // 受控術語現含兩個 ValueSet（NHIDrugCode、MedicationCode）；terminology-admin 可維護、精確命中才放行。
+        String tok = t.sign(TestJwt.base().claim("ltcsng_terminology_admin", true).build());
+        RequestDetails rd = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, null);
+        when(rd.getResourceName()).thenReturn("ValueSet");
+        when(rd.getUserData()).thenReturn(new HashMap<>());
+        // 授權層放行 ValueSet（terminology 型別）
+        assertFalse(itc.buildRuleList(rd).isEmpty());
+
+        ValueSet vsNhi = new ValueSet();
+        vsNhi.setId("ValueSet/ltcs-NHIDrugCode");
+        vsNhi.setUrl("https://fhir.ltcs-ng.tw/ValueSet/NHIDrugCode");
+        assertDoesNotThrow(() -> itc.tenantGuardPreUpdate(null, vsNhi, rd), "managed NHIDrugCode ValueSet 應放行");
+
+        ValueSet vsMed = new ValueSet();
+        vsMed.setId("ValueSet/ltcs-MedicationCode");
+        vsMed.setUrl("https://fhir.ltcs-ng.tw/ValueSet/MedicationCode");
+        assertDoesNotThrow(() -> itc.tenantGuardPreCreate(vsMed, rd), "managed MedicationCode ValueSet 應放行");
+
+        // 非受控 ValueSet → 拒
+        ValueSet other = new ValueSet();
+        other.setId("ValueSet/other");
+        other.setUrl("https://example.invalid/ValueSet/other");
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreCreate(other, rd));
+
+        // 影子：受控 id、錯 canonical（admin 需型別＋id＋canonical 精確命中）→ 拒
+        ValueSet shadow = new ValueSet();
+        shadow.setId("ValueSet/ltcs-NHIDrugCode");
+        shadow.setUrl("https://evil.invalid/ValueSet/x");
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreUpdate(null, shadow, rd));
+    }
+
+    @Test
+    void nonAdmin_cannotWriteManagedValueSet_dualLayer() throws Exception {
+        // 非 admin 於 DEFAULT 寫受控 ValueSet：第一層授權 AUTHZ-021 擋；第二層 storage AUTHZ-020 擋。
+        String tok = t.sign(TestJwt.base().claim("scope", "user/ValueSet.write").claim("tenant", "DEFAULT").build());
+        RequestDetails write = req("Bearer " + tok, RestOperationTypeEnum.UPDATE, "DEFAULT");
+        when(write.getResourceName()).thenReturn("ValueSet");
+        when(write.getUserData()).thenReturn(new HashMap<>());
+        assertThrows(ForbiddenOperationException.class, () -> itc.buildRuleList(write)); // 第一層
+
+        ValueSet vsNhi = new ValueSet();
+        vsNhi.setId("ValueSet/ltcs-NHIDrugCode");
+        vsNhi.setUrl("https://fhir.ltcs-ng.tw/ValueSet/NHIDrugCode");
+        assertThrows(ForbiddenOperationException.class, () -> itc.tenantGuardPreCreate(vsNhi, write)); // 第二層
     }
 
     @Test

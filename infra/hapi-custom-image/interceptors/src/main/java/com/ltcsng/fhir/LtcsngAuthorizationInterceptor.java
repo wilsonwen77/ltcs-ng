@@ -15,6 +15,7 @@ import ca.uhn.fhir.rest.server.interceptor.auth.RuleBuilder;
 import com.nimbusds.jwt.JWTClaimsSet;
 import org.hl7.fhir.instance.model.api.IBaseResource;
 import org.hl7.fhir.r4.model.CodeSystem;
+import org.hl7.fhir.r4.model.ValueSet;
 
 import java.util.List;
 
@@ -48,6 +49,38 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
     static final String UD_TERMINOLOGY_ADMIN = "ltcsng.terminologyAdmin";
     static final String MANAGED_TERMINOLOGY_ID = "ltcs-NHIDrugCode";
     static final String MANAGED_TERMINOLOGY_CANONICAL = "https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode";
+
+    /**
+     * 受控術語資產表（DEFAULT 全域；terminology-admin 可維護、租戶對 CodeSystem 唯讀）：
+     * 國家健保藥碼 CodeSystem，以及其兩個 ValueSet（NHIDrugCode 綁定、MedicationCode 多重編碼）。
+     * 每列＝{resourceType, 固定 id, 固定 canonical}。
+     */
+    static final String[][] MANAGED_TERMINOLOGY = {
+        { "CodeSystem", "ltcs-NHIDrugCode", "https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode" },
+        { "ValueSet", "ltcs-NHIDrugCode", "https://fhir.ltcs-ng.tw/ValueSet/NHIDrugCode" },
+        { "ValueSet", "ltcs-MedicationCode", "https://fhir.ltcs-ng.tw/ValueSet/MedicationCode" },
+    };
+
+    /** 寬鬆命中（防影子攻擊）：型別相符且 id 或 canonical 任一命中某受控資源。 */
+    private static boolean touchesManagedTerminology(String type, String id, String url) {
+        for (String[] m : MANAGED_TERMINOLOGY) {
+            if (m[0].equals(type) && (m[1].equals(id) || m[2].equals(url))) return true;
+        }
+        return false;
+    }
+
+    /** 嚴格命中（admin 自身寫入必須精確）：型別＋id＋canonical 全符合同一受控資源。 */
+    private static boolean isExactManagedTerminology(String type, String id, String url) {
+        for (String[] m : MANAGED_TERMINOLOGY) {
+            if (m[0].equals(type) && m[1].equals(id) && m[2].equals(url)) return true;
+        }
+        return false;
+    }
+
+    /** 受控術語的資源型別（CodeSystem/ValueSet）→ 回型別字串；其他型別回 null。 */
+    private static boolean isTerminologyResourceType(String type) {
+        return "CodeSystem".equals(type) || "ValueSet".equals(type);
+    }
 
     /** 正式：no-arg，從環境載入設定。 */
     public LtcsngAuthorizationInterceptor() {
@@ -102,7 +135,7 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
         String requestTenant = theRequestDetails.getTenantId();
         boolean defaultPartition = isDefaultPartition(requestTenant);
         boolean terminologyAdmin = defaultPartition && SmartScopeMapper.isTerminologyAdmin(claims)
-                && "CodeSystem".equals(theRequestDetails.getResourceName());
+                && isTerminologyResourceType(theRequestDetails.getResourceName());
         boolean sharedTerminologyRead = defaultPartition && isSharedTerminologyRead(theRequestDetails);
         if (!isMetadata && !adminServerOp) {
             if (defaultPartition) {
@@ -227,41 +260,54 @@ public class LtcsngAuthorizationInterceptor extends AuthorizationInterceptor {
                 && Boolean.TRUE.equals(rd.getUserData().get(UD_TERMINOLOGY_ADMIN));
         if (!verifiedAdmin) {
             throw new ForbiddenOperationException(
-                    "LTCS-AUTHZ-020: 受控國家健保碼表為受控術語資產，寫入預設拒絕；僅限專用 terminology-admin 維護");
+                    "LTCS-AUTHZ-020: 受控術語資產（國家健保碼表及其 ValueSet）寫入預設拒絕；僅限專用 terminology-admin 維護");
         }
         // 已驗 admin：交由 isTerminologyAdminRequest 強制 id+canonical+DEFAULT 的精確形狀。
     }
 
-    /** 寫入目標是否為受控健保碼表：資源 id 或 canonical 命中，或 id-targeted 請求指向固定 id（涵蓋 DELETE）。 */
+    private static String idPartOf(org.hl7.fhir.r4.model.IdType idElement) {
+        return idElement == null ? null : idElement.getIdPart();
+    }
+
+    /** 寫入目標是否為受控術語（CodeSystem 或 ValueSet）：資源 id/canonical 寬鬆命中，或 id-targeted 請求（涵蓋 DELETE）。 */
     private static boolean targetsManagedTerminology(IBaseResource resource, RequestDetails rd) {
         if (resource instanceof CodeSystem) {
             CodeSystem cs = (CodeSystem) resource;
-            String id = cs.getIdElement() == null ? null : cs.getIdElement().getIdPart();
-            if (MANAGED_TERMINOLOGY_ID.equals(id)) return true;
-            if (MANAGED_TERMINOLOGY_CANONICAL.equals(cs.getUrl())) return true;
+            if (touchesManagedTerminology("CodeSystem", idPartOf(cs.getIdElement()), cs.getUrl())) return true;
         }
-        return rd != null && "CodeSystem".equals(rd.getResourceName())
-                && rd.getId() != null && MANAGED_TERMINOLOGY_ID.equals(rd.getId().getIdPart());
+        if (resource instanceof ValueSet) {
+            ValueSet vs = (ValueSet) resource;
+            if (touchesManagedTerminology("ValueSet", idPartOf(vs.getIdElement()), vs.getUrl())) return true;
+        }
+        return rd != null && rd.getId() != null && isTerminologyResourceType(rd.getResourceName())
+                && touchesManagedTerminology(rd.getResourceName(), rd.getId().getIdPart(), null);
     }
 
     private static boolean isTerminologyAdminRequest(IBaseResource resource, RequestDetails rd) {
         boolean verifiedAdmin = rd != null && rd.getUserData() != null
                 && Boolean.TRUE.equals(rd.getUserData().get(UD_TERMINOLOGY_ADMIN));
         if (!verifiedAdmin) return false;
-        if (!isDefaultPartition(rd.getTenantId()) || !"CodeSystem".equals(rd.getResourceName())) {
-            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 僅可維護 DEFAULT 的指定健保碼表");
+        final String rn = rd.getResourceName();
+        if (!isDefaultPartition(rd.getTenantId()) || !isTerminologyResourceType(rn)) {
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 僅可維護 DEFAULT 的指定受控術語（CodeSystem/ValueSet）");
         }
         if (resource == null) {
-            if (rd.getId() != null && MANAGED_TERMINOLOGY_ID.equals(rd.getId().getIdPart())) return true;
-            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin DELETE 缺指定健保碼表 id");
+            // DELETE by id：型別＋id 命中某受控資源（canonical 不在 body）。
+            if (rd.getId() != null && touchesManagedTerminology(rn, rd.getId().getIdPart(), null)) return true;
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin DELETE 缺指定受控術語 id");
         }
-        if (!(resource instanceof CodeSystem)) {
-            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 僅可維護 CodeSystem");
+        final String type;
+        final String id;
+        final String url;
+        if (resource instanceof CodeSystem) {
+            CodeSystem cs = (CodeSystem) resource; type = "CodeSystem"; id = idPartOf(cs.getIdElement()); url = cs.getUrl();
+        } else if (resource instanceof ValueSet) {
+            ValueSet vs = (ValueSet) resource; type = "ValueSet"; id = idPartOf(vs.getIdElement()); url = vs.getUrl();
+        } else {
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 僅可維護 CodeSystem/ValueSet");
         }
-        CodeSystem codeSystem = (CodeSystem) resource;
-        if (!MANAGED_TERMINOLOGY_ID.equals(codeSystem.getIdElement().getIdPart())
-                || !MANAGED_TERMINOLOGY_CANONICAL.equals(codeSystem.getUrl())) {
-            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 不得維護其他 CodeSystem");
+        if (!type.equals(rn) || !isExactManagedTerminology(type, id, url)) {
+            throw new ForbiddenOperationException("LTCS-AUTHZ-019: terminology admin 不得維護其他術語資源（需型別＋id＋canonical 精確命中受控資產）");
         }
         return true;
     }
