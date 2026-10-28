@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DrugBinding, DrugCandidate } from '../../api/medication';
+import type { DrugBinding } from '../../api/medication';
 import { createAndVerifyMedicationRequest, type CareType } from '../../api/medicationRequest';
-import QuickSelect from './QuickSelect';
 
 export interface MedicationOrderPanelProps {
   /** 個案 opaque id。 */
   patientId: string;
-  /** 常用/在用優先健保碼（傳給快選置頂）。 */
-  priorityCodes?: string[];
-  /** 開立成功回呼（供上層刷新清單等）。 */
+  /** 已由上層單一快選選定的藥品綁定（本面板不自帶搜尋框）。 */
+  binding: DrugBinding;
+  /** 開立成功回呼（供上層刷新在用清單等）。 */
   onOrdered?: (id: string) => void;
 }
 
@@ -20,27 +19,25 @@ type Status =
   | { kind: 'error' };
 
 /**
- * Tier 1「開立用藥護理」面板：護理人員／藥師選正式健保藥品後開立用藥護理醫囑（非醫師處方箋）。
- * 選藥沿用 QuickSelect；送出經 createAndVerifyMedicationRequest（後端 Idempotency-Key＋讀回核對）。
+ * Tier 1「開立用藥護理」動作（護理人員／藥師，非醫師處方箋）。
+ * 不自帶藥品搜尋框——藥品由上層單一 QuickSelect 選定後以 binding 傳入，同頁可與「記成在用藥」並列兩個動作。
  */
-export default function MedicationOrderPanel({ patientId, priorityCodes = [], onOrdered }: MedicationOrderPanelProps) {
+export default function MedicationOrderPanel({ patientId, binding, onOrdered }: MedicationOrderPanelProps) {
   const { t } = useTranslation();
-  const [selected, setSelected] = useState<{ binding: DrugBinding; candidate: DrugCandidate } | null>(null);
   const [careType, setCareType] = useState<CareType>('nursing-care');
   const [dosageText, setDosageText] = useState('');
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
 
   async function submit() {
-    if (!selected || status.kind === 'busy') return;
+    if (status.kind === 'busy') return;
     setStatus({ kind: 'busy' });
     try {
       const result = await createAndVerifyMedicationRequest(
         patientId,
-        selected.binding,
+        binding,
         { careType, dosageText: dosageText.trim() || undefined },
       );
       setStatus({ kind: 'confirmed', id: result.id });
-      setSelected(null);
       setDosageText('');
       onOrdered?.(result.id);
     } catch {
@@ -49,21 +46,9 @@ export default function MedicationOrderPanel({ patientId, priorityCodes = [], on
   }
 
   return (
-    <section className="med-order" aria-label={t('medication.order.title')}>
+    <div className="med-order" aria-label={t('medication.order.title')}>
       <h3 className="med-order-title">{t('medication.order.title')}</h3>
       <p className="muted med-order-intro">{t('medication.order.intro')}</p>
-
-      <QuickSelect
-        priorityCodes={priorityCodes}
-        onSelect={(binding, candidate) => {
-          setSelected({ binding, candidate });
-          setStatus({ kind: 'idle' });
-        }}
-      />
-
-      {selected && (
-        <p className="med-order-selected">{t('medication.quickSelect.selected', { name: selected.candidate.nameZh })}</p>
-      )}
 
       <fieldset className="med-order-caretype">
         <legend>{t('medication.order.careTypeLabel')}</legend>
@@ -100,19 +85,18 @@ export default function MedicationOrderPanel({ patientId, priorityCodes = [], on
       <button
         type="button"
         className="btn-primary med-order-submit"
-        disabled={!selected || status.kind === 'busy'}
+        disabled={status.kind === 'busy'}
         onClick={submit}
       >
         {status.kind === 'busy' ? t('medication.order.confirming') : t('medication.order.submit')}
       </button>
 
-      {!selected && <p className="muted med-order-hint">{t('medication.order.selectFirst')}</p>}
       {status.kind === 'confirmed' && (
         <p className="med-order-ok" role="status">{t('medication.order.confirmed', { id: status.id })}</p>
       )}
       {status.kind === 'error' && (
         <p className="alert med-order-err" role="alert">{t('medication.order.failed')}</p>
       )}
-    </section>
+    </div>
   );
 }

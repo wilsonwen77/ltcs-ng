@@ -5,6 +5,7 @@ import type { DrugBinding, DrugCandidate } from '../api/medication';
 import { isOpaquePatientId } from '../api/fhir';
 import { createAndVerifyMedicationStatement, listActiveMedicationNhiCodes } from '../api/medicationStatement';
 import QuickSelect from '../components/medication/QuickSelect';
+import MedicationOrderPanel from '../components/medication/MedicationOrderPanel';
 
 export default function CaseMedicationPage() {
   const { id } = useParams<{ id: string }>();
@@ -110,6 +111,12 @@ export default function CaseMedicationPage() {
           >
             {busyKey === currentKey ? t('medication.casePage.confirming') : t('medication.casePage.add')}
           </button>
+          {/* 同一選藥的第二個動作：Tier1 開立用藥護理（護理/藥師，非醫師處方箋）。共用上方單一搜尋框。 */}
+          <MedicationOrderPanel
+            patientId={id}
+            binding={current.binding}
+            onOrdered={() => setActiveRefresh((version) => version + 1)}
+          />
         </section>
       )}
       {confirmedId && <p role="status">{t('medication.casePage.confirmed', { id: confirmedId })}</p>}
