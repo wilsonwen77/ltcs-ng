@@ -39,7 +39,7 @@ services:
       - isohapi_kcdata:/opt/keycloak/data
 
   iso-hapi:
-    image: ltcsng-hapi-auth:v7.4.0-0.1.0   # 既有自訂映像（含攔截器）
+    image: ltcsng-hapi-auth:${ISO_HAPI_IMAGE_TAG:-v7.4.0-0.1.0}   # 可切換；隔離測試用 iso-current（含現行攔截器）
     container_name: iso-hapi
     depends_on:
       iso-pg:
