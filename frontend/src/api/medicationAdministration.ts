@@ -28,6 +28,27 @@ interface MedicationRequestResource {
   dosageInstruction?: Array<{ text?: unknown }>;
 }
 
+/** 一筆已登記的給藥紀錄（供「給藥紀錄一覽」回看）。 */
+export interface AdministrationRow {
+  id: string;
+  nhiCode: string;
+  status: AdministrationStatus;
+  effectiveDateTime: string;
+  dose: string;
+  route: string;
+  notGivenReason: string;
+}
+
+interface MedicationAdministrationResource {
+  resourceType?: unknown;
+  id?: unknown;
+  status?: unknown;
+  effectiveDateTime?: unknown;
+  medicationCodeableConcept?: { coding?: Array<{ system?: unknown; code?: unknown }> };
+  dosage?: { text?: unknown; route?: { text?: unknown } };
+  statusReason?: Array<{ text?: unknown }>;
+}
+
 async function responseJson(res: Response, action: string): Promise<unknown> {
   if (!res.ok) throw new Error(`administration: ${action} ${res.status}`);
   try {
@@ -67,6 +88,35 @@ export async function listActiveOrders(patientId: string): Promise<ActiveOrder[]
     });
   }
   return orders;
+}
+
+/** 列個案已登記的給藥紀錄（唯讀，最新在前）。只收結構完整的 MedicationAdministration。 */
+export async function listAdministrations(patientId: string): Promise<AdministrationRow[]> {
+  if (!isOpaquePatientId(patientId)) throw new Error('administration: 個案識別碼無效');
+  const res = await fetch(`${API_BASE}/medication/administrations/active?patientId=${encodeURIComponent(patientId)}`, {
+    method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
+  });
+  const body = (await responseJson(res, 'administrations GET')) as { entries?: unknown };
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const rows: AdministrationRow[] = [];
+  for (const entry of entries) {
+    const r = entry as MedicationAdministrationResource;
+    if (r?.resourceType !== 'MedicationAdministration' || typeof r.id !== 'string') continue;
+    if (r.status !== 'completed' && r.status !== 'not-done') continue;
+    const coding = (r.medicationCodeableConcept?.coding ?? []).find(
+      (c) => c.system === NHI_SYSTEM && typeof c.code === 'string' && c.code.trim() !== '',
+    );
+    rows.push({
+      id: r.id,
+      nhiCode: coding ? String(coding.code) : '',
+      status: r.status,
+      effectiveDateTime: typeof r.effectiveDateTime === 'string' ? r.effectiveDateTime : '',
+      dose: typeof r.dosage?.text === 'string' ? r.dosage.text : '',
+      route: typeof r.dosage?.route?.text === 'string' ? (r.dosage.route.text as string) : '',
+      notGivenReason: typeof r.statusReason?.[0]?.text === 'string' ? (r.statusReason[0].text as string) : '',
+    });
+  }
+  return rows;
 }
 
 /**

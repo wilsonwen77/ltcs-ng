@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { administer, listActiveOrders } from '../api/medicationAdministration';
+import { administer, listActiveOrders, listAdministrations } from '../api/medicationAdministration';
 
 const NHI_SYSTEM = 'https://fhir.ltcs-ng.tw/CodeSystem/NHIDrugCode';
 function jsonResponse(body: unknown, status = 200): Response {
@@ -93,6 +93,44 @@ describe('medicationAdministration api', () => {
     });
     expect(r.status).toBe('not-done');
     expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toMatchObject({ status: 'not-done', notGivenReason: '個案拒服' });
+  });
+
+  it('listAdministrations：映射狀態/劑量/途徑/未給原因，最新在前原序保留', async () => {
+    const given = {
+      resourceType: 'MedicationAdministration', id: 'adm-1', status: 'completed',
+      effectiveDateTime: '2026-10-28T06:00:00Z',
+      medicationCodeableConcept: { coding: [{ system: NHI_SYSTEM, code: 'A000001000' }] },
+      dosage: { text: '1 顆', route: { text: '口服' } },
+    };
+    const notDone = {
+      resourceType: 'MedicationAdministration', id: 'adm-2', status: 'not-done',
+      effectiveDateTime: '2026-10-28T05:00:00Z',
+      medicationCodeableConcept: { coding: [{ system: NHI_SYSTEM, code: 'A000002000' }] },
+      statusReason: [{ text: '個案拒服' }],
+    };
+    const fetchSpy = vi.fn().mockResolvedValueOnce(jsonResponse({ total: 2, entries: [given, notDone] }, 200));
+    vi.stubGlobal('fetch', fetchSpy);
+    const rows = await listAdministrations('pat-1');
+    expect(fetchSpy.mock.calls[0][0]).toMatch(/\/medication\/administrations\/active\?patientId=pat-1$/);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ id: 'adm-1', status: 'completed', nhiCode: 'A000001000', dose: '1 顆', route: '口服' });
+    expect(rows[1]).toMatchObject({ id: 'adm-2', status: 'not-done', nhiCode: 'A000002000', notGivenReason: '個案拒服' });
+  });
+
+  it('listAdministrations：非 MedicationAdministration 或壞狀態被濾除', async () => {
+    const bad1 = { resourceType: 'Procedure', id: 'x1', status: 'completed' };
+    const bad2 = { resourceType: 'MedicationAdministration', id: 'x2', status: 'in-progress' };
+    const fetchSpy = vi.fn().mockResolvedValueOnce(jsonResponse({ total: 2, entries: [bad1, bad2] }, 200));
+    vi.stubGlobal('fetch', fetchSpy);
+    const rows = await listAdministrations('pat-1');
+    expect(rows).toHaveLength(0);
+  });
+
+  it('listAdministrations：非法個案 id → 丟且無 fetch', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    await expect(listAdministrations('../x')).rejects.toThrow();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('administer：後端 400（五對不符）→ 丟', async () => {

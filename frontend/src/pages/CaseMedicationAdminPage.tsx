@@ -2,7 +2,20 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isOpaquePatientId } from '../api/fhir';
-import { administer, listActiveOrders, type ActiveOrder } from '../api/medicationAdministration';
+import {
+  administer,
+  listActiveOrders,
+  listAdministrations,
+  type ActiveOrder,
+  type AdministrationRow,
+} from '../api/medicationAdministration';
+
+function formatWhen(iso: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString();
+}
 
 type SubmitState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'ok'; id: string; given: boolean } | { kind: 'err' };
 
@@ -15,6 +28,8 @@ export default function CaseMedicationAdminPage() {
 
   const [orders, setOrders] = useState<ActiveOrder[]>([]);
   const [loadErr, setLoadErr] = useState(false);
+  const [log, setLog] = useState<AdministrationRow[]>([]);
+  const [logErr, setLogErr] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState<ActiveOrder | null>(null);
   const [dose, setDose] = useState('');
@@ -26,11 +41,17 @@ export default function CaseMedicationAdminPage() {
     if (!valid) return;
     let live = true;
     setLoadErr(false);
+    setLogErr(false);
     listActiveOrders(patientId)
       .then((list) => { if (live) setOrders(list); })
       .catch(() => { if (live) { setOrders([]); setLoadErr(true); } });
+    listAdministrations(patientId)
+      .then((rows) => { if (live) setLog(rows); })
+      .catch(() => { if (live) { setLog([]); setLogErr(true); } });
     return () => { live = false; };
   }, [patientId, valid, refresh]);
+
+  const drugNameByCode = new Map(orders.map((o) => [o.nhiCode, o.drugDisplay]));
 
   if (!valid) return <Navigate to="/cases" replace />;
 
@@ -116,6 +137,32 @@ export default function CaseMedicationAdminPage() {
         <p role="status">{t(submit.given ? 'medicationAdmin.givenOk' : 'medicationAdmin.notGivenOk', { id: submit.id })}</p>
       )}
       {submit.kind === 'err' && <p className="alert" role="alert">{t('medicationAdmin.failed')}</p>}
+
+      <section className="card" aria-label={t('medicationAdmin.logTitle')}>
+        <h2>{t('medicationAdmin.logTitle')}</h2>
+        {logErr ? (
+          <p className="alert" role="alert">{t('medicationAdmin.logErr')}</p>
+        ) : log.length === 0 ? (
+          <p className="muted">{t('medicationAdmin.logEmpty')}</p>
+        ) : (
+          <ul className="admin-log">
+            {log.map((row) => (
+              <li key={row.id} className={`admin-log-item ${row.status === 'not-done' ? 'not-given' : 'given'}`}>
+                <span className={`status-pill ${row.status === 'not-done' ? 'not-given' : 'given'}`}>
+                  {t(row.status === 'not-done' ? 'medicationAdmin.statusNotGiven' : 'medicationAdmin.statusGiven')}
+                </span>
+                <span className="admin-log-drug">{drugNameByCode.get(row.nhiCode) ?? row.nhiCode}</span>
+                {row.effectiveDateTime && <span className="muted">{formatWhen(row.effectiveDateTime)}</span>}
+                {row.dose && <span className="muted">{t('medicationAdmin.logDose', { dose: row.dose })}</span>}
+                {row.route && <span className="muted">{t('medicationAdmin.logRoute', { route: row.route })}</span>}
+                {row.status === 'not-done' && row.notGivenReason && (
+                  <span className="muted">{t('medicationAdmin.logReason', { reason: row.notGivenReason })}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

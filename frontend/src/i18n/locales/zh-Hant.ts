@@ -512,6 +512,14 @@ export const zhHant = {
     givenOk: '已完成給藥（{{id}}）',
     notGivenOk: '已記未給藥（{{id}}）',
     failed: '給藥送出失敗（可能五對不符或權限不足）。',
+    logTitle: '給藥紀錄（最新在前）',
+    logEmpty: '尚無給藥紀錄',
+    logErr: '載入給藥紀錄失敗，請稍後再試。',
+    statusGiven: '已給',
+    statusNotGiven: '未給',
+    logDose: '劑量 {{dose}}',
+    logRoute: '途徑 {{route}}',
+    logReason: '未給原因：{{reason}}',
   },
   // enum 顯示 label：key＝wire 值（送 backend/驗證白名單用、原封不動），value＝顯示文案。
   // 🔴 僅顯示層映射；wire 值永遠取自 useIntakeForm 的 enum 陣列，不由此處定義。
