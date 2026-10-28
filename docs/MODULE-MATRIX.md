@@ -32,7 +32,7 @@
 |---|---|---|---|---|
 | 機構基本資料/系統設定（09·1A·2A） | Organization、Location（機構/房間/床位實體層） | Batch 0 | 建租戶機構樹、Location 階層；read/search 綠 | M |
 | 代碼表（29 碼表／09 服務項目·國例假日·片語） | **30 CodeSystem + 30 ValueSet**（Lane-G 已產） | Batch 0 | $lookup/$validate-code/$expand 綠 | S ✅已產 |
-| 人員/角色/督導（04·15·25） | Practitioner、PractitionerRole、Organization（督導關係） | 機構 | 建員工+角色+督導所屬關係；證照三類硬擋 | M |
+| 人員/角色/督導（04·15·25） | Practitioner、PractitionerRole、Organization（督導關係） | 機構 | 建**機構內部員工**+角色+督導所屬；**長照人員 4 類硬擋**（照顧服務/居家督導/專業服務/照顧管理，更正原「三類」，見 research/LTC-PERSONNEL-CATEGORIES）。**照管師＝外部參照**（照管中心派案、非內部員工）。🟢 後端已建（personnel 模組：建立+4 類硬擋+列表，jest 8/8） | M |
 
 ### Batch 2 — 個案/住民主檔
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
@@ -64,7 +64,7 @@
 | 生理測量/身高體重（05·16·26） | Observation（vital-signs profile） | 個案 | 測量值+趨勢 | S |
 | 菜單／伙食／倉儲（25，住民） | **InventoryItem（Basic，Lane-G 已產）**、NutritionOrder | 機構 | 庫存量、菜單、飲食醫囑 | M |
 | 在用藥／用藥史 | MedicationStatement | Patient、官方藥品主檔 | 建立「病人目前／曾使用什麼藥」；不代表醫囑或已給藥 | M |
-| 開藥／醫囑 | MedicationRequest | Patient、官方藥品主檔、Practitioner | 建立處方／醫囑及狀態；不代表已執行 | M |
+| 開藥／用藥護理 | MedicationRequest | Patient、官方藥品主檔、Practitioner | **長照開藥分兩層**（見 research/MEDICATION-ORDERING-LTC）：**Tier1 用藥護理**（護理/藥師開指示藥/常備藥，非醫師處方；🟢 後端+前端已建，careType=nursing/pharmacist-care）；**Tier2 醫師 HCA 簽章處方**（保留，需電子簽核+醫事卡，L 級紅線，未做）。目前無診所系統介接 | M（Tier1）／L（Tier2 簽章） |
 | eMAR 實際給藥 | MedicationAdministration | MedicationRequest、Patient、Practitioner | 留下何時、誰、實際給了什麼；五對閉環另驗 | L（用藥安全） |
 
 ### Batch 7 — 請款/申報/政府上傳（🔴 高風險）

@@ -75,6 +75,7 @@
 - 2026-10-27 `MEDICATION-TERMINOLOGY-GLOBAL-E2E-20261027`：隔離三件組閉合 `/DEFAULT` global 首載／冪等／租戶讀驗碼與寫拒絕／故意失敗回復；新增 410 tombstone、空 FHIR primitive 與容量注意事項。這是隔離證據，不授權切換現行 HAPI；接手 AI 須先獨立重現。
 - 2026-10-27 `MEDICATION-TERMINOLOGY-BOUNDARY-HARDENING-20261027`：非作者審查後把術語豁免鎖到 DEFAULT＋固定 NHI CodeSystem，loader 改專用 secret env，compose 新 HAPI image 改為變更窗明示、預設維持舊版；既有 Session 下一安全點重讀。
 - 2026-10-28 `WORKFLOW-11-DEPLOY-REAFFIRM-20261028`（Wilson 2026-10-28 指示「新工作法佈置＋修改專案 MD」）：核對 `D:/life/WORKFLOW-11-PORTABLE.md` v1.2 與 `D:/life/CHANGE-BROADCAST-PROTOCOL.md` v1.1＝本專案 `docs/WORKFLOW-11.md`(v1.2)＋專案 adapter 入口檔（統一節奏／兩段式審／program-envelope）＋本登記已同內容佈置完成、無需改寫（QF-20 避免政策堆積）。本輪動作＝向全部 lane 廣播重新對齊並記本筆；6 條 lane 已廣播，p0／p0b／Lane-R／Lane-I 已回確認對齊、Lane-G 待 D 收尾對齊、Lane-F 離線待重連。既有 Session 於下一次接工或安全交接點重讀本登記與工作法檔。附記：本輪一度以 git checkout 誤還原 rescue 批次未提交的 2026-10-27 五筆通知紀錄，已由本輪備份復原並一併提交保存（QF-05 教訓：還原前先確認無他 writer 未提交內容）。
+- 2026-10-28 `SPEC-BASELINE-v2.3-20261028`：本輪多項規格級變動已寫入 SPEC-BASELINE v2.3 與 MODULE-MATRIX——①開藥分 Tier1 用藥護理(護理/藥師,已建)/Tier2 醫師 HCA 簽章處方(L 紅線,未做)；②臨床電子簽核未開發；③機構人員「證照三類」**更正為官方 4 類**硬擋，照管師=外部參照，機構內部員工模組已建(personnel,jest 8/8)；④給付金流(申報/請款)=獨立 L 級紅線模組,未動工；⑤整合退修 5 項全收斂、#3 ValueSet 載入器補齊(dormant)並隔離實證通過(實際載入現行 HAPI=紅線待 Wilson)。新增研究檔 research/MEDICATION-ORDERING-LTC、LTC-PERSONNEL-CATEGORIES、CARE-MANAGER-SCOPE。影響 backend(medication-request/personnel)、frontend(medication)、infra(terminology-loader/hapi-interceptors)。既有 Session 下一安全交接點重讀 v2.3。
 
 ---
 

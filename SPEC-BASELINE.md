@@ -1,4 +1,4 @@
-# LTCS-NG 規格工作基準（Working Baseline v2.2 — 未凍結，退修中）
+# LTCS-NG 規格工作基準（Working Baseline v2.3 — 未凍結，退修中）
 
 > 🔒 **鎖定位置（本案規格表）**：`D:\life\ltcs-ng\SPEC-BASELINE.md`
 > 🔒 **進度表鎖定位置**：`D:\life\ltcs-ng\docs\PROGRESS.md`
@@ -14,6 +14,13 @@
 - 前端 mock／fixture 健保碼不得產生正式 FHIR Coding；正式資料只從受保護的本機藥品主檔 API 取得。
 - 藥袋／處方箋原圖不上雲；本機 OCR 並去除姓名、病人編號、身分證字號及其他可識別欄位後，只有通過檢核的最小化純文字才可送 Gemini；守衛未完成前維持 blocked。
 - `MedicationStatement`＝在用／用藥史，`MedicationRequest`＝醫囑／處方，`MedicationAdministration`＝實際給藥紀錄，不得混稱完成。
+
+## v2.3 變動（2026-10-28；supersededBy v2.2 的相關條款）
+- **開藥分兩層**（research/MEDICATION-ORDERING-LTC）：**Tier1 用藥護理**＝護理人員/藥師開指示藥/常備藥（非醫師處方箋；已建後端+前端，`MedicationRequest` 帶 careType=nursing/pharmacist-care）；**Tier2 醫師 HCA 醫事卡簽章處方**＝保留功能，需電子簽核（FHIR Provenance/Signature+醫事憑證），屬 **L 級紅線**，未做。目前無診所系統介接。
+- **臨床電子簽核目前未開發**：程式中「簽章」僅 JWT 認證＋租戶 provenance，非醫師處方電子簽章。
+- **機構人員（personnel）**：長照人員官方 **4 類**（照顧服務/居家督導/專業服務/照顧管理）硬擋（**更正原「證照三類」**，research/LTC-PERSONNEL-CATEGORIES）。**照管師＝照顧管理人員＝外部參照**（長照管理中心派案，非機構內部員工）；已建機構內部員工後端模組。
+- **給付金流（申報/請款）**為**獨立 L 級模組（紅線）**：機構側做服務記錄申報→支審上傳→長照支付 FeeAPI 核銷（服務碼六層+Claim+不可變台帳+單一送件者）；照管師為核定派案方。尚未動工，待 Wilson。
+- **整合退修 5 項全數收斂**（Codex 整合審）：#1 受控碼表預設 deny、#2 OCR 完整性 fail-closed、#4 loader 樂觀鎖、#5 最小權限皆修復；#3 ValueSet 載入器補齊（dormant）並**隔離 HAPI 實證端到端通過**（CodeSystem 45,217+2 ValueSet 載入、非 admin 寫被擋 403）。**實際載入現行 HAPI＝切碼表紅線，待 Wilson 授權**（需正式憑證+換映像+QF_LIVE_OK）。
 
 ## 🔴 Codex 第二輪（v2.1）結論（收據 `scratchpad/codex_review2_out.txt`）
 第一輪：已修5/部分6/未修0。新發現 **Critical 2 + Major 6**：
