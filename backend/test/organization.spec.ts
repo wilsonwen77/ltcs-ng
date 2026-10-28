@@ -1,0 +1,81 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
+import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+
+const token = (scope = 'user/Organization.cr') => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
+const body = (overrides: Record<string, unknown> = {}) => ({ name: '示範長照機構', ...overrides });
+
+describe('Organization（機構）endpoint', () => {
+  let app: INestApplication;
+  let store: FakeFhirStore;
+
+  beforeEach(async () => {
+    store = new FakeFhirStore(false, SEED);
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store)
+      .compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+
+  afterEach(async () => app?.close());
+
+  const submit = (payload: Record<string, unknown> = body(), idemKey = 'o-1', scope?: string) =>
+    request(app.getHttpServer())
+      .post('/organizations')
+      .set({ Authorization: `Bearer ${token(scope)}`, 'Idempotency-Key': idemKey })
+      .send(payload);
+
+  it('建立機構：201、name 落地；同 key 重放→200 同一筆', async () => {
+    const first = await submit();
+    const replay = await submit();
+    expect(first.status).toBe(201);
+    expect(first.body.created).toBe(true);
+    expect(first.body.resource.resourceType).toBe('Organization');
+    expect(first.body.resource.name).toBe('示範長照機構');
+    expect(replay.status).toBe(200);
+    expect(replay.body.created).toBe(false);
+    expect(replay.body.resource.id).toBe(first.body.resource.id);
+  });
+
+  it('partOf：指向本租戶既有機構 → 201；指向不存在 → 400', async () => {
+    const parent = await submit(body(), 'o-parent');
+    const child = await submit(body({ name: '附設日照', partOfId: parent.body.resource.id }), 'o-child');
+    expect(child.status).toBe(201);
+    expect(child.body.resource.partOf.reference).toBe(`Organization/${parent.body.resource.id}`);
+    const dangling = await submit(body({ partOfId: 'no-such-org' }), 'o-bad');
+    expect(dangling.status).toBe(400);
+  });
+
+  it('缺 Idempotency-Key → 400；缺/過長 name → 400', async () => {
+    const noKey = await request(app.getHttpServer()).post('/organizations')
+      .set({ Authorization: `Bearer ${token()}` }).send(body());
+    expect(noKey.status).toBe(400);
+    expect((await submit(body({ name: '' }), 'o-n1')).status).toBe(400);
+    expect((await submit(body({ name: 'x'.repeat(201) }), 'o-n2')).status).toBe(400);
+  });
+
+  it('deny：缺 Organization.c 或 .r → 403', async () => {
+    expect((await submit(body(), 'o-d1', 'user/Organization.r')).status).toBe(403);
+    expect((await submit(body(), 'o-d2', 'user/Organization.c')).status).toBe(403);
+  });
+
+  // ── 列本租戶機構 ──
+  const list = (scope = 'user/Organization.r') =>
+    request(app.getHttpServer()).get('/organizations').set({ Authorization: `Bearer ${token(scope)}` });
+
+  it('列機構：回本租戶 Organization', async () => {
+    await submit(body(), 'o-l1');
+    await submit(body({ name: '第二機構' }), 'o-l2');
+    const all = await list();
+    expect(all.status).toBe(200);
+    expect(all.body.total).toBe(2);
+  });
+
+  it('deny：列表缺 Organization.r → 403', async () => {
+    expect((await list('user/Observation.r')).status).toBe(403);
+  });
+});

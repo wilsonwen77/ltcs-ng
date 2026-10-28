@@ -32,7 +32,7 @@
 |---|---|---|---|---|
 | 機構基本資料/系統設定（09·1A·2A） | Organization、Location（機構/房間/床位實體層） | Batch 0 | 建租戶機構樹、Location 階層；read/search 綠 | M |
 | 代碼表（29 碼表／09 服務項目·國例假日·片語） | **30 CodeSystem + 30 ValueSet**（Lane-G 已產） | Batch 0 | $lookup/$validate-code/$expand 綠 | S ✅已產 |
-| 人員/角色/督導（04·15·25） | Practitioner、PractitionerRole、Organization（督導關係） | 機構 | 建**機構內部員工**+角色+督導所屬；**長照人員 4 類硬擋**（照顧服務/居家督導/專業服務/照顧管理，更正原「三類」，見 research/LTC-PERSONNEL-CATEGORIES）。**照管師＝外部參照**（照管中心派案、非內部員工）。🟢 後端已建（personnel 模組：建立+4 類硬擋+列表，jest 8/8） | M |
+| 人員/角色/督導（04·15·25） | Practitioner、PractitionerRole、Organization（督導關係） | 機構 | 建**機構內部員工**+角色+督導所屬；**長照人員 4 類硬擋**（照顧服務/居家督導/專業服務/照顧管理，更正原「三類」，見 research/LTC-PERSONNEL-CATEGORIES）。**照管師＝外部參照**（照管中心派案、非內部員工）。🟢 後端已建：personnel（建立+4 類硬擋+列表，jest 8/8）＋organization（機構資料，一租戶可多筆、partOf，jest 6/6）＋practitioner-role（人員×機構×角色＋supervisor 延伸欄位；伺服器驗人員/機構/督導角色皆本租戶既有、不得督導自己；督導看團隊/依人員過濾，jest 8/8）。授權仍走每筆租戶標籤、不靠機構階層。**照服員↔個案**服務對應沿用 CareTeam，不重做。前端待批 | M |
 
 ### Batch 2 — 個案/住民主檔
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |

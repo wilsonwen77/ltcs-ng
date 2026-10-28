@@ -14,6 +14,8 @@ import { MedicationRequestModule } from './medication-request/medication-request
 import { PersonnelModule } from './personnel/personnel.module';
 import { ServiceRecordModule } from './service-record/service-record.module';
 import { MedicationAdministrationModule } from './medication-administration/medication-administration.module';
+import { OrganizationModule } from './organization/organization.module';
+import { PractitionerRoleModule } from './practitioner-role/practitioner-role.module';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -21,7 +23,7 @@ import { MedicationAdministrationModule } from './medication-administration/medi
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule],
   controllers: [HealthController],
 })
 export class AppModule {}
