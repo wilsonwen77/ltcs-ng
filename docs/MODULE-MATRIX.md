@@ -61,7 +61,7 @@
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
 |---|---|---|---|---|
 | 服務紀錄單/活動紀錄/每日紀錄（05·16·26） | Procedure、Observation、DocumentReference | 排班、照護計畫 | 服務執行留痕、可列印紙本。🟢 後端已建（service-record：Procedure＋活動白名單硬擋＋病人隔離，jest 11/11） | M |
-| 生理測量/身高體重（05·16·26） | Observation（vital-signs profile） | 個案 | 測量值+趨勢 | S |
+| 生理測量/身高體重（05·16·26） | Observation（vital-signs profile） | 個案 | 測量值+趨勢。🟢 後端+前端已建（vital-signs：8 型白名單[收縮壓/舒張壓/脈搏/體溫/呼吸/血氧/體重/血糖]＋LOINC＋UCUM 單位＋**合理值域硬擋**[如體溫 420→400]＋病人隔離，jest 7/7；前端個案詳情頁入口+記錄+清單，vitest 4）。趨勢圖待批 | S |
 | 菜單／伙食／倉儲（25，住民） | **InventoryItem（Basic，Lane-G 已產）**、NutritionOrder | 機構 | 庫存量、菜單、飲食醫囑 | M |
 | 在用藥／用藥史 | MedicationStatement | Patient、官方藥品主檔 | 建立「病人目前／曾使用什麼藥」；不代表醫囑或已給藥 | M |
 | 開藥／用藥護理 | MedicationRequest | Patient、官方藥品主檔、Practitioner | **長照開藥分兩層**（見 research/MEDICATION-ORDERING-LTC）：**Tier1 用藥護理**（護理/藥師開指示藥/常備藥，非醫師處方；🟢 後端+前端已建，careType=nursing/pharmacist-care）；**Tier2 醫師 HCA 簽章處方**（保留，需電子簽核+醫事卡，L 級紅線，未做）。目前無診所系統介接 | M（Tier1）／L（Tier2 簽章） |
