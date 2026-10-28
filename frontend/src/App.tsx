@@ -16,6 +16,7 @@ import AssessmentResultsPage from './pages/AssessmentResultsPage';
 import CarePlanViewPage from './pages/CarePlanViewPage';
 import MedicationPage from './pages/MedicationPage';
 import CaseMedicationPage from './pages/CaseMedicationPage';
+import PersonnelPage from './pages/PersonnelPage';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session, loading } = useApp();
@@ -50,6 +51,7 @@ export default function App() {
                 <Route path="/cases/:id/careplan-view" element={<CarePlanViewPage />} />
                 <Route path="/cases/:id/medication" element={<CaseMedicationPage />} />
                 <Route path="/medication" element={<MedicationPage />} />
+                <Route path="/personnel" element={<PersonnelPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AppShell>
