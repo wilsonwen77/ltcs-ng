@@ -19,6 +19,7 @@ import CaseMedicationPage from './pages/CaseMedicationPage';
 import PersonnelPage from './pages/PersonnelPage';
 import CaseServiceRecordPage from './pages/CaseServiceRecordPage';
 import CaseMedicationAdminPage from './pages/CaseMedicationAdminPage';
+import OrgRolePage from './pages/OrgRolePage';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session, loading } = useApp();
@@ -56,6 +57,7 @@ export default function App() {
                 <Route path="/cases/:id/medication-administration" element={<CaseMedicationAdminPage />} />
                 <Route path="/medication" element={<MedicationPage />} />
                 <Route path="/personnel" element={<PersonnelPage />} />
+                <Route path="/org-roles" element={<OrgRolePage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AppShell>
