@@ -149,6 +149,9 @@ services:
       TERMINOLOGY_CLIENT_ID: ltcsng-terminology-loader
       TERMINOLOGY_ARTIFACT_PATH: /data/CodeSystem-NHIDrugCode.populated.json
       TERMINOLOGY_MANIFEST_PATH: /data/manifest.json
+      # ValueSet 載入（Codex 整合退修 #3）：CodeSystem 載完後一併載 ValueSet 到 DEFAULT，使 profile 綁定可解析。
+      # 仍受 terminology-load profile 控制＝預設不啟動；缺檔→loader fail-closed。
+      TERMINOLOGY_VALUESET_PATHS: /data/ValueSet-NHIDrugCode.json,/data/ValueSet-MedicationCode.json
     # 專用最小憑證；不得注入含 BFF client secrets／DEID_SALT 的 bff.env。缺檔時 loader 自身 fail-closed。
     env_file:
       - path: ./secrets/terminology.env
@@ -156,6 +159,9 @@ services:
     volumes:
       - ../backend/data/drug-master/CodeSystem-NHIDrugCode.populated.json:/data/CodeSystem-NHIDrugCode.populated.json:ro
       - ../backend/data/drug-master/manifest.json:/data/manifest.json:ro
+      # ValueSet 產物（IG build output）唯讀掛載；缺檔時載入階段 fail-closed，不半載。
+      - ../packages/fhir-ig/output/ValueSet-NHIDrugCode.json:/data/ValueSet-NHIDrugCode.json:ro
+      - ../packages/fhir-ig/output/ValueSet-MedicationCode.json:/data/ValueSet-MedicationCode.json:ro
     restart: "no"
 
   # 智能化 OCR worker（Lane-I）。BullMQ 佇列消費者，比照 Redis 7 + AOF 可靠性模式；

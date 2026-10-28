@@ -221,6 +221,66 @@ export async function loadTerminology({
   return { version: expected.version, count: expected.count };
 }
 
+/** ValueSet 結構驗證（較 CodeSystem 輕）：須為 ltcs-ng 命名空間下、含非空 compose.include。 */
+export function validateValueSet(resource) {
+  invariant(resource && resource.resourceType === 'ValueSet', 'artifact must be a FHIR ValueSet');
+  invariant(typeof resource.id === 'string' && resource.id.trim() !== '', 'ValueSet must have an id');
+  invariant(
+    typeof resource.url === 'string' && /^https:\/\/fhir\.ltcs-ng\.tw\/ValueSet\/[^/\s]+$/.test(resource.url),
+    'ValueSet canonical must be under https://fhir.ltcs-ng.tw/ValueSet/',
+  );
+  invariant(
+    resource.compose && Array.isArray(resource.compose.include) && resource.compose.include.length > 0,
+    'ValueSet must have a non-empty compose.include',
+  );
+  return { id: resource.id, url: resource.url };
+}
+
+/**
+ * 載入藥品相關 ValueSet 到 DEFAULT/global（Codex 整合退修 #3；預設不啟動＝Wilson 紅線保留）。
+ * 安全：條件式 PUT（更新須 If-Match 既有版本、建立須 If-None-Match:*）杜絕盲目覆寫；缺既有版本即 fail-closed
+ * 拒寫；PUT 後讀回核對 resourceType/id/url；任一不符即丟、不宣稱落地。不做破壞性回滾（ValueSet 為冪等定義）。
+ * 回傳每個 ValueSet 的 {id, url}。
+ */
+export async function loadValueSets({ valueSets, credential, fhirBaseUrl, tokenUrl, audience = '', fetchFn = fetch }) {
+  invariant(Array.isArray(valueSets) && valueSets.length > 0, 'valueSets must be a non-empty array');
+  invariant(credential?.clientId && credential?.clientSecret, 'dedicated terminology credential is required');
+  invariant(typeof fhirBaseUrl === 'string' && fhirBaseUrl !== '', 'FHIR_BASE_URL is required');
+  invariant(typeof tokenUrl === 'string' && tokenUrl !== '', 'KEYCLOAK_TOKEN_URL is required');
+
+  const validated = valueSets.map((vs) => ({ artifact: vs, meta: validateValueSet(vs) }));
+  const token = await getToken({ tokenUrl, audience, credential, fetchFn });
+  const base = `${fhirBaseUrl.replace(/\/$/, '')}/DEFAULT`;
+  const loaded = [];
+  for (const { artifact, meta } of validated) {
+    const resourceUrl = `${base}/ValueSet/${meta.id}`;
+    const snapshotResponse = await fetchFn(resourceUrl, { headers: { Accept: 'application/fhir+json', Authorization: `Bearer ${token}` } });
+    const snapshot = snapshotResponse.status === 404 || snapshotResponse.status === 410
+      ? null
+      : await parseJsonResponse(snapshotResponse, `ValueSet ${meta.id} snapshot`);
+    const snapshotETag = snapshot === null ? null : etagOf(snapshotResponse, snapshot);
+    invariant(snapshot === null || !!snapshotETag,
+      `existing ValueSet ${meta.id} snapshot lacks a version/ETag; refusing blind overwrite (fail-closed)`);
+
+    const putHeaders = { Accept: 'application/fhir+json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/fhir+json' };
+    if (snapshot === null) putHeaders['If-None-Match'] = '*';
+    else putHeaders['If-Match'] = snapshotETag;
+    const putResponse = await fetchFn(resourceUrl, { method: 'PUT', headers: putHeaders, body: JSON.stringify(artifact) });
+    invariant(putResponse.status !== 412,
+      `ValueSet ${meta.id} precondition failed (concurrent update detected); aborted without overwrite`);
+    invariant(putResponse.ok, `ValueSet ${meta.id} PUT failed with HTTP ${putResponse.status}`);
+
+    const readResponse = await fetchFn(resourceUrl, { headers: { Accept: 'application/fhir+json', Authorization: `Bearer ${token}` } });
+    const readback = await parseJsonResponse(readResponse, `ValueSet ${meta.id} readback`);
+    invariant(
+      readback && readback.resourceType === 'ValueSet' && readback.id === meta.id && readback.url === meta.url,
+      `ValueSet ${meta.id} readback mismatch; not confirmed`,
+    );
+    loaded.push(meta);
+  }
+  return loaded;
+}
+
 async function main() {
   const artifactPath = process.env.TERMINOLOGY_ARTIFACT_PATH ?? '/data/CodeSystem-NHIDrugCode.populated.json';
   const manifestPath = process.env.TERMINOLOGY_MANIFEST_PATH ?? '/data/manifest.json';
@@ -228,17 +288,30 @@ async function main() {
     readFile(artifactPath, 'utf8').then(JSON.parse),
     readFile(manifestPath, 'utf8').then(JSON.parse),
   ]);
+  const credential = parseCredential(process.env);
+  const fhirBaseUrl = process.env.FHIR_BASE_URL ?? '';
+  const tokenUrl = process.env.KEYCLOAK_TOKEN_URL ?? '';
+  const audience = process.env.FHIR_TOKEN_AUDIENCE ?? '';
   const summary = await loadTerminology({
     artifact,
     manifest,
-    credential: parseCredential(process.env),
-    fhirBaseUrl: process.env.FHIR_BASE_URL ?? '',
-    tokenUrl: process.env.KEYCLOAK_TOKEN_URL ?? '',
-    audience: process.env.FHIR_TOKEN_AUDIENCE ?? '',
+    credential,
+    fhirBaseUrl,
+    tokenUrl,
+    audience,
     knownCode: process.env.TERMINOLOGY_KNOWN_CODE ?? artifact.concept?.[0]?.code,
     fakeCode: process.env.TERMINOLOGY_FAKE_CODE ?? DEFAULT_FAKE_CODE,
   });
-  process.stdout.write(`${JSON.stringify({ status: 'verified', canonical: CANONICAL, terminology: summary })}\n`);
+
+  // ValueSet 載入（Codex #3）：僅在明確設定 TERMINOLOGY_VALUESET_PATHS 時執行＝預設不啟動、不碰現行 HAPI。
+  let valueSets = [];
+  const valueSetPaths = (process.env.TERMINOLOGY_VALUESET_PATHS ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+  if (valueSetPaths.length > 0) {
+    const artifacts = await Promise.all(valueSetPaths.map((p) => readFile(p, 'utf8').then(JSON.parse)));
+    valueSets = await loadValueSets({ valueSets: artifacts, credential, fhirBaseUrl, tokenUrl, audience });
+  }
+
+  process.stdout.write(`${JSON.stringify({ status: 'verified', canonical: CANONICAL, terminology: summary, valueSets })}\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

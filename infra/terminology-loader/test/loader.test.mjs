@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { CANONICAL, loadTerminology, parseCredential, validateArtifact } from '../src/loader.mjs';
+import { CANONICAL, loadTerminology, loadValueSets, parseCredential, validateArtifact, validateValueSet } from '../src/loader.mjs';
 
 const HASH = 'abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890';
 function artifact(overrides = {}) {
@@ -114,6 +114,65 @@ test('safe-skips rollback when the server proves no write version (Codex #4 delt
     fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', knownCode: 'A001', fetchFn }),
     /rollback skipped: cannot prove our write version/);
   assert.equal(destructiveOps, 0); // 無版本證明時不做破壞性回滾
+});
+
+// ── ValueSet 載入（Codex #3；dormant）──
+const valueSet = (overrides = {}) => ({
+  resourceType: 'ValueSet', id: 'ltcs-NHIDrugCode', url: 'https://fhir.ltcs-ng.tw/ValueSet/NHIDrugCode',
+  status: 'draft', compose: { include: [{ system: CANONICAL }] }, ...overrides,
+});
+
+test('validateValueSet：接受合法 ValueSet；拒非 ValueSet／壞 url／空 compose', () => {
+  assert.deepEqual(validateValueSet(valueSet()), { id: 'ltcs-NHIDrugCode', url: 'https://fhir.ltcs-ng.tw/ValueSet/NHIDrugCode' });
+  assert.throws(() => validateValueSet({ resourceType: 'CodeSystem', id: 'x', url: 'https://fhir.ltcs-ng.tw/ValueSet/x' }), /must be a FHIR ValueSet/);
+  assert.throws(() => validateValueSet(valueSet({ url: 'https://evil.example/ValueSet/x' })), /canonical must be under/);
+  assert.throws(() => validateValueSet(valueSet({ compose: { include: [] } })), /non-empty compose.include/);
+});
+
+test('loadValueSets：建立（If-None-Match:*）＋讀回核對，回傳 metas', async () => {
+  const puts = [];
+  let stored = null;
+  const fetchFn = async (url, options = {}) => {
+    if (String(url).includes('/token')) return response(200, { access_token: 'token' });
+    if (options.method === 'PUT') { puts.push({ url: String(url), headers: options.headers }); stored = JSON.parse(options.body); return response(200, stored); }
+    return stored ? response(200, stored) : response(404, {}); // snapshot(404)→create；PUT 後讀回→stored
+  };
+  const loaded = await loadValueSets({
+    valueSets: [valueSet()], credential, fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token', fetchFn,
+  });
+  assert.deepEqual(loaded, [{ id: 'ltcs-NHIDrugCode', url: 'https://fhir.ltcs-ng.tw/ValueSet/NHIDrugCode' }]);
+  assert.equal(puts.length, 1);
+  assert.ok(puts[0].url.endsWith('/DEFAULT/ValueSet/ltcs-NHIDrugCode'));
+  assert.equal(puts[0].headers['If-None-Match'], '*');
+});
+
+test('loadValueSets：既有但無版本→拒絕盲寫；412→中止；讀回不符→丟', async () => {
+  // 既有無版本 → 拒
+  await assert.rejects(() => loadValueSets({
+    valueSets: [valueSet()], credential, fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token',
+    fetchFn: async (url, o = {}) => String(url).includes('/token') ? response(200, { access_token: 't' }) : responseNoEtag(200, valueSet({ status: 'active' })),
+  }), /refusing blind overwrite/);
+
+  // 412 併發 → 中止
+  await assert.rejects(() => loadValueSets({
+    valueSets: [valueSet()], credential, fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token',
+    fetchFn: async (url, o = {}) => {
+      if (String(url).includes('/token')) return response(200, { access_token: 't' });
+      if (o.method === 'PUT') return response(412, {});
+      return response(404, {});
+    },
+  }), /precondition failed/);
+
+  // 讀回不符 → 丟
+  await assert.rejects(() => loadValueSets({
+    valueSets: [valueSet()], credential, fhirBaseUrl: 'http://hapi/fhir', tokenUrl: 'http://keycloak/token',
+    fetchFn: async (url, o = {}) => {
+      if (String(url).includes('/token')) return response(200, { access_token: 't' });
+      if (o.method === 'PUT') return response(200, JSON.parse(o.body));
+      if (String(url).includes('/ValueSet/')) return response(200, valueSet({ id: 'tampered' }));
+      return response(404, {});
+    },
+  }), /readback mismatch/);
 });
 
 test('deletes newly-created global resource when validation fails', async () => {
