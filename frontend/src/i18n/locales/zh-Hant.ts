@@ -421,6 +421,21 @@ export const zhHant = {
       patientCol: '個案',
       statusPending: '待審',
     },
+    order: {
+      title: '開立用藥護理',
+      intro: '護理人員／藥師依專業，對住民開立指示藥、常備藥等用藥護理（非醫師處方箋）。',
+      careTypeLabel: '開立身分',
+      nursingCare: '護理人員',
+      pharmacistCare: '藥師',
+      dosageLabel: '用法用量（選填）',
+      dosagePlaceholder: '例：頭痛時服用一錠，每日最多三次',
+      selectFirst: '請先從上方快選一項藥品',
+      submit: '開立',
+      confirming: '開立並核對中…',
+      confirmed: '已開立（資源 {{id}}）',
+      failed: '開立失敗，請稍後再試或交由管理者查核。',
+      preflightFailed: '個案或權限尚未確認，這次尚未開立，可稍後再試。',
+    },
   },
   // enum 顯示 label：key＝wire 值（送 backend/驗證白名單用、原封不動），value＝顯示文案。
   // 🔴 僅顯示層映射；wire 值永遠取自 useIntakeForm 的 enum 陣列，不由此處定義。

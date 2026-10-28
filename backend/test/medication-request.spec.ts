@@ -99,6 +99,19 @@ describe('MedicationRequest（開藥／醫囑）endpoint', () => {
     expect((await submit(body('pat-A1', candidate.nhiCode, { requesterId: '../x' }))).status).toBe(400);
   });
 
+  it('Tier 1 用藥護理類別：careType 映射為 category；非法值→400', async () => {
+    const nurse = await submit(body('pat-A1', candidate.nhiCode, { careType: 'nursing-care' }), 'ct-1');
+    expect(nurse.status).toBe(201);
+    expect(nurse.body.resource.category[0].coding[0]).toMatchObject({
+      system: 'https://fhir.ltcs-ng.tw/CodeSystem/medication-request-care-type',
+      code: 'nursing-care',
+    });
+    const pharm = await submit(body('pat-A1', candidate.nhiCode, { careType: 'pharmacist-care' }), 'ct-2');
+    expect(pharm.status).toBe(201);
+    expect(pharm.body.resource.category[0].coding[0].code).toBe('pharmacist-care');
+    expect((await submit(body('pat-A1', candidate.nhiCode, { careType: 'doctor-prescription' }), 'ct-3')).status).toBe(400);
+  });
+
   it('假健保碼 → 400；非法 patientId → 400', async () => {
     const fake = await submit(body('pat-A1', 'FAKE'));
     expect(fake.status).toBe(400);

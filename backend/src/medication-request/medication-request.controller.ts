@@ -24,8 +24,11 @@ import { NHI_DRUG_CODE_SYSTEM } from '../medication/medication.contract';
 import { MedicationMasterService } from '../medication/medication-master.service';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
+  MEDICATION_REQUEST_CARE_TYPES,
+  MEDICATION_REQUEST_CARE_TYPE_SYSTEM,
   MEDICATION_REQUEST_IDEMPOTENCY_SYSTEM,
   MEDICATION_REQUEST_PROFILE,
+  MedicationRequestCareType,
   SubmitMedicationRequestBody,
 } from './medication-request.contract';
 
@@ -58,6 +61,7 @@ export class MedicationRequestController {
     const idempotencyKey = this.idempotencyKey(idemHeader);
     const patientId = this.patientId(body?.patientId);
     const nhiCode = this.nhiCode(body?.nhiCode);
+    const careType = this.careType(body?.careType);
     const requesterId = this.optionalId(body?.requesterId, 'requesterId');
     const dosageText = this.optionalDosage(body?.dosageText);
 
@@ -102,6 +106,7 @@ export class MedicationRequestController {
       subject: { reference: `Patient/${patientId}` },
       medicationCodeableConcept: { coding },
       authoredOn: new Date().toISOString(),
+      ...(careType ? { category: [{ coding: [{ system: MEDICATION_REQUEST_CARE_TYPE_SYSTEM, code: careType }] }] } : {}),
       ...(requesterId ? { requester: { reference: `Practitioner/${requesterId}` } } : {}),
       ...(dosageText ? { dosageInstruction: [{ text: dosageText }] } : {}),
     } as FhirResource;
@@ -261,6 +266,14 @@ export class MedicationRequestController {
     const code = typeof value === 'string' ? value.trim() : '';
     if (!/^[A-Za-z0-9._-]{1,40}$/.test(code)) throw new BadRequestException('invalid nhiCode');
     return code;
+  }
+
+  private careType(value: unknown): MedicationRequestCareType | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || !MEDICATION_REQUEST_CARE_TYPES.includes(value as MedicationRequestCareType)) {
+      throw new BadRequestException('invalid careType (nursing-care | pharmacist-care)');
+    }
+    return value as MedicationRequestCareType;
   }
 
   private assertReadback(resource: FhirResource, patientId: string, nhiCode: string, idempotencyKey: string): void {

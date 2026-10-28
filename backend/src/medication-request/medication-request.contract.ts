@@ -15,10 +15,23 @@ export const MEDICATION_REQUEST_PROFILE =
 export const MEDICATION_REQUEST_IDEMPOTENCY_SYSTEM =
   'https://ltcs-ng.tw/fhir/medication-request-idempotency';
 
+/**
+ * 用藥護理類別 CodeSystem（Tier 1 定位，Wilson 2026-10-28）。
+ * 長照日常「開藥」是護理人員／藥師依專業對住民提供指示藥/常備藥用藥護理，非醫師處方箋；
+ * 以此 category 明確標記 Tier 1，與（保留的）醫師 HCA 簽章處方 Tier 2 區分。
+ */
+export const MEDICATION_REQUEST_CARE_TYPE_SYSTEM =
+  'https://fhir.ltcs-ng.tw/CodeSystem/medication-request-care-type';
+
+export const MEDICATION_REQUEST_CARE_TYPES = ['nursing-care', 'pharmacist-care'] as const;
+export type MedicationRequestCareType = (typeof MEDICATION_REQUEST_CARE_TYPES)[number];
+
 /** POST body（便利欄位；伺服器映射為 FHIR MedicationRequest）。 */
 export interface SubmitMedicationRequestBody {
   patientId?: unknown;
   nhiCode?: unknown;
+  /** 用藥護理類別（Tier 1）：nursing-care（護理人員）或 pharmacist-care（藥師）。選填。 */
+  careType?: unknown;
   /** 開立者 Practitioner 的裸 id（選填）。 */
   requesterId?: unknown;
   /** 用法用量自由文字（選填；經 write-pipeline 去識別）。 */
