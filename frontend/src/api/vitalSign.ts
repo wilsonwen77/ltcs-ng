@@ -81,6 +81,19 @@ export function trendByType(rows: VitalRow[]): Map<VitalType, TrendPoint[]> {
   return m;
 }
 
+/** 每型別最新一筆（供臨床摘要）。rows 不限順序，依時間取最新。 */
+export function latestByType(rows: VitalRow[]): Map<VitalType, { value: number; unit: string; t: number }> {
+  const m = new Map<VitalType, { value: number; unit: string; t: number }>();
+  for (const r of rows) {
+    if (!r.type || r.value == null) continue;
+    const t = Date.parse(r.effectiveDateTime);
+    if (Number.isNaN(t)) continue;
+    const cur = m.get(r.type);
+    if (!cur || t > cur.t) m.set(r.type, { value: r.value, unit: r.unit, t });
+  }
+  return m;
+}
+
 function typeOf(coding: Array<{ system?: unknown; code?: unknown }> = []): VitalType | null {
   for (const c of coding) {
     if (c.system === LOINC_SYSTEM && typeof c.code === 'string' && LOINC_TO_TYPE.has(c.code)) {

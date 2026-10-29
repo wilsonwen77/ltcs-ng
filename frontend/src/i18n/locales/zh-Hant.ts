@@ -472,6 +472,14 @@ export const zhHant = {
       'care-management': '照顧管理人員',
     },
   },
+  clinicalSummary: {
+    title: '臨床摘要',
+    allergyAlert: '過敏警示：',
+    conditions: '問題清單',
+    diet: '目前飲食',
+    vitals: '最近生理量測',
+    immunizations: '疫苗',
+  },
   immunization: {
     title: '疫苗接種',
     intro: '記錄住民疫苗接種（流感、COVID-19、肺炎鏈球菌等）；未接種可註記原因。',

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useApp } from '../state/AppState';
 import { getCase, lastSource } from '../api/cases';
 import { isOpaquePatientId } from '../api/fhir';
+import ClinicalSummaryCard from '../components/ClinicalSummaryCard';
 import type { PatientCase } from '../types';
 
 export default function PatientDetailPage() {
@@ -225,6 +226,8 @@ export default function PatientDetailPage() {
           {source === 'mock' ? t('cases.sourceMockShort') : 'FHIR'}
         </span>
       </header>
+
+      <ClinicalSummaryCard patientId={id!} />
 
       <section className="card" aria-labelledby="sec-basic">
         <h2 id="sec-basic">{t('cases.basicsTitle')}</h2>

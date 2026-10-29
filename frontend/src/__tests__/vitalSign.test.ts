@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createVitalSign, listVitalSigns, trendByType, VITAL_TYPES, type VitalRow } from '../api/vitalSign';
+import { createVitalSign, latestByType, listVitalSigns, trendByType, VITAL_TYPES, type VitalRow } from '../api/vitalSign';
 
 const LOINC_SYSTEM = 'http://loinc.org';
 function jsonResponse(body: unknown, status = 200): Response {
@@ -66,5 +66,16 @@ describe('vitalSign api', () => {
     expect(m.get('temperature')!).toHaveLength(1);
     expect(m.has('spo2')).toBe(false); // 壞時間被排除
     expect(m.has('body-weight' as never)).toBe(false);
+  });
+
+  it('latestByType：每型別取時間最新一筆', () => {
+    const rows: VitalRow[] = [
+      { id: 'a', type: 'pulse', value: 80, unit: '/min', effectiveDateTime: '2026-10-29T09:00:00Z' },
+      { id: 'b', type: 'pulse', value: 72, unit: '/min', effectiveDateTime: '2026-10-29T07:00:00Z' },
+      { id: 'c', type: 'temperature', value: 36.8, unit: 'Cel', effectiveDateTime: '2026-10-29T08:00:00Z' },
+    ];
+    const m = latestByType(rows);
+    expect(m.get('pulse')!.value).toBe(80); // 09:00 較新
+    expect(m.get('temperature')!.value).toBe(36.8);
   });
 });
