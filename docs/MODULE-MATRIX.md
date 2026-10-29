@@ -62,7 +62,7 @@
 |---|---|---|---|---|
 | 服務紀錄單/活動紀錄/每日紀錄（05·16·26） | Procedure、Observation、DocumentReference | 排班、照護計畫 | 服務執行留痕、可列印紙本。🟢 後端已建（service-record：Procedure＋活動白名單硬擋＋病人隔離，jest 11/11） | M |
 | 生理測量/身高體重（05·16·26） | Observation（vital-signs profile） | 個案 | 測量值+趨勢。🟢 後端+前端已建（vital-signs：8 型白名單[收縮壓/舒張壓/脈搏/體溫/呼吸/血氧/體重/血糖]＋LOINC＋UCUM 單位＋**合理值域硬擋**[如體溫 420→400]＋病人隔離，jest 7/7；前端個案詳情頁入口+記錄+清單，vitest 4）。🟢 趨勢圖已建（輕量 SVG 折線、依型別、無第三方套件，純前端 trendByType＋vitest 5） | S |
-| 菜單／伙食／倉儲（25，住民） | **InventoryItem（Basic，Lane-G 已產）**、NutritionOrder | 機構 | 庫存量、菜單、飲食醫囑 | M |
+| 菜單／伙食／倉儲（25，住民） | **InventoryItem（Basic，Lane-G 已產）**、NutritionOrder | 機構 | 庫存量、菜單、飲食醫囑。🟢 飲食醫囑已建（nutrition-order：NutritionOrder＋餐型白名單[普通/糖尿病/軟質/細碎/糊狀/流質/低鹽/低油/腎臟/管灌]＋病人隔離，jest 6/6；前端個案詳情頁入口+開立+清單，vitest 4）。倉儲 InventoryItem/菜單排程待批 | M |
 | 在用藥／用藥史 | MedicationStatement | Patient、官方藥品主檔 | 建立「病人目前／曾使用什麼藥」；不代表醫囑或已給藥 | M |
 | 開藥／用藥護理 | MedicationRequest | Patient、官方藥品主檔、Practitioner | **長照開藥分兩層**（見 research/MEDICATION-ORDERING-LTC）：**Tier1 用藥護理**（護理/藥師開指示藥/常備藥，非醫師處方；🟢 後端+前端已建，careType=nursing/pharmacist-care）；**Tier2 醫師 HCA 簽章處方**（保留，需電子簽核+醫事卡，L 級紅線，未做）。目前無診所系統介接 | M（Tier1）／L（Tier2 簽章） |
 | eMAR 實際給藥 | MedicationAdministration | MedicationRequest、Patient、Practitioner | 留下何時、誰、實際給了什麼。🟢 後端核心已建（medication-administration：綁醫囑＋伺服器驗五對之「對人+對藥」不符即擋＋not-done 必附原因，jest 7/7）。增強待批：掃碼五對、電子簽核（臨床簽章未開發）、管制藥交班盤點 | L（用藥安全） |
