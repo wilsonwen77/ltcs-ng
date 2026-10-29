@@ -57,6 +57,7 @@
 | 交通車（14，日照） | Encounter + Location + Appointment（交通段） | 排班 | 交通車排班+預設當日個案 | M |
 | 交班/事務交班（23，住民） | Communication、Task | 人員、個案 | 交班紀錄留痕。🟢 後端+前端已建。交班內容（handover：Communication＋班別白名單[白/小夜/大夜]＋routine/urgent，jest 6/6）＋交班待辦（handover-task：Task＋建立/列表/推進狀態[requested→completed/cancelled]＋Task.u 權限，jest 6/6）。前端個案詳情頁「交班紀錄」頁含交班＋待辦兩區。**單位交班看板**（跨住民彙整）亦已建：後端 /handovers/board、/handover-tasks/board（只允許 user 層、patient 層 403，jest 併入 16/16）；前端導覽「交班看板」列全機構未完成待辦＋最近交班、可直接標完成（vitest 共 11）| S |
 
+> 住民權益補充：🟢 身體約束紀錄（restraint，Observation 專屬碼）後端+前端已建——約束方式白名單(床欄/肢體/背心/輪椅帶/手套/其他)＋**約束原因必填**＋**家屬同意必填 boolean**＋病人隔離，jest 7/7、前端個案詳情頁入口+登記+清單(未同意標紅) vitest 4。約束屬評鑑必查、權益敏感。殘留：醫囑連動/約束時限/定時監測放鬆。
 > 照護品質補充：🟢 跌倒紀錄（fall，Observation 專屬碼）後端+前端已建——地點白名單(床邊/浴廁/走廊/餐廳/活動室/戶外/其他)＋傷害程度(無/輕/重)＋病人隔離，jest 6/6、前端個案詳情頁入口+登記+清單(重傷標紅) vitest 4。屬日常紀錄非法定通報(通報為 L 級另立)。跌倒率為評鑑核心指標。
 > 照護品質補充：🟢 壓瘡／傷口（wound，Observation 專屬碼）後端+前端已建——部位白名單(薦骨/足跟/髖/坐骨/手肘/肩胛/後枕/踝/其他)＋NPUAP 分期白名單(1–4/無法分期/深部組織損傷/已癒合)＋病人隔離，jest 6/6、前端個案詳情頁入口+登記+清單(第3期以上標紅) vitest 4。壓瘡發生率為評鑑核心指標。
 > 住民健康管理補充：🟢 疫苗接種（immunization，Immunization）後端+前端已建——流感/COVID/肺炎鏈球菌等接種記錄＋completed/not-done(未接種必附原因)＋批號＋病人隔離，jest 6/6、前端個案詳情頁入口+登記+清單 vitest 4。

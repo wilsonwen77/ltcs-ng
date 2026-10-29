@@ -26,6 +26,7 @@ import { ImmunizationModule } from './immunization/immunization.module';
 import { WoundModule } from './wound/wound.module';
 import { FallModule } from './fall/fall.module';
 import { ChargeItemModule } from './charge-item/charge-item.module';
+import { RestraintModule } from './restraint/restraint.module';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -33,7 +34,7 @@ import { ChargeItemModule } from './charge-item/charge-item.module';
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule],
   controllers: [HealthController],
 })
 export class AppModule {}
