@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createVitalSign, listVitalSigns, VITAL_TYPES } from '../api/vitalSign';
+import { createVitalSign, listVitalSigns, trendByType, VITAL_TYPES, type VitalRow } from '../api/vitalSign';
 
 const LOINC_SYSTEM = 'http://loinc.org';
 function jsonResponse(body: unknown, status = 200): Response {
@@ -50,5 +50,21 @@ describe('vitalSign api', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ id: 'v-1', type: 'pulse', value: 72, unit: '/min' });
     expect(rows[1].type).toBeNull();
+  });
+
+  it('trendByType：依型別整理成時間遞增序列；排除無型別/無值/壞時間', () => {
+    const rows: VitalRow[] = [
+      { id: 'a', type: 'pulse', value: 80, unit: '/min', effectiveDateTime: '2026-10-29T09:00:00Z' },
+      { id: 'b', type: 'pulse', value: 72, unit: '/min', effectiveDateTime: '2026-10-29T07:00:00Z' },
+      { id: 'c', type: 'temperature', value: 36.8, unit: 'Cel', effectiveDateTime: '2026-10-29T08:00:00Z' },
+      { id: 'd', type: null, value: 1, unit: '', effectiveDateTime: '2026-10-29T08:00:00Z' },
+      { id: 'e', type: 'pulse', value: null, unit: '/min', effectiveDateTime: '2026-10-29T08:00:00Z' },
+      { id: 'f', type: 'spo2', value: 97, unit: '%', effectiveDateTime: 'bad-date' },
+    ];
+    const m = trendByType(rows);
+    expect(m.get('pulse')!.map((p) => p.value)).toEqual([72, 80]); // 時間遞增
+    expect(m.get('temperature')!).toHaveLength(1);
+    expect(m.has('spo2')).toBe(false); // 壞時間被排除
+    expect(m.has('body-weight' as never)).toBe(false);
   });
 });

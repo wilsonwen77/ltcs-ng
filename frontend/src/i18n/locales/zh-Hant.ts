@@ -523,6 +523,10 @@ export const zhHant = {
     colType: '項目',
     colValue: '數值',
     colTime: '時間',
+    trendTitle: '趨勢圖',
+    trendEmpty: '每項需至少兩筆量測才顯示趨勢。',
+    trendLatest: '最新 {{value}} {{unit}}',
+    trendRange: '區間 {{lo}}–{{hi}}',
     types: {
       systolic: '收縮壓',
       diastolic: '舒張壓',

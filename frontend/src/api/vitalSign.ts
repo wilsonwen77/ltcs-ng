@@ -57,6 +57,30 @@ async function responseJson(res: Response, action: string): Promise<unknown> {
   }
 }
 
+/** 趨勢點（時間毫秒＋值）。 */
+export interface TrendPoint {
+  t: number;
+  value: number;
+}
+
+/**
+ * 把量測列（最新在前）依型別整理成**時間遞增**的趨勢序列（供折線圖）。
+ * 只收數值完整且時間可解析者；每型別至少 1 點。
+ */
+export function trendByType(rows: VitalRow[]): Map<VitalType, TrendPoint[]> {
+  const m = new Map<VitalType, TrendPoint[]>();
+  for (const r of rows) {
+    if (!r.type || r.value == null) continue;
+    const t = Date.parse(r.effectiveDateTime);
+    if (Number.isNaN(t)) continue;
+    const arr = m.get(r.type) ?? [];
+    arr.push({ t, value: r.value });
+    m.set(r.type, arr);
+  }
+  for (const arr of m.values()) arr.sort((a, b) => a.t - b.t);
+  return m;
+}
+
 function typeOf(coding: Array<{ system?: unknown; code?: unknown }> = []): VitalType | null {
   for (const c of coding) {
     if (c.system === LOINC_SYSTEM && typeof c.code === 'string' && LOINC_TO_TYPE.has(c.code)) {
