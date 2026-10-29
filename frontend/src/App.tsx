@@ -25,6 +25,7 @@ import CaseVitalSignsPage from './pages/CaseVitalSignsPage';
 import CaseHandoverPage from './pages/CaseHandoverPage';
 import CaseNutritionPage from './pages/CaseNutritionPage';
 import CaseAllergyPage from './pages/CaseAllergyPage';
+import CaseConditionPage from './pages/CaseConditionPage';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session, loading } = useApp();
@@ -64,6 +65,7 @@ export default function App() {
                 <Route path="/cases/:id/handovers" element={<CaseHandoverPage />} />
                 <Route path="/cases/:id/nutrition" element={<CaseNutritionPage />} />
                 <Route path="/cases/:id/allergies" element={<CaseAllergyPage />} />
+                <Route path="/cases/:id/conditions" element={<CaseConditionPage />} />
                 <Route path="/medication" element={<MedicationPage />} />
                 <Route path="/personnel" element={<PersonnelPage />} />
                 <Route path="/org-roles" element={<OrgRolePage />} />

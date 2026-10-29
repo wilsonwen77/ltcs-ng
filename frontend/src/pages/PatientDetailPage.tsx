@@ -195,6 +195,14 @@ export default function PatientDetailPage() {
         >
           {t('cases.allergies')}
         </button>
+        <button
+          type="button"
+          className="btn-text"
+          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/conditions`)}
+          aria-label={t('cases.conditions')}
+        >
+          {t('cases.conditions')}
+        </button>
       </div>
 
       <header className="detail-head">
