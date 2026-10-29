@@ -9,6 +9,7 @@ import {
   type HandoverRow,
   type Shift,
 } from '../api/handover';
+import { createTask, listTasks, setTaskStatus, type TaskRow } from '../api/handoverTask';
 
 type SubmitState = { kind: 'idle' } | { kind: 'busy' } | { kind: 'ok'; id: string } | { kind: 'err' };
 
@@ -30,6 +31,13 @@ export default function CaseHandoverPage() {
   const [loadErr, setLoadErr] = useState(false);
   const [refresh, setRefresh] = useState(0);
 
+  // 待辦（Task）
+  const [tasks, setTasks] = useState<TaskRow[]>([]);
+  const [taskDesc, setTaskDesc] = useState('');
+  const [taskUrgent, setTaskUrgent] = useState(false);
+  const [taskSubmit, setTaskSubmit] = useState<SubmitState>({ kind: 'idle' });
+  const [taskErr, setTaskErr] = useState(false);
+
   const patientId = id ?? '';
   const valid = isOpaquePatientId(patientId);
 
@@ -37,9 +45,13 @@ export default function CaseHandoverPage() {
     if (!valid) return;
     let live = true;
     setLoadErr(false);
+    setTaskErr(false);
     listHandovers(patientId)
       .then((list) => { if (live) setRows(list); })
       .catch(() => { if (live) { setRows([]); setLoadErr(true); } });
+    listTasks(patientId)
+      .then((list) => { if (live) setTasks(list); })
+      .catch(() => { if (live) { setTasks([]); setTaskErr(true); } });
     return () => { live = false; };
   }, [patientId, valid, refresh]);
 
@@ -55,6 +67,27 @@ export default function CaseHandoverPage() {
       setRefresh((v) => v + 1);
     } catch {
       setSubmit({ kind: 'err' });
+    }
+  }
+
+  async function onAddTask() {
+    if (taskSubmit.kind === 'busy' || taskDesc.trim() === '') return;
+    setTaskSubmit({ kind: 'busy' });
+    try {
+      await createTask({ patientId, description: taskDesc, priority: taskUrgent ? 'urgent' : 'routine' });
+      setTaskSubmit({ kind: 'idle' }); setTaskDesc(''); setTaskUrgent(false);
+      setRefresh((v) => v + 1);
+    } catch {
+      setTaskSubmit({ kind: 'err' });
+    }
+  }
+
+  async function onCompleteTask(taskId: string) {
+    try {
+      await setTaskStatus(taskId, 'completed');
+      setRefresh((v) => v + 1);
+    } catch {
+      setTaskErr(true);
     }
   }
 
@@ -88,6 +121,40 @@ export default function CaseHandoverPage() {
         </button>
         {submit.kind === 'ok' && <p role="status">{t('handover.added', { id: submit.id })}</p>}
         {submit.kind === 'err' && <p className="alert" role="alert">{t('handover.failed')}</p>}
+      </section>
+
+      <section className="card" aria-label={t('handover.taskTitle')}>
+        <h2>{t('handover.taskTitle')}</h2>
+        <label className="field">
+          <span>{t('handover.taskDescLabel')}</span>
+          <input value={taskDesc} maxLength={2000} onChange={(e) => setTaskDesc(e.target.value)} />
+        </label>
+        <label className="field checkbox">
+          <input type="checkbox" checked={taskUrgent} onChange={(e) => setTaskUrgent(e.target.checked)} />
+          <span>{t('handover.urgentLabel')}</span>
+        </label>
+        <button type="button" className="btn-primary" disabled={taskSubmit.kind === 'busy' || taskDesc.trim() === ''} onClick={onAddTask}>
+          {taskSubmit.kind === 'busy' ? t('handover.adding') : t('handover.taskAdd')}
+        </button>
+        {taskSubmit.kind === 'err' && <p className="alert" role="alert">{t('handover.failed')}</p>}
+        {taskErr ? (
+          <p className="alert" role="alert">{t('handover.failed')}</p>
+        ) : tasks.length === 0 ? (
+          <p className="muted">{t('handover.taskEmpty')}</p>
+        ) : (
+          <ul className="task-list">
+            {tasks.map((tk) => (
+              <li key={tk.id} className={`task-item ${tk.status} ${tk.priority === 'urgent' ? 'urgent' : ''}`}>
+                <span className={`status-pill ${tk.status}`}>{t(`handover.taskStatus.${tk.status}`)}</span>
+                {tk.priority === 'urgent' && <span className="status-pill urgent">{t('handover.urgentTag')}</span>}
+                <span className="task-desc">{tk.description}</span>
+                {tk.status === 'requested' && (
+                  <button type="button" className="btn-text" onClick={() => onCompleteTask(tk.id)}>{t('handover.taskComplete')}</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="card" aria-label={t('handover.listTitle')}>

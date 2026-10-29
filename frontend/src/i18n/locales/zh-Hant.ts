@@ -485,6 +485,17 @@ export const zhHant = {
       evening: '小夜班',
       night: '大夜班',
     },
+    taskTitle: '交班待辦',
+    taskDescLabel: '待辦內容',
+    taskAdd: '新增待辦',
+    taskEmpty: '尚無待辦',
+    taskComplete: '標完成',
+    taskStatus: {
+      requested: '待辦',
+      'in-progress': '進行中',
+      completed: '已完成',
+      cancelled: '已取消',
+    },
   },
   vitalSign: {
     title: '生理量測紀錄',

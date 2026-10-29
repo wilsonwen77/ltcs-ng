@@ -55,7 +55,7 @@
 |---|---|---|---|---|
 | 排班/空班/自動延展（03·13）、派工 | Schedule、Slot、Appointment、**StaffingRuleVersion（Basic，Lane-G 已產）** | 個案、人員 | 排班衝突檢查、人力比規則版本套用 | M |
 | 交通車（14，日照） | Encounter + Location + Appointment（交通段） | 排班 | 交通車排班+預設當日個案 | M |
-| 交班/事務交班（23，住民） | Communication、Task | 人員、個案 | 交班紀錄留痕。🟢 後端+前端已建（handover：Communication＋班別白名單[白/小夜/大夜]＋routine/urgent 優先＋病人隔離，jest 6/6；前端個案詳情頁入口+記錄+清單，vitest 4）。待辦(Task)拆分待批 | S |
+| 交班/事務交班（23，住民） | Communication、Task | 人員、個案 | 交班紀錄留痕。🟢 後端+前端已建。交班內容（handover：Communication＋班別白名單[白/小夜/大夜]＋routine/urgent，jest 6/6）＋交班待辦（handover-task：Task＋建立/列表/推進狀態[requested→completed/cancelled]＋Task.u 權限，jest 6/6）。前端個案詳情頁「交班紀錄」頁含交班＋待辦兩區（vitest 共 8）。跨住民彙整待批 | S |
 
 ### Batch 6 — 服務紀錄/生理測量/伙食藥品
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
