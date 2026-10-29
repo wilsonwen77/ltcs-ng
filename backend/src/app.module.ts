@@ -31,6 +31,7 @@ import { PainModule } from './pain/pain.module';
 import { DeviceModule } from './device/device.module';
 import { LocationModule } from './location/location.module';
 import { RepositionModule } from './reposition/reposition.module';
+import { EliminationModule } from './elimination/elimination.module';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -38,7 +39,7 @@ import { RepositionModule } from './reposition/reposition.module';
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule],
   controllers: [HealthController],
 })
 export class AppModule {}
