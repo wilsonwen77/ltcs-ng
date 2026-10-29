@@ -31,6 +31,7 @@ import CaseConditionPage from './pages/CaseConditionPage';
 import CaseImmunizationPage from './pages/CaseImmunizationPage';
 import CaseWoundPage from './pages/CaseWoundPage';
 import CaseFallPage from './pages/CaseFallPage';
+import CaseRepositionPage from './pages/CaseRepositionPage';
 import CaseChargeItemPage from './pages/CaseChargeItemPage';
 import CaseRestraintPage from './pages/CaseRestraintPage';
 import CasePainPage from './pages/CasePainPage';
@@ -78,6 +79,7 @@ export default function App() {
                 <Route path="/cases/:id/immunizations" element={<CaseImmunizationPage />} />
                 <Route path="/cases/:id/wounds" element={<CaseWoundPage />} />
                 <Route path="/cases/:id/falls" element={<CaseFallPage />} />
+                <Route path="/cases/:id/repositions" element={<CaseRepositionPage />} />
                 <Route path="/cases/:id/charge-items" element={<CaseChargeItemPage />} />
                 <Route path="/cases/:id/restraints" element={<CaseRestraintPage />} />
                 <Route path="/cases/:id/pain" element={<CasePainPage />} />
