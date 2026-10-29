@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAllergy, listAllergies } from '../api/allergy';
+import { createAllergy, listAllergies, medicationAllergyNames } from '../api/allergy';
+import type { AllergyRow } from '../api/allergy';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
@@ -46,5 +47,14 @@ describe('allergy api', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ substance: '盤尼西林', category: 'medication', criticality: 'high', reaction: '紅疹' });
     expect(rows[1]).toMatchObject({ category: 'food', criticality: 'low' });
+  });
+
+  it('medicationAllergyNames：只取藥物類、高風險排前', () => {
+    const rows: AllergyRow[] = [
+      { id: '1', substance: '阿斯匹靈', category: 'medication', criticality: 'low', reaction: '' },
+      { id: '2', substance: '花生', category: 'food', criticality: 'high', reaction: '' },
+      { id: '3', substance: '盤尼西林', category: 'medication', criticality: 'high', reaction: '' },
+    ];
+    expect(medicationAllergyNames(rows)).toEqual(['盤尼西林', '阿斯匹靈']); // 食物排除、high 在前
   });
 });

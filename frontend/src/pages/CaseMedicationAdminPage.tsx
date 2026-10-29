@@ -9,6 +9,7 @@ import {
   type ActiveOrder,
   type AdministrationRow,
 } from '../api/medicationAdministration';
+import { listAllergies, medicationAllergyNames } from '../api/allergy';
 
 function formatWhen(iso: string): string {
   if (!iso) return '';
@@ -30,6 +31,7 @@ export default function CaseMedicationAdminPage() {
   const [loadErr, setLoadErr] = useState(false);
   const [log, setLog] = useState<AdministrationRow[]>([]);
   const [logErr, setLogErr] = useState(false);
+  const [drugAllergies, setDrugAllergies] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState<ActiveOrder | null>(null);
   const [dose, setDose] = useState('');
@@ -48,6 +50,9 @@ export default function CaseMedicationAdminPage() {
     listAdministrations(patientId)
       .then((rows) => { if (live) setLog(rows); })
       .catch(() => { if (live) { setLog([]); setLogErr(true); } });
+    listAllergies(patientId)
+      .then((rows) => { if (live) setDrugAllergies(medicationAllergyNames(rows)); })
+      .catch(() => { if (live) setDrugAllergies([]); });
     return () => { live = false; };
   }, [patientId, valid, refresh]);
 
@@ -80,6 +85,13 @@ export default function CaseMedicationAdminPage() {
       </div>
       <header className="list-head"><h1>{t('medicationAdmin.title')}</h1></header>
       <p className="muted">{t('medicationAdmin.intro')}</p>
+
+      {drugAllergies.length > 0 && (
+        <div className="allergy-banner" role="alert">
+          <strong>{t('medicationAdmin.allergyWarn')}</strong>
+          <span>{drugAllergies.join('、')}</span>
+        </div>
+      )}
 
       <section className="card" aria-label={t('medicationAdmin.ordersTitle')}>
         <h2>{t('medicationAdmin.ordersTitle')}</h2>

@@ -712,6 +712,7 @@ export const zhHant = {
   medicationAdmin: {
     title: '給藥核對（eMAR）',
     intro: '選一筆開藥醫囑執行給藥；系統固定「對人、對藥」，請確認劑量、時間、途徑後標記已給或未給。',
+    allergyWarn: '⚠ 本住民藥物過敏：',
     ordersTitle: '待給藥醫囑',
     ordersEmpty: '目前無開藥醫囑',
     loadErr: '載入醫囑失敗，請稍後再試。',

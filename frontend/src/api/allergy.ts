@@ -65,6 +65,14 @@ function toRow(r: AllergyResource): AllergyRow | null {
   };
 }
 
+/** 取藥物類過敏原名稱（供給藥畫面安全提醒；高風險排前）。 */
+export function medicationAllergyNames(rows: AllergyRow[]): string[] {
+  return rows
+    .filter((r) => r.category === 'medication')
+    .sort((a, b) => (a.criticality === b.criticality ? 0 : a.criticality === 'high' ? -1 : 1))
+    .map((r) => r.substance);
+}
+
 /** 建立一筆過敏（後端分類白名單＋病人隔離＋readback）。失敗一律丟。 */
 export async function createAllergy(input: AllergyInput): Promise<AllergyRow> {
   if (!isOpaquePatientId(input.patientId)) throw new Error('allergy: 個案識別碼無效');
