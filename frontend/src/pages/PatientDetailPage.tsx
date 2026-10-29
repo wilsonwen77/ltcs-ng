@@ -255,6 +255,14 @@ export default function PatientDetailPage() {
         <button
           type="button"
           className="btn-text"
+          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/hygienes`)}
+          aria-label={t('cases.hygienes')}
+        >
+          {t('cases.hygienes')}
+        </button>
+        <button
+          type="button"
+          className="btn-text"
           onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/charge-items`)}
           aria-label={t('cases.chargeItems')}
         >
