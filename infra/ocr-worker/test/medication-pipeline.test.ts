@@ -178,9 +178,12 @@ const E2E_REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:16379';
 // 故 race 一個 2s 逾時並強制 disconnect，避免 top-level await 卡住整個測試檔（不可達時應 skip 非 hang）。
 const e2eRedisUp = await (async () => {
   const r = createRedis(E2E_REDIS_URL);
+  r.on('error', () => {}); // 掛 error 事件處理器：連死 port 時 ioredis 會 emit 'error'(ECONNREFUSED)，未掛會噪音/未處理事件
+  const ping = r.ping();
+  ping.catch(() => {}); // 消掉「逾時勝出→finally disconnect 使 pending ping 以 Connection is closed late-reject」的 unhandledRejection（控制中樞 Minor）
   try {
     await Promise.race([
-      r.ping(),
+      ping,
       new Promise((_resolve, reject) => setTimeout(() => reject(new Error('redis probe timeout')), 2000)),
     ]);
     return true;
@@ -193,6 +196,7 @@ const e2eRedisUp = await (async () => {
 
 describe.skipIf(!e2eRedisUp)('地端藥品 OCR 真 Redis 端到端（produce→enqueue→worker）', () => {
   const connection = createRedis(E2E_REDIS_URL);
+  connection.on('error', () => {}); // describe body 於 skipIf 跳過時仍會建此連線；掛 error handler 消 ECONNREFUSED 噪音
   afterAll(() => connection.disconnect());
 
   it('produce→enqueueOcr→createMedicationOcrWorker 消費→加密 artifact；Redis 結果只有 handle＋摘要（無原文）', async () => {
