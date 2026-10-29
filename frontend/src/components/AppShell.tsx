@@ -43,6 +43,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/safety-board" className="navlink">
               {t('app.navSafetyBoard')}
             </NavLink>
+            <NavLink to="/location-board" className="navlink">
+              {t('app.navLocationBoard')}
+            </NavLink>
           </nav>
           <div className="topnav-user">
             <LanguageSwitcher />

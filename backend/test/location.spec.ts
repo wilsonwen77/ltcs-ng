@@ -80,4 +80,21 @@ describe('Location（室內定位事件入站）endpoint', () => {
     expect(r.body.total).toBe(2);
     for (const e of r.body.entries) expect(e.subject.reference).toBe('Patient/pat-A1');
   });
+
+  it('機構看板：住民＋人員調度事件皆入、跨對象彙總', async () => {
+    await submit(resident({ event: 'fall-suspected' }), 'b-1');
+    await submit(staff({ event: 'dispatch-available' }), 'b-2');
+    const r = await request(app.getHttpServer())
+      .get('/location-events/board').set({ Authorization: `Bearer ${token('user/Flag.r')}` });
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(2);
+    const refs = r.body.entries.map((e: { subject: { reference: string } }) => e.subject.reference).sort();
+    expect(refs).toEqual(['Patient/pat-A1', 'Practitioner/prac-A1']);
+  });
+
+  it('機構看板 deny：patient-scope 一律擋（跨住民）', async () => {
+    const r = await request(app.getHttpServer())
+      .get('/location-events/board').set({ Authorization: `Bearer ${token('patient/Flag.rs')}` });
+    expect(r.status).toBe(403);
+  });
 });

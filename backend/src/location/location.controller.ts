@@ -126,6 +126,32 @@ export class LocationController {
     return { created, resource: authorized };
   }
 
+  /** 機構層定位告警看板（唯讀；全租戶 active 定位 Flag，住民＋人員調度皆列）。僅機構員工可用，patient-scope 一律擋。 */
+  @Get('board')
+  async listBoard(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ total: number; entries: FhirResource[] }> {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Flag', 'r');
+    if (hasPatientScope(ctx.scopes)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'unit location board is not available to patient-scope');
+    }
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const bundle = await this.fhir.search(ctx.tenant, 'Flag', { [sec.key]: sec.value, _sort: '-_lastUpdated' });
+    const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    const entries: FhirResource[] = [];
+    for (const entry of this.entriesOf(authorizedBundle)) {
+      const r = entry.resource as FhirResource | undefined;
+      if (!r || r.resourceType !== 'Flag') continue;
+      if ((r as { status?: unknown }).status !== 'active') continue;
+      if (!this.isLocationEvent(r)) continue;
+      entries.push(r);
+    }
+    res.status(200);
+    return { total: entries.length, entries };
+  }
+
   /** 列某對象的定位事件告警（唯讀；status active、專屬定位碼）。 */
   @Get('active')
   async listActive(
