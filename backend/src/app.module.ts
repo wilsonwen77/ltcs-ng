@@ -20,6 +20,7 @@ import { VitalSignsModule } from './vital-signs/vital-signs.module';
 import { HandoverModule } from './handover/handover.module';
 import { HandoverTaskModule } from './handover-task/handover-task.module';
 import { NutritionOrderModule } from './nutrition-order/nutrition-order.module';
+import { AllergyModule } from './allergy/allergy.module';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -27,7 +28,7 @@ import { NutritionOrderModule } from './nutrition-order/nutrition-order.module';
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule],
   controllers: [HealthController],
 })
 export class AppModule {}
