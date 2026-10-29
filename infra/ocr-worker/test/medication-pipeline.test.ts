@@ -174,14 +174,20 @@ describe('processMedicationOcrJob 地端藥品 OCR 端到端（注入假引擎�
  *    ＝integration-owner 殘留。Redis 不可達→self-skip。
  */
 const E2E_REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:16379';
+// fail-fast 探針：createRedis 為 BullMQ 設 maxRetriesPerRequest:null，連死 port 時 ping 不會 reject，
+// 故 race 一個 2s 逾時並強制 disconnect，避免 top-level await 卡住整個測試檔（不可達時應 skip 非 hang）。
 const e2eRedisUp = await (async () => {
+  const r = createRedis(E2E_REDIS_URL);
   try {
-    const r = createRedis(E2E_REDIS_URL);
-    await r.ping();
-    r.disconnect();
+    await Promise.race([
+      r.ping(),
+      new Promise((_resolve, reject) => setTimeout(() => reject(new Error('redis probe timeout')), 2000)),
+    ]);
     return true;
   } catch {
     return false;
+  } finally {
+    r.disconnect();
   }
 })();
 
