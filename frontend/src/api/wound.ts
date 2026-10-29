@@ -34,9 +34,28 @@ interface WoundResource {
   id?: unknown;
   effectiveDateTime?: unknown;
   valueString?: unknown;
+  subject?: { reference?: unknown };
   code?: { coding?: Array<{ system?: unknown; code?: unknown }> };
   bodySite?: { coding?: Array<{ system?: unknown; code?: unknown }> };
   note?: Array<{ text?: unknown }>;
+}
+
+export type WoundBoardRow = WoundRow & { patientId: string };
+
+/** 單位壓瘡看板：列全機構壓瘡（跨住民，附住民 id）。僅機構員工可用。失敗一律丟。 */
+export async function listWoundBoard(): Promise<WoundBoardRow[]> {
+  const res = await fetch(`${API_BASE}/wounds/board`, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } });
+  const body = (await responseJson(res, 'board')) as { entries?: unknown };
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const rows: WoundBoardRow[] = [];
+  for (const entry of entries) {
+    const r = entry as WoundResource;
+    const row = toRow(r);
+    const ref = r.subject?.reference;
+    const patientId = typeof ref === 'string' && ref.startsWith('Patient/') ? ref.slice('Patient/'.length) : '';
+    if (row) rows.push({ ...row, patientId });
+  }
+  return rows;
 }
 
 function newIdempotencyKey(): string {

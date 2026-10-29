@@ -27,8 +27,27 @@ interface AllergyResource {
   id?: unknown;
   criticality?: unknown;
   category?: unknown;
+  patient?: { reference?: unknown };
   code?: { text?: unknown };
   reaction?: Array<{ manifestation?: Array<{ text?: unknown }> }>;
+}
+
+export type AllergyBoardRow = AllergyRow & { patientId: string };
+
+/** 單位過敏看板：列全機構過敏（跨住民，附住民 id）。僅機構員工可用。失敗一律丟。 */
+export async function listAllergyBoard(): Promise<AllergyBoardRow[]> {
+  const res = await fetch(`${API_BASE}/allergies/board`, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } });
+  const body = (await responseJson(res, 'board')) as { entries?: unknown };
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const rows: AllergyBoardRow[] = [];
+  for (const entry of entries) {
+    const r = entry as AllergyResource;
+    const row = toRow(r);
+    const ref = r.patient?.reference;
+    const patientId = typeof ref === 'string' && ref.startsWith('Patient/') ? ref.slice('Patient/'.length) : '';
+    if (row) rows.push({ ...row, patientId });
+  }
+  return rows;
 }
 
 function newIdempotencyKey(): string {

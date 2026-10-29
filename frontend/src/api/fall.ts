@@ -29,9 +29,28 @@ interface FallResource {
   id?: unknown;
   effectiveDateTime?: unknown;
   valueString?: unknown;
+  subject?: { reference?: unknown };
   code?: { coding?: Array<{ system?: unknown; code?: unknown }> };
   component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> } }>;
   note?: Array<{ text?: unknown }>;
+}
+
+export type FallBoardRow = FallRow & { patientId: string };
+
+/** 單位跌倒看板：列全機構跌倒（跨住民，附住民 id）。僅機構員工可用。失敗一律丟。 */
+export async function listFallBoard(): Promise<FallBoardRow[]> {
+  const res = await fetch(`${API_BASE}/falls/board`, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } });
+  const body = (await responseJson(res, 'board')) as { entries?: unknown };
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const rows: FallBoardRow[] = [];
+  for (const entry of entries) {
+    const r = entry as FallResource;
+    const row = toRow(r);
+    const ref = r.subject?.reference;
+    const patientId = typeof ref === 'string' && ref.startsWith('Patient/') ? ref.slice('Patient/'.length) : '';
+    if (row) rows.push({ ...row, patientId });
+  }
+  return rows;
 }
 
 function newIdempotencyKey(): string {

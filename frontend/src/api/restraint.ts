@@ -28,9 +28,30 @@ interface RestraintResource {
   id?: unknown;
   effectiveDateTime?: unknown;
   valueString?: unknown;
+  subject?: { reference?: unknown };
   code?: { coding?: Array<{ system?: unknown; code?: unknown }> };
   component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> }; valueBoolean?: unknown }>;
   note?: Array<{ text?: unknown }>;
+}
+
+export type RestraintBoardRow = RestraintRow & { patientId: string };
+
+function patientIdOf(ref: unknown): string {
+  return typeof ref === 'string' && ref.startsWith('Patient/') ? ref.slice('Patient/'.length) : '';
+}
+
+/** 單位約束看板：列全機構約束（跨住民，附住民 id）。僅機構員工可用。失敗一律丟。 */
+export async function listRestraintBoard(): Promise<RestraintBoardRow[]> {
+  const res = await fetch(`${API_BASE}/restraints/board`, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } });
+  const body = (await responseJson(res, 'board')) as { entries?: unknown };
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const rows: RestraintBoardRow[] = [];
+  for (const entry of entries) {
+    const r = entry as RestraintResource;
+    const row = toRow(r);
+    if (row) rows.push({ ...row, patientId: patientIdOf(r.subject?.reference) });
+  }
+  return rows;
 }
 
 function newIdempotencyKey(): string {

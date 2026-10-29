@@ -3,19 +3,20 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
 
 const token = (scope = 'user/Patient.r user/AllergyIntolerance.cr') =>
   mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
 const body = (overrides: Record<string, unknown> = {}) =>
   ({ patientId: 'pat-A1', substance: '盤尼西林', category: 'medication', ...overrides });
+const patA2 = { resourceType: 'Patient', id: 'pat-A2', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' } };
 
 describe('Allergy（過敏）endpoint', () => {
   let app: INestApplication;
   let store: FakeFhirStore;
 
   beforeEach(async () => {
-    store = new FakeFhirStore(false, SEED);
+    store = new FakeFhirStore(false, [...SEED, patA2]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .compile();
@@ -82,5 +83,22 @@ describe('Allergy（過敏）endpoint', () => {
 
   it('deny：列表缺 AllergyIntolerance.r → 403', async () => {
     expect((await list('pat-A1', 'user/Patient.r user/Observation.r')).status).toBe(403);
+  });
+
+  // ── 單位過敏看板（跨住民） ──
+  it('看板：回全租戶過敏（跨住民）', async () => {
+    await submit(body({ patientId: 'pat-A1', substance: '盤尼西林' }), 'b-1');
+    await submit(body({ patientId: 'pat-A2', substance: '花生', category: 'food' }), 'b-2');
+    const board = await request(app.getHttpServer()).get('/allergies/board')
+      .set({ Authorization: `Bearer ${token('user/AllergyIntolerance.r')}` });
+    expect(board.status).toBe(200);
+    expect(board.body.total).toBe(2);
+    expect(board.body.entries.map((e: { patient: { reference: string } }) => e.patient.reference).sort())
+      .toEqual(['Patient/pat-A1', 'Patient/pat-A2']);
+  });
+
+  it('看板 deny：patient 層 token → 403', async () => {
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/AllergyIntolerance.r' } });
+    expect((await request(app.getHttpServer()).get('/allergies/board').set({ Authorization: `Bearer ${patientToken}` })).status).toBe(403);
   });
 });

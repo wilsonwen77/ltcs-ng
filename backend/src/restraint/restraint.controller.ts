@@ -109,6 +109,33 @@ export class RestraintController {
     return { created, resource: authorized };
   }
 
+  /**
+   * 單位約束看板：列全租戶約束紀錄（跨住民）。唯讀。
+   * 🔴 只允許 user/system 層（評鑑/法規須檢視所有約束中住民）；patient 層一律 403。
+   */
+  @Get('board')
+  async listBoard(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ total: number; entries: FhirResource[] }> {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Observation', 'r');
+    if (hasPatientScope(ctx.scopes)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'unit board is not available to patient-scope');
+    }
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const bundle = await this.fhir.search(ctx.tenant, 'Observation', { status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' });
+    const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    const entries: FhirResource[] = [];
+    for (const entry of this.entriesOf(authorizedBundle)) {
+      const r = entry.resource as FhirResource | undefined;
+      if (!r || r.resourceType !== 'Observation' || !this.isRestraint(r)) continue;
+      entries.push(r);
+    }
+    res.status(200);
+    return { total: entries.length, entries };
+  }
+
   /** 列個案約束紀錄（唯讀；嚴格只回本病人、專屬約束碼）。 */
   @Get('active')
   async listActive(

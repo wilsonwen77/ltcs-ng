@@ -4,19 +4,20 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { RESTRAINT_CODE_SYSTEM, RESTRAINT_CONSENT_SYSTEM } from '../src/restraint/restraint.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
 
 const token = (scope = 'user/Patient.r user/Observation.cr') =>
   mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
 const body = (overrides: Record<string, unknown> = {}) =>
   ({ patientId: 'pat-A1', restraintType: 'bed-rail', reason: '躁動有跌床風險', familyConsent: true, ...overrides });
+const patA2 = { resourceType: 'Patient', id: 'pat-A2', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' } };
 
 describe('Restraint（身體約束）endpoint', () => {
   let app: INestApplication;
   let store: FakeFhirStore;
 
   beforeEach(async () => {
-    store = new FakeFhirStore(false, SEED);
+    store = new FakeFhirStore(false, [...SEED, patA2]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .compile();
@@ -92,5 +93,22 @@ describe('Restraint（身體約束）endpoint', () => {
 
   it('deny：列表缺 Observation.r → 403', async () => {
     expect((await list('pat-A1', 'user/Patient.r user/Encounter.r')).status).toBe(403);
+  });
+
+  // ── 單位約束看板（跨住民） ──
+  it('看板：回全租戶約束（跨住民 pat-A1＋pat-A2）', async () => {
+    await submit(body({ patientId: 'pat-A1' }), 'b-1');
+    await submit(body({ patientId: 'pat-A2', restraintType: 'vest' }), 'b-2');
+    const board = await request(app.getHttpServer()).get('/restraints/board')
+      .set({ Authorization: `Bearer ${token('user/Observation.r')}` });
+    expect(board.status).toBe(200);
+    expect(board.body.total).toBe(2);
+    expect(board.body.entries.map((e: { subject: { reference: string } }) => e.subject.reference).sort())
+      .toEqual(['Patient/pat-A1', 'Patient/pat-A2']);
+  });
+
+  it('看板 deny：patient 層 token → 403', async () => {
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Observation.r' } });
+    expect((await request(app.getHttpServer()).get('/restraints/board').set({ Authorization: `Bearer ${patientToken}` })).status).toBe(403);
   });
 });
