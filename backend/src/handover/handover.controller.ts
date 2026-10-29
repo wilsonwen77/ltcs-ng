@@ -112,6 +112,38 @@ export class HandoverController {
     return { created, resource: authorized };
   }
 
+  /**
+   * 單位交班看板：列全租戶交班紀錄（跨住民）。唯讀。
+   * 🔴 只允許 user/system 層（機構員工視角）；patient 層一律 403（不得跨病人）。
+   */
+  @Get('board')
+  async listBoard(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ total: number; entries: FhirResource[] }> {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Communication', 'r');
+    if (hasPatientScope(ctx.scopes)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'unit board is not available to patient-scope');
+    }
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const bundle = await this.fhir.search(ctx.tenant, 'Communication', {
+      status: 'completed',
+      [sec.key]: sec.value,
+      _sort: '-sent',
+    });
+    const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    const entries: FhirResource[] = [];
+    for (const entry of this.entriesOf(authorizedBundle)) {
+      const r = entry.resource as FhirResource | undefined;
+      if (!r || r.resourceType !== 'Communication') continue;
+      if ((r as { status?: unknown }).status !== 'completed') continue;
+      entries.push(r);
+    }
+    res.status(200);
+    return { total: entries.length, entries };
+  }
+
   /** 列個案交班紀錄（唯讀；嚴格只回本病人、status completed）。 */
   @Get('active')
   async listActive(

@@ -27,7 +27,11 @@ interface TaskResource {
   priority?: unknown;
   description?: unknown;
   authoredOn?: unknown;
+  for?: { reference?: unknown };
 }
+
+/** 看板列（跨住民，附住民 id）。 */
+export type TaskBoardRow = TaskRow & { patientId: string };
 
 function newIdempotencyKey(): string {
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
@@ -91,6 +95,26 @@ export async function setTaskStatus(id: string, status: TaskUpdateStatus): Promi
   const row = toRow((result as { resource: TaskResource }).resource);
   if (!row) throw new Error('handover-task: 回應非 Task');
   return row;
+}
+
+/** 單位待辦看板：列全機構待辦（跨住民，附住民 id）；可選 status 過濾（如只看未完成 requested）。僅機構員工可用。失敗一律丟。 */
+export async function listTaskBoard(status?: 'requested' | 'in-progress' | 'completed' | 'cancelled'): Promise<TaskBoardRow[]> {
+  const q = status ? `?status=${encodeURIComponent(status)}` : '';
+  const res = await fetch(`${API_BASE}/handover-tasks/board${q}`, {
+    method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
+  });
+  const body = (await responseJson(res, 'board')) as { entries?: unknown };
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const rows: TaskBoardRow[] = [];
+  for (const entry of entries) {
+    const r = entry as TaskResource;
+    const row = toRow(r);
+    if (!row) continue;
+    const ref = r.for?.reference;
+    const patientId = typeof ref === 'string' && ref.startsWith('Patient/') ? ref.slice('Patient/'.length) : '';
+    rows.push({ ...row, patientId });
+  }
+  return rows;
 }
 
 /** 列個案交班待辦（最新在前）。失敗一律丟。 */

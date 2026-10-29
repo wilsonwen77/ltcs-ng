@@ -37,6 +37,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/org-roles" className="navlink">
               {t('app.navOrgRole')}
             </NavLink>
+            <NavLink to="/handover-board" className="navlink">
+              {t('app.navHandoverBoard')}
+            </NavLink>
           </nav>
           <div className="topnav-user">
             <LanguageSwitcher />

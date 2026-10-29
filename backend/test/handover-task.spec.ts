@@ -3,19 +3,20 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
 
 const token = (scope = 'user/Patient.r user/Task.cru') =>
   mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
 const body = (overrides: Record<string, unknown> = {}) =>
   ({ patientId: 'pat-A1', description: '3 床傷口下班前換藥', ...overrides });
+const patA2 = { resourceType: 'Patient', id: 'pat-A2', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' } };
 
 describe('HandoverTask（交班待辦）endpoint', () => {
   let app: INestApplication;
   let store: FakeFhirStore;
 
   beforeEach(async () => {
-    store = new FakeFhirStore(false, SEED);
+    store = new FakeFhirStore(false, [...SEED, patA2]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .compile();
@@ -84,5 +85,26 @@ describe('HandoverTask（交班待辦）endpoint', () => {
 
   it('deny：列表缺 Task.r → 403', async () => {
     expect((await list('pat-A1', 'user/Patient.r user/Observation.r')).status).toBe(403);
+  });
+
+  // ── 單位待辦看板（跨住民） ──
+  it('看板：回全租戶待辦；status=requested 過濾只回未完成', async () => {
+    await create(body({ patientId: 'pat-A1', description: 'A1 換藥' }), 'bd-1');
+    const t2 = await create(body({ patientId: 'pat-A2', description: 'A2 翻身' }), 'bd-2');
+    await setStatus(t2.body.resource.id, 'completed');
+    const all = await request(app.getHttpServer()).get('/handover-tasks/board')
+      .set({ Authorization: `Bearer ${token('user/Task.r')}` });
+    expect(all.status).toBe(200);
+    expect(all.body.total).toBe(2);
+    const open = await request(app.getHttpServer()).get('/handover-tasks/board?status=requested')
+      .set({ Authorization: `Bearer ${token('user/Task.r')}` });
+    expect(open.body.total).toBe(1);
+    expect(open.body.entries[0].for.reference).toBe('Patient/pat-A1');
+  });
+
+  it('看板 deny：patient 層 token → 403', async () => {
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Task.r' } });
+    const r = await request(app.getHttpServer()).get('/handover-tasks/board').set({ Authorization: `Bearer ${patientToken}` });
+    expect(r.status).toBe(403);
   });
 });

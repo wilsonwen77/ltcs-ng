@@ -4,19 +4,21 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { SHIFT_SYSTEM } from '../src/handover/handover.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
 
 const token = (scope = 'user/Patient.r user/Communication.cr') =>
   mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
 const body = (overrides: Record<string, unknown> = {}) =>
   ({ patientId: 'pat-A1', shift: 'day', note: '血壓偏高，已通知護理師追蹤', ...overrides });
+// 第二位同租戶住民，供單位看板跨住民測試。
+const patA2 = { resourceType: 'Patient', id: 'pat-A2', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' } };
 
 describe('Handover（交班紀錄）endpoint', () => {
   let app: INestApplication;
   let store: FakeFhirStore;
 
   beforeEach(async () => {
-    store = new FakeFhirStore(false, SEED);
+    store = new FakeFhirStore(false, [...SEED, patA2]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .compile();
@@ -87,5 +89,23 @@ describe('Handover（交班紀錄）endpoint', () => {
 
   it('deny：列表缺 Communication.r → 403', async () => {
     expect((await list('pat-A1', 'user/Patient.r user/Observation.r')).status).toBe(403);
+  });
+
+  // ── 單位交班看板（跨住民） ──
+  it('看板：回全租戶交班（跨住民 pat-A1＋pat-A2）', async () => {
+    await submit(body({ patientId: 'pat-A1' }), 'b-1');
+    await submit(body({ patientId: 'pat-A2', note: 'A2 進食正常' }), 'b-2');
+    const board = await request(app.getHttpServer()).get('/handovers/board')
+      .set({ Authorization: `Bearer ${token('user/Communication.r')}` });
+    expect(board.status).toBe(200);
+    expect(board.body.total).toBe(2);
+    const subjects = board.body.entries.map((e: { subject: { reference: string } }) => e.subject.reference).sort();
+    expect(subjects).toEqual(['Patient/pat-A1', 'Patient/pat-A2']);
+  });
+
+  it('看板 deny：patient 層 token → 403（不得跨病人）', async () => {
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Communication.r' } });
+    const r = await request(app.getHttpServer()).get('/handovers/board').set({ Authorization: `Bearer ${patientToken}` });
+    expect(r.status).toBe(403);
   });
 });

@@ -25,8 +25,10 @@ import {
   HANDOVER_TASK_PROFILE,
   SubmitTaskBody,
   TASK_PRIORITIES,
+  TASK_STATUSES,
   TASK_UPDATE_STATUSES,
   TaskPriority,
+  TaskStatus,
   TaskUpdateStatus,
   UpdateTaskStatusBody,
 } from './handover-task.contract';
@@ -131,6 +133,39 @@ export class HandoverTaskController {
     }
     res.status(200);
     return { resource: authorized };
+  }
+
+  /**
+   * 單位待辦看板：列全租戶待辦（跨住民），可選 status 過濾（如只看未完成 requested）。唯讀。
+   * 🔴 只允許 user/system 層；patient 層一律 403（不得跨病人）。
+   */
+  @Get('board')
+  async listBoard(
+    @Req() req: Request,
+    @Query('status') statusRaw: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ total: number; entries: FhirResource[] }> {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Task', 'r');
+    if (hasPatientScope(ctx.scopes)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'unit board is not available to patient-scope');
+    }
+    const status = this.optionalStatus(statusRaw);
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const bundle = await this.fhir.search(ctx.tenant, 'Task', {
+      [sec.key]: sec.value,
+      _sort: '-authored-on',
+    });
+    const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    const entries: FhirResource[] = [];
+    for (const entry of this.entriesOf(authorizedBundle)) {
+      const r = entry.resource as FhirResource | undefined;
+      if (!r || r.resourceType !== 'Task') continue;
+      if (status && (r as { status?: unknown }).status !== status) continue;
+      entries.push(r);
+    }
+    res.status(200);
+    return { total: entries.length, entries };
   }
 
   /** 列個案待辦（唯讀；嚴格只回本病人）。 */
@@ -238,6 +273,14 @@ export class HandoverTaskController {
       throw new BadRequestException('invalid priority (routine | urgent)');
     }
     return value as TaskPriority;
+  }
+
+  private optionalStatus(value: unknown): TaskStatus | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || !TASK_STATUSES.includes(value as TaskStatus)) {
+      throw new BadRequestException('invalid status filter');
+    }
+    return value as TaskStatus;
   }
 
   private updateStatus_(value: unknown): TaskUpdateStatus {

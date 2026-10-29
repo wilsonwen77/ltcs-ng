@@ -28,9 +28,13 @@ interface CommunicationResource {
   id?: unknown;
   sent?: unknown;
   priority?: unknown;
+  subject?: { reference?: unknown };
   category?: Array<{ coding?: Array<{ system?: unknown; code?: unknown }> }>;
   payload?: Array<{ contentString?: unknown }>;
 }
+
+/** 看板列（跨住民，附住民 id）。 */
+export type HandoverBoardRow = HandoverRow & { patientId: string };
 
 function newIdempotencyKey(): string {
   const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
@@ -78,6 +82,34 @@ export async function createHandover(input: HandoverInput): Promise<{ id: string
   const resource = (result as { resource: { resourceType?: unknown; id?: unknown } }).resource;
   if (resource?.resourceType !== 'Communication' || typeof resource.id !== 'string') throw new Error('handover: 回應非 Communication');
   return { id: resource.id };
+}
+
+function patientIdOf(subject: CommunicationResource['subject']): string {
+  const ref = subject?.reference;
+  return typeof ref === 'string' && ref.startsWith('Patient/') ? ref.slice('Patient/'.length) : '';
+}
+
+/** 單位交班看板：列全機構交班（跨住民，附住民 id）。僅機構員工（user 層）可用。失敗一律丟。 */
+export async function listHandoverBoard(): Promise<HandoverBoardRow[]> {
+  const res = await fetch(`${API_BASE}/handovers/board`, {
+    method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
+  });
+  const body = (await responseJson(res, 'board')) as { entries?: unknown };
+  const entries = Array.isArray(body.entries) ? body.entries : [];
+  const rows: HandoverBoardRow[] = [];
+  for (const entry of entries) {
+    const r = entry as CommunicationResource;
+    if (r?.resourceType !== 'Communication' || typeof r.id !== 'string') continue;
+    rows.push({
+      id: r.id,
+      patientId: patientIdOf(r.subject),
+      shift: shiftOf(r.category),
+      note: typeof r.payload?.[0]?.contentString === 'string' ? (r.payload[0].contentString as string) : '',
+      priority: r.priority === 'urgent' ? 'urgent' : 'routine',
+      sent: typeof r.sent === 'string' ? r.sent : '',
+    });
+  }
+  return rows;
 }
 
 /** 列個案交班紀錄（最新在前）。失敗一律丟。 */

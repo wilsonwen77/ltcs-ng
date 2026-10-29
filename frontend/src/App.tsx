@@ -20,6 +20,7 @@ import PersonnelPage from './pages/PersonnelPage';
 import CaseServiceRecordPage from './pages/CaseServiceRecordPage';
 import CaseMedicationAdminPage from './pages/CaseMedicationAdminPage';
 import OrgRolePage from './pages/OrgRolePage';
+import HandoverBoardPage from './pages/HandoverBoardPage';
 import CaseVitalSignsPage from './pages/CaseVitalSignsPage';
 import CaseHandoverPage from './pages/CaseHandoverPage';
 
@@ -62,6 +63,7 @@ export default function App() {
                 <Route path="/medication" element={<MedicationPage />} />
                 <Route path="/personnel" element={<PersonnelPage />} />
                 <Route path="/org-roles" element={<OrgRolePage />} />
+                <Route path="/handover-board" element={<HandoverBoardPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AppShell>
