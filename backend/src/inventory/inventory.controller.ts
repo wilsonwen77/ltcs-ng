@@ -11,6 +11,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
@@ -27,6 +28,7 @@ import {
   INVENTORY_IDEMPOTENCY_SYSTEM,
   INVENTORY_NAME_MAX,
   INVENTORY_PROFILE,
+  INVENTORY_REQUEST_FP_SYSTEM,
   INVENTORY_QTY_MAX,
   INVENTORY_UNIT_MAX,
   InventoryCategory,
@@ -66,6 +68,8 @@ export class InventoryController {
     const quantity = this.quantity(body?.quantity);
     const unit = this.requiredText(body?.unit, 'unit', INVENTORY_UNIT_MAX);
     const expiry = this.optionalDate(body?.expiry);
+    // 🔴 請求指紋（prepare 去識別前原始內容）：同 key 重放內容比對，去識別碰撞不影響。
+    const requestFp = createHash('sha256').update(JSON.stringify([name, category, quantity, unit, expiry])).digest('hex');
 
     const extension: Array<Record<string, unknown>> = [
       { url: INVENTORY_EXT.name, valueString: name },
@@ -78,7 +82,10 @@ export class InventoryController {
     const resource = {
       resourceType: 'Basic',
       meta: { profile: [INVENTORY_PROFILE] },
-      identifier: [{ system: INVENTORY_IDEMPOTENCY_SYSTEM, value: idempotencyKey }],
+      identifier: [
+        { system: INVENTORY_IDEMPOTENCY_SYSTEM, value: idempotencyKey },
+        { system: INVENTORY_REQUEST_FP_SYSTEM, value: requestFp },
+      ],
       code: { coding: [{ system: INVENTORY_CODE_SYSTEM, code: INVENTORY_CODE }], text: '庫存品項' },
       created: new Date().toISOString().slice(0, 10),
       extension,
@@ -99,14 +106,17 @@ export class InventoryController {
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     // 身分驗證（identifier＋本資源，不碰已去識別的 free-text）。
     this.assertIdentity(authorized, idempotencyKey);
-    // 🔴 冪等/完整性：比對「去識別後」材料簽章。
-    //   replay(created=false) 且內容不同 → 409（同 key 不同請求，不得靜默回舊值）；
-    //   新建(created=true) 卻與 prepared 不符 → readback 完整性失敗。
-    if (!this.materialEqual(authorized, prepared)) {
+    // 🔴 冪等：以客戶端原始請求指紋比對（去識別碰撞不影響）。replay 指紋不同→409；新建不符→完整性失敗。
+    const storedFp = this.storedFingerprint(authorized);
+    if (storedFp !== requestFp) {
       if (!created) {
         throw new ConflictException({ code: 'LTCS-INV-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但內容不同' });
       }
       throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory readback integrity mismatch');
+    }
+    // 🔴 落地完整性：整資源 canonical 比對（防下游保留指紋卻竄改材料欄位，含型別替換）。
+    if (!this.materialEqual(authorized, prepared)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory readback material mismatch');
     }
     res.status(created ? 201 : 200);
     return { created, resource: authorized };
@@ -213,21 +223,38 @@ export class InventoryController {
     }
   }
 
-  /** 材料簽章（去識別後）：品項五欄 extension 值。供冪等衝突/完整性比對。 */
-  private signature(resource: FhirResource): string {
-    const ext = (resource as { extension?: Array<{ url?: unknown; valueString?: unknown; valueCode?: unknown; valueInteger?: unknown; valueDate?: unknown }> }).extension ?? [];
-    const pick = (url: string) => {
-      const e = ext.find((x) => x.url === url);
-      if (!e) return null;
-      return e.valueString ?? e.valueCode ?? e.valueInteger ?? e.valueDate ?? null;
-    };
-    return JSON.stringify([
-      pick(INVENTORY_EXT.name), pick(INVENTORY_EXT.category), pick(INVENTORY_EXT.quantity),
-      pick(INVENTORY_EXT.unit), pick(INVENTORY_EXT.expiry),
-    ]);
+  /** 取已落地資源的請求指紋 identifier 值；缺回空字串（視為不符）。 */
+  private storedFingerprint(resource: FhirResource): string {
+    const ids = (resource as { identifier?: Array<{ system?: unknown; value?: unknown }> }).identifier ?? [];
+    const hit = ids.find((i) => i.system === INVENTORY_REQUEST_FP_SYSTEM && typeof i.value === 'string');
+    return hit && typeof hit.value === 'string' ? hit.value : '';
+  }
+
+  /**
+   * 落地材料正規化：整資源比對（取代有損簽章），杜絕覆蓋缺口與型別替換繞過。
+   * 去除伺服器生成者（id、created、meta.versionId/lastUpdated）；保留 meta.profile/security；鍵遞迴排序。
+   */
+  private materialCanonical(resource: FhirResource): string {
+    const clone = JSON.parse(JSON.stringify(resource)) as Record<string, unknown>;
+    delete clone.id;
+    delete clone.created;
+    if (clone.meta && typeof clone.meta === 'object') {
+      const meta = clone.meta as Record<string, unknown>;
+      delete meta.versionId;
+      delete meta.lastUpdated;
+    }
+    return this.canonicalize(clone);
+  }
+
+  private canonicalize(node: unknown): string {
+    if (node === null || typeof node !== 'object') return JSON.stringify(node);
+    if (Array.isArray(node)) return `[${node.map((n) => this.canonicalize(n)).join(',')}]`;
+    const obj = node as Record<string, unknown>;
+    const keys = Object.keys(obj).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${this.canonicalize(obj[k])}`).join(',')}}`;
   }
 
   private materialEqual(a: FhirResource, b: FhirResource): boolean {
-    return this.signature(a) === this.signature(b);
+    return this.materialCanonical(a) === this.materialCanonical(b);
   }
 }

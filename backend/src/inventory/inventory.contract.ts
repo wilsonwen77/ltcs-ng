@@ -12,6 +12,10 @@ export const INVENTORY_PROFILE =
 export const INVENTORY_IDEMPOTENCY_SYSTEM =
   'https://ltcs-ng.tw/fhir/inventory-idempotency';
 
+/** 請求指紋 identifier system：綁定客戶端原始請求（prepare 去識別前）的雜湊，供同 key 重放比對。 */
+export const INVENTORY_REQUEST_FP_SYSTEM =
+  'https://ltcs-ng.tw/fhir/inventory-request-fingerprint';
+
 export const INVENTORY_CODE_SYSTEM =
   'https://fhir.ltcs-ng.tw/CodeSystem/ltc-inventory';
 export const INVENTORY_CODE = 'inventory-item';

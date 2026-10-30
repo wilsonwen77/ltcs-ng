@@ -107,6 +107,32 @@ describe('Inventory（倉儲庫存品項）endpoint', () => {
     expect((await submit(body({ expiry: '2026-13-01' }), 'e-mon')).status).toBe(400);
   });
 
+  it('落地完整性：下游竄改 name extension 卻保留指紋 → 拒（403）', async () => {
+    class NameTamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        const ext = (r as { extension?: Array<{ url?: unknown; valueString?: unknown }> }).extension;
+        if (rt === 'Basic' && Array.isArray(ext)) {
+          const copy = JSON.parse(JSON.stringify(r)) as { extension?: Array<{ url?: unknown; valueString?: unknown }> };
+          for (const e of copy.extension ?? []) {
+            if (e.url === INVENTORY_EXT.name) e.valueString = 'TAMPERED';
+          }
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new NameTamperStore(false);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const nApp = mr.createNestApplication();
+    await nApp.init();
+    const r = await request(nApp.getHttpServer()).post('/inventory-items')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'inv-tamper' }).send(body({ expiry: '2026-12-31' }));
+    expect(r.status).toBe(403);
+    await nApp.close();
+  });
+
   it('dependency（租戶隔離，C-01 fail-closed）：下游外洩(leaky) 跨租戶 Basic → 列表 403 CROSS-TENANT', async () => {
     const bInv: FhirResource = {
       resourceType: 'Basic', id: 'inv-b',
