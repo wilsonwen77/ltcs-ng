@@ -39,6 +39,7 @@ import CaseHygienePage from './pages/CaseHygienePage';
 import CaseGlucosePage from './pages/CaseGlucosePage';
 import CaseBedAssignmentPage from './pages/CaseBedAssignmentPage';
 import InventoryPage from './pages/InventoryPage';
+import MenuPage from './pages/MenuPage';
 import CaseChargeItemPage from './pages/CaseChargeItemPage';
 import CaseRestraintPage from './pages/CaseRestraintPage';
 import CasePainPage from './pages/CasePainPage';
@@ -100,6 +101,7 @@ export default function App() {
                 <Route path="/medication" element={<MedicationPage />} />
                 <Route path="/personnel" element={<PersonnelPage />} />
                 <Route path="/inventory" element={<InventoryPage />} />
+                <Route path="/menu" element={<MenuPage />} />
                 <Route path="/org-roles" element={<OrgRolePage />} />
                 <Route path="/handover-board" element={<HandoverBoardPage />} />
                 <Route path="/safety-board" element={<SafetyBoardPage />} />
