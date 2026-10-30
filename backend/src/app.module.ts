@@ -41,6 +41,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { MenuModule } from './menu/menu.module';
 import { AppointmentModule } from './appointment/appointment.module';
 import { AppointmentStatsModule } from './appointment-stats/appointment-stats.module';
+import { TransportModule } from './transport/transport.module';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -48,7 +49,7 @@ import { AppointmentStatsModule } from './appointment-stats/appointment-stats.mo
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule, AppointmentStatsModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule, AppointmentStatsModule, TransportModule],
   controllers: [HealthController],
 })
 export class AppModule {}
