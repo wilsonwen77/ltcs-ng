@@ -452,6 +452,36 @@ button { font: inherit; cursor: pointer; }
 .flag-list .flag.high::before { content: "⚠ "; color: var(--danger); font-weight: 700; }
 .board-resident h2 { font-size: 1.05rem; }
 
+/* 照護功能磚（個案詳情）：圖標晶片＋標籤，分色調、觸控友善、hover 微浮 */
+.care-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+.care-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 14px 8px; min-height: 92px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; cursor: pointer; text-align: center;
+  color: var(--text); font: inherit; font-size: .82rem; font-weight: 600;
+  box-shadow: var(--shadow-sm); transition: box-shadow .16s ease, transform .16s ease, border-color .16s ease;
+}
+@media (hover: hover) { .care-tile:hover { box-shadow: var(--shadow); transform: translateY(-2px); } }
+.care-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.care-tile-ic {
+  width: 44px; height: 44px; border-radius: 13px;
+  display: grid; place-items: center; color: #fff;
+  background: var(--brand);
+}
+.care-tile-label { line-height: 1.25; overflow-wrap: anywhere; }
+/* 色調分區（圖標晶片底色）：照護/用藥/生理/風險/營運 */
+.care-tile.tone-care .care-tile-ic { background: linear-gradient(135deg, #0b5c4f, #17a98f); }
+.care-tile.tone-med .care-tile-ic { background: linear-gradient(135deg, #0d6efd, #4aa3ff); }
+.care-tile.tone-vital .care-tile-ic { background: linear-gradient(135deg, #0891b2, #22b8cf); }
+.care-tile.tone-risk .care-tile-ic { background: linear-gradient(135deg, #b42318, #e4663b); }
+.care-tile.tone-risk { border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); }
+.care-tile.tone-ops .care-tile-ic { background: linear-gradient(135deg, #7c3aed, #a378f0); }
+
 /* 狀態藥丸（嚴重度/標記）：底色＋邊框＋文字，緊急再加 ⚠ */
 .status-pill {
   display: inline-block;

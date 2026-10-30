@@ -6,7 +6,38 @@ import { useApp } from '../state/AppState';
 import { getCase, lastSource } from '../api/cases';
 import { isOpaquePatientId } from '../api/fhir';
 import ClinicalSummaryCard from '../components/ClinicalSummaryCard';
+import Icon, { type IconName } from '../components/Icon';
 import type { PatientCase } from '../types';
+
+// 照護功能磚設定（陣列驅動，保留全部功能；tone 控制圖標色調分區）。
+const CARE_LINKS: { seg: string; key: string; icon: IconName; tone: string }[] = [
+  { seg: 'assess', key: 'cases.assess', icon: 'assess', tone: 'care' },
+  { seg: 'careplan', key: 'cases.carePlan', icon: 'careplan', tone: 'care' },
+  { seg: 'schedule', key: 'cases.schedule', icon: 'calendar', tone: 'care' },
+  { seg: 'health', key: 'cases.healthReport', icon: 'health', tone: 'care' },
+  { seg: 'assessment-results', key: 'cases.assessmentResults', icon: 'chart', tone: 'care' },
+  { seg: 'careplan-view', key: 'cases.carePlanView', icon: 'careplan', tone: 'care' },
+  { seg: 'medication', key: 'cases.medication', icon: 'medication', tone: 'med' },
+  { seg: 'medication-administration', key: 'cases.medicationAdmin', icon: 'syringe', tone: 'med' },
+  { seg: 'service-records', key: 'cases.serviceRecords', icon: 'serviceRecord', tone: 'care' },
+  { seg: 'vital-signs', key: 'cases.vitalSigns', icon: 'vitals', tone: 'vital' },
+  { seg: 'glucoses', key: 'cases.glucoses', icon: 'glucose', tone: 'vital' },
+  { seg: 'fluid-intakes', key: 'cases.fluidIntakes', icon: 'fluid', tone: 'vital' },
+  { seg: 'nutrition', key: 'cases.nutrition', icon: 'nutrition', tone: 'care' },
+  { seg: 'eliminations', key: 'cases.eliminations', icon: 'elimination', tone: 'care' },
+  { seg: 'repositions', key: 'cases.repositions', icon: 'reposition', tone: 'care' },
+  { seg: 'hygienes', key: 'cases.hygienes', icon: 'hygiene', tone: 'care' },
+  { seg: 'wounds', key: 'cases.wounds', icon: 'wound', tone: 'risk' },
+  { seg: 'falls', key: 'cases.falls', icon: 'fall', tone: 'risk' },
+  { seg: 'restraints', key: 'cases.restraints', icon: 'restraint', tone: 'risk' },
+  { seg: 'pain', key: 'cases.pain', icon: 'pain', tone: 'risk' },
+  { seg: 'allergies', key: 'cases.allergies', icon: 'allergy', tone: 'risk' },
+  { seg: 'conditions', key: 'cases.conditions', icon: 'conditions', tone: 'care' },
+  { seg: 'immunizations', key: 'cases.immunizations', icon: 'immunization', tone: 'care' },
+  { seg: 'handovers', key: 'cases.handovers', icon: 'handover', tone: 'care' },
+  { seg: 'devices', key: 'cases.devices', icon: 'device', tone: 'care' },
+  { seg: 'charge-items', key: 'cases.chargeItems', icon: 'charge', tone: 'ops' },
+];
 
 export default function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -92,206 +123,6 @@ export default function PatientDetailPage() {
         <button className="btn-text back" onClick={() => navigate('/cases')} aria-label={t('cases.backToListAria')}>
           {t('common.back')}
         </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/assess`)}
-          aria-label={t('cases.assess')}
-        >
-          {t('cases.assess')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/careplan`)}
-          aria-label={t('cases.carePlan')}
-        >
-          {t('cases.carePlan')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/schedule`)}
-          aria-label={t('cases.schedule')}
-        >
-          {t('cases.schedule')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/health`)}
-          aria-label={t('cases.healthReport')}
-        >
-          {t('cases.healthReport')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/assessment-results`)}
-          aria-label={t('cases.assessmentResults')}
-        >
-          {t('cases.assessmentResults')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/careplan-view`)}
-          aria-label={t('cases.carePlanView')}
-        >
-          {t('cases.carePlanView')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/medication`)}
-          aria-label={t('cases.medication')}
-        >
-          {t('cases.medication')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/service-records`)}
-          aria-label={t('cases.serviceRecords')}
-        >
-          {t('cases.serviceRecords')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/medication-administration`)}
-          aria-label={t('cases.medicationAdmin')}
-        >
-          {t('cases.medicationAdmin')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/vital-signs`)}
-          aria-label={t('cases.vitalSigns')}
-        >
-          {t('cases.vitalSigns')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/handovers`)}
-          aria-label={t('cases.handovers')}
-        >
-          {t('cases.handovers')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/nutrition`)}
-          aria-label={t('cases.nutrition')}
-        >
-          {t('cases.nutrition')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/allergies`)}
-          aria-label={t('cases.allergies')}
-        >
-          {t('cases.allergies')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/conditions`)}
-          aria-label={t('cases.conditions')}
-        >
-          {t('cases.conditions')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/immunizations`)}
-          aria-label={t('cases.immunizations')}
-        >
-          {t('cases.immunizations')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/wounds`)}
-          aria-label={t('cases.wounds')}
-        >
-          {t('cases.wounds')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/falls`)}
-          aria-label={t('cases.falls')}
-        >
-          {t('cases.falls')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/repositions`)}
-          aria-label={t('cases.repositions')}
-        >
-          {t('cases.repositions')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/eliminations`)}
-          aria-label={t('cases.eliminations')}
-        >
-          {t('cases.eliminations')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/fluid-intakes`)}
-          aria-label={t('cases.fluidIntakes')}
-        >
-          {t('cases.fluidIntakes')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/hygienes`)}
-          aria-label={t('cases.hygienes')}
-        >
-          {t('cases.hygienes')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/charge-items`)}
-          aria-label={t('cases.chargeItems')}
-        >
-          {t('cases.chargeItems')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/restraints`)}
-          aria-label={t('cases.restraints')}
-        >
-          {t('cases.restraints')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/pain`)}
-          aria-label={t('cases.pain')}
-        >
-          {t('cases.pain')}
-        </button>
-        <button
-          type="button"
-          className="btn-text"
-          onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/devices`)}
-          aria-label={t('cases.devices')}
-        >
-          {t('cases.devices')}
-        </button>
       </div>
 
       <header className="detail-head">
@@ -308,6 +139,24 @@ export default function PatientDetailPage() {
       </header>
 
       <ClinicalSummaryCard patientId={id!} />
+
+      <section className="card" aria-labelledby="sec-care">
+        <h2 id="sec-care">{t('cases.careFunctions')}</h2>
+        <div className="care-tiles">
+          {CARE_LINKS.map((l) => (
+            <button
+              key={l.seg}
+              type="button"
+              className={`care-tile tone-${l.tone}`}
+              onClick={() => navigate(`/cases/${encodeURIComponent(id!)}/${l.seg}`)}
+              aria-label={t(l.key as never)}
+            >
+              <span className="care-tile-ic"><Icon name={l.icon} /></span>
+              <span className="care-tile-label">{t(l.key as never)}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="card" aria-labelledby="sec-basic">
         <h2 id="sec-basic">{t('cases.basicsTitle')}</h2>
