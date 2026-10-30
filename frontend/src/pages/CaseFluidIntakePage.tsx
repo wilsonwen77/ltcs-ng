@@ -74,6 +74,20 @@ export default function CaseFluidIntakePage() {
       <header className="list-head"><h1>{t('fluidIntake.title')}</h1></header>
       <p className="muted">{t('fluidIntake.intro')}</p>
 
+      {rows.length > 0 && (
+        <div className="stat-grid">
+          <div className={`stat-card${total < 1000 ? ' is-warn' : ' is-ok'}`}>
+            <span className="stat-label">{t('fluidIntake.statTotal')}</span>
+            <span className="stat-value">{total}<span className="unit">mL</span></span>
+            <span className="stat-sub">{total < 1000 ? t('fluidIntake.statLow') : t('fluidIntake.statOk')}</span>
+          </div>
+          <div className="stat-card">
+            <span className="stat-label">{t('fluidIntake.statCount')}</span>
+            <span className="stat-value">{rows.length}<span className="unit">{t('fluidIntake.statTimes')}</span></span>
+          </div>
+        </div>
+      )}
+
       <section className="card" aria-label={t('fluidIntake.add')}>
         <label className="field">
           <span>{t('fluidIntake.volumeLabel')}</span>
