@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Headers,
@@ -13,7 +14,7 @@ import {
 import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
-import { scopesAllow } from '../auth/scope';
+import { hasPatientScope, scopesAllow } from '../auth/scope';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
@@ -54,6 +55,8 @@ export class InventoryController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const ctx = this.ctx(req);
+    // 🔴 機構層資源：先拒 patient 層（庫存非個人端）；再驗資源 scope。
+    this.rejectPatientScope(ctx);
     this.requireScope(ctx, 'Basic', 'r');
     this.requireScope(ctx, 'Basic', 'c');
 
@@ -94,7 +97,17 @@ export class InventoryController {
 
     const readback = await this.fhir.read(ctx.tenant, 'Basic', landedId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
-    this.assertReadback(authorized, name, idempotencyKey);
+    // 身分驗證（identifier＋本資源，不碰已去識別的 free-text）。
+    this.assertIdentity(authorized, idempotencyKey);
+    // 🔴 冪等/完整性：比對「去識別後」材料簽章。
+    //   replay(created=false) 且內容不同 → 409（同 key 不同請求，不得靜默回舊值）；
+    //   新建(created=true) 卻與 prepared 不符 → readback 完整性失敗。
+    if (!this.materialEqual(authorized, prepared)) {
+      if (!created) {
+        throw new ConflictException({ code: 'LTCS-INV-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但內容不同' });
+      }
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory readback integrity mismatch');
+    }
     res.status(created ? 201 : 200);
     return { created, resource: authorized };
   }
@@ -106,9 +119,10 @@ export class InventoryController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ total: number; entries: FhirResource[] }> {
     const ctx = this.ctx(req);
+    this.rejectPatientScope(ctx);
     this.requireScope(ctx, 'Basic', 'r');
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    const bundle = await this.fhir.search(ctx.tenant, 'Basic', { [sec.key]: sec.value, _sort: '-_lastUpdated' });
+    const bundle = await this.fhir.searchAll(ctx.tenant, 'Basic', { [sec.key]: sec.value, _sort: '-_lastUpdated' });
     const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
     const entries: FhirResource[] = [];
     for (const entry of this.entriesOf(authorizedBundle)) {
@@ -163,8 +177,14 @@ export class InventoryController {
 
   private optionalDate(value: unknown): string | null {
     if (value === undefined || value === null || value === '') return null;
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
       throw new BadRequestException('invalid expiry (YYYY-MM-DD)');
+    }
+    // round-trip 驗證：拒不存在的日期（如 2026-02-30、2026-13-01）。
+    const [y, m, d] = value.split('-').map((s) => parseInt(s, 10));
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+      throw new BadRequestException('invalid expiry (不存在的日期)');
     }
     return value;
   }
@@ -177,15 +197,37 @@ export class InventoryController {
     return t;
   }
 
-  private assertReadback(resource: FhirResource, name: string, idempotencyKey: string): void {
-    const row = resource as FhirResource & {
-      identifier?: Array<{ system?: unknown; value?: unknown }>;
-      extension?: Array<{ url?: unknown; valueString?: unknown }>;
-    };
-    const identifierOk = row.identifier?.some((i) => i.system === INVENTORY_IDEMPOTENCY_SYSTEM && i.value === idempotencyKey);
-    const nameOk = row.extension?.some((e) => e.url === INVENTORY_EXT.name && e.valueString === name);
-    if (row.resourceType !== 'Basic' || !identifierOk || !nameOk || !this.isInventory(resource)) {
-      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory readback mismatch');
+  /** 機構層端點拒 patient 層（庫存非個人端）。 */
+  private rejectPatientScope(ctx: SmartContext): void {
+    if (hasPatientScope(ctx.scopes)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'inventory is not available to patient-scope');
     }
+  }
+
+  /** 身分驗證：確認 readback 為本租戶、本資源、本冪等鍵（不比對已去識別 free-text）。 */
+  private assertIdentity(resource: FhirResource, idempotencyKey: string): void {
+    const row = resource as FhirResource & { identifier?: Array<{ system?: unknown; value?: unknown }> };
+    const identifierOk = row.identifier?.some((i) => i.system === INVENTORY_IDEMPOTENCY_SYSTEM && i.value === idempotencyKey);
+    if (row.resourceType !== 'Basic' || !identifierOk || !this.isInventory(resource)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory identity mismatch');
+    }
+  }
+
+  /** 材料簽章（去識別後）：品項五欄 extension 值。供冪等衝突/完整性比對。 */
+  private signature(resource: FhirResource): string {
+    const ext = (resource as { extension?: Array<{ url?: unknown; valueString?: unknown; valueCode?: unknown; valueInteger?: unknown; valueDate?: unknown }> }).extension ?? [];
+    const pick = (url: string) => {
+      const e = ext.find((x) => x.url === url);
+      if (!e) return null;
+      return e.valueString ?? e.valueCode ?? e.valueInteger ?? e.valueDate ?? null;
+    };
+    return JSON.stringify([
+      pick(INVENTORY_EXT.name), pick(INVENTORY_EXT.category), pick(INVENTORY_EXT.quantity),
+      pick(INVENTORY_EXT.unit), pick(INVENTORY_EXT.expiry),
+    ]);
+  }
+
+  private materialEqual(a: FhirResource, b: FhirResource): boolean {
+    return this.signature(a) === this.signature(b);
   }
 }

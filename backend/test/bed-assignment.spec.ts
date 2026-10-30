@@ -3,8 +3,9 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
+import { FhirResource } from '../src/tenant/tenant-authz.service';
 import { BED_ASSIGNMENT_CODE_SYSTEM, BED_STATUS_SYSTEM } from '../src/bed-assignment/bed-assignment.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
 
 const token = (scope = 'user/Patient.r user/Observation.cr') =>
   mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
@@ -94,5 +95,36 @@ describe('BedAssignment（床位指派紀錄）endpoint', () => {
   it('看板 deny：patient 層 token → 403', async () => {
     const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Observation.r' } });
     expect((await request(app.getHttpServer()).get('/bed-assignments/board').set({ Authorization: `Bearer ${patientToken}` })).status).toBe(403);
+  });
+
+  // ── Codex 退修回歸：冪等衝突、去識別 readback、leaky 看板 ──
+  it('冪等衝突：同 Idempotency-Key 但內容不同 → 409（不得靜默回舊值）', async () => {
+    const first = await submit(body({ status: 'assigned', bedLabel: '1F-101' }), 'ba-conf');
+    expect(first.status).toBe(201);
+    const conflict = await submit(body({ status: 'vacated', bedLabel: '9F-999' }), 'ba-conf');
+    expect(conflict.status).toBe(409);
+    // 原紀錄不被竄改
+    const again = await submit(body({ status: 'assigned', bedLabel: '1F-101' }), 'ba-conf');
+    expect(again.status).toBe(200);
+    expect(again.body.resource.valueString).toBe('1F-101');
+  });
+
+  it('看板 dependency（C-01 fail-closed）：leaky 下游跨租戶床位 → 403 CROSS-TENANT', async () => {
+    const bBed: FhirResource = {
+      resourceType: 'Observation', id: 'bed-b', status: 'final',
+      meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_B }], versionId: '1' },
+      code: { coding: [{ system: BED_ASSIGNMENT_CODE_SYSTEM, code: 'bed-assignment-record' }] },
+      subject: { reference: 'Patient/pat-B1' }, valueString: 'B-1',
+    } as FhirResource;
+    const leaky = new FakeFhirStore(true, [...SEED, bBed]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(leaky).compile();
+    const leakyApp = mr.createNestApplication();
+    await leakyApp.init();
+    const board = await request(leakyApp.getHttpServer()).get('/bed-assignments/board')
+      .set({ Authorization: `Bearer ${token('user/Observation.r')}` });
+    expect(board.status).toBe(403);
+    expect(JSON.stringify(board.body)).toContain('CROSS-TENANT');
+    await leakyApp.close();
   });
 });

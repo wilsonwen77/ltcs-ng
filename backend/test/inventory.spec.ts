@@ -81,6 +81,32 @@ describe('Inventory（倉儲庫存品項）endpoint', () => {
     for (const e of r.body.entries) expect(e.code.coding[0].code).toBe('inventory-item');
   });
 
+  it('Major1 退修：patient 層 token 不得讀機構庫存 → 403（POST 與 GET 皆拒）', async () => {
+    await boot(false);
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Basic.cr' } });
+    const post = await request(app.getHttpServer()).post('/inventory-items')
+      .set({ Authorization: `Bearer ${patientToken}`, 'Idempotency-Key': 'pt-1' }).send(body());
+    expect(post.status).toBe(403);
+    const get = await request(app.getHttpServer()).get('/inventory-items').set({ Authorization: `Bearer ${patientToken}` });
+    expect(get.status).toBe(403);
+  });
+
+  it('Major2 退修：同 Idempotency-Key 但內容不同 → 409（不得靜默回舊值）', async () => {
+    await boot(false);
+    const first = await submit(body({ name: 'A', quantity: 10 }), 'inv-conf');
+    expect(first.status).toBe(201);
+    const conflict = await submit(body({ name: 'A', quantity: 999 }), 'inv-conf');
+    expect(conflict.status).toBe(409);
+    const again = await submit(body({ name: 'A', quantity: 10 }), 'inv-conf');
+    expect(again.status).toBe(200);
+  });
+
+  it('Minor1 退修：不存在的到期日（2026-02-30）→ 400', async () => {
+    await boot(false);
+    expect((await submit(body({ expiry: '2026-02-30' }), 'e-imposs')).status).toBe(400);
+    expect((await submit(body({ expiry: '2026-13-01' }), 'e-mon')).status).toBe(400);
+  });
+
   it('dependency（租戶隔離，C-01 fail-closed）：下游外洩(leaky) 跨租戶 Basic → 列表 403 CROSS-TENANT', async () => {
     const bInv: FhirResource = {
       resourceType: 'Basic', id: 'inv-b',

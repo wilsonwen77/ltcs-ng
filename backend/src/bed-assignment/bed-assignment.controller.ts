@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Headers,
@@ -111,7 +112,15 @@ export class BedAssignmentController {
     const readback = await this.fhir.read(ctx.tenant, 'Observation', landedId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
-    this.assertReadback(authorized, patientId, bedLabel, idempotencyKey);
+    // 身分驗證（identifier＋病人＋本資源，不碰已去識別的 bedLabel free-text）。
+    this.assertIdentity(authorized, patientId, idempotencyKey);
+    // 🔴 冪等/完整性：比對「去識別後」材料簽章。replay 內容不同→409；新建卻不符→完整性失敗。
+    if (!this.materialEqual(authorized, prepared)) {
+      if (!created) {
+        throw new ConflictException({ code: 'LTCS-BED-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但內容不同' });
+      }
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback integrity mismatch');
+    }
     res.status(created ? 201 : 200);
     return { created, resource: authorized };
   }
@@ -126,12 +135,13 @@ export class BedAssignmentController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ total: number; entries: FhirResource[] }> {
     const ctx = this.ctx(req);
-    this.requireScope(ctx, 'Observation', 'r');
+    // 🔴 先做層級拒絕（patient 層不供機構看板），再驗資源 scope → 層級拒絕穩定為 CROSS_PATIENT。
     if (hasPatientScope(ctx.scopes)) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'unit board is not available to patient-scope');
     }
+    this.requireScope(ctx, 'Observation', 'r');
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    const bundle = await this.fhir.search(ctx.tenant, 'Observation', { status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' });
+    const bundle = await this.fhir.searchAll(ctx.tenant, 'Observation', { status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' });
     const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
     const entries: FhirResource[] = [];
     for (const entry of this.entriesOf(authorizedBundle)) {
@@ -168,7 +178,7 @@ export class BedAssignmentController {
     if (hasPatientScope(ctx.scopes)) this.tenantAuthz.enforcePatientScope(authorizedPatient, ctx.patient!);
 
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    const bundle = await this.fhir.search(ctx.tenant, 'Observation', {
+    const bundle = await this.fhir.searchAll(ctx.tenant, 'Observation', {
       subject: `Patient/${patientId}`,
       status: 'final',
       [sec.key]: sec.value,
@@ -251,12 +261,12 @@ export class BedAssignmentController {
     return t;
   }
 
-  private assertReadback(resource: FhirResource, patientId: string, bedLabel: string, idempotencyKey: string): void {
+  /** 身分驗證：readback 為本租戶、本病人、本資源、本冪等鍵（不比對已去識別 free-text）。 */
+  private assertIdentity(resource: FhirResource, patientId: string, idempotencyKey: string): void {
     const row = resource as FhirResource & {
       status?: unknown;
       subject?: { reference?: unknown };
       identifier?: Array<{ system?: unknown; value?: unknown }>;
-      valueString?: unknown;
     };
     const identifierOk = row.identifier?.some((i) => i.system === BED_ASSIGNMENT_IDEMPOTENCY_SYSTEM && i.value === idempotencyKey);
     if (
@@ -264,10 +274,26 @@ export class BedAssignmentController {
       || row.status !== 'final'
       || row.subject?.reference !== `Patient/${patientId}`
       || !identifierOk
-      || row.valueString !== bedLabel
       || !this.isBedAssignment(resource)
     ) {
-      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback mismatch');
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment identity mismatch');
     }
+  }
+
+  /** 材料簽章（去識別後）：床位標示＋全部 component（狀態/樓層/房間）。供冪等衝突/完整性比對。 */
+  private signature(resource: FhirResource): string {
+    const r = resource as {
+      valueString?: unknown;
+      component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> }; valueString?: unknown }>;
+    };
+    const comps = (r.component ?? []).map((c) => {
+      const cod = c.code?.coding?.[0];
+      return [cod?.system ?? null, cod?.code ?? null, c.valueString ?? null];
+    });
+    return JSON.stringify([r.valueString ?? null, comps]);
+  }
+
+  private materialEqual(a: FhirResource, b: FhirResource): boolean {
+    return this.signature(a) === this.signature(b);
   }
 }
