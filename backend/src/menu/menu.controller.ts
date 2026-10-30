@@ -11,6 +11,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
@@ -28,6 +29,7 @@ import {
   MENU_IDEMPOTENCY_SYSTEM,
   MENU_MEALS,
   MENU_PROFILE,
+  MENU_REQUEST_FP_SYSTEM,
   MenuDietType,
   MenuMeal,
   SubmitMenuBody,
@@ -64,6 +66,8 @@ export class MenuController {
     const meal = this.meal(body?.meal);
     const dish = this.requiredText(body?.dish, 'dish', MENU_DISH_MAX);
     const dietType = this.dietType(body?.dietType);
+    // 🔴 請求指紋（prepare 去識別前的原始客戶端內容）：供同 key 重放內容比對（去識別碰撞不影響）。
+    const requestFp = createHash('sha256').update(JSON.stringify([date, meal, dish, dietType])).digest('hex');
 
     const extension: Array<Record<string, unknown>> = [
       { url: MENU_EXT.date, valueDate: date },
@@ -75,7 +79,10 @@ export class MenuController {
     const resource = {
       resourceType: 'Basic',
       meta: { profile: [MENU_PROFILE] },
-      identifier: [{ system: MENU_IDEMPOTENCY_SYSTEM, value: idempotencyKey }],
+      identifier: [
+        { system: MENU_IDEMPOTENCY_SYSTEM, value: idempotencyKey },
+        { system: MENU_REQUEST_FP_SYSTEM, value: requestFp },
+      ],
       code: { coding: [{ system: MENU_CODE_SYSTEM, code: MENU_CODE }], text: '菜單' },
       created: new Date().toISOString().slice(0, 10),
       extension,
@@ -95,12 +102,18 @@ export class MenuController {
     const readback = await this.fhir.read(ctx.tenant, 'Basic', landedId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     this.assertIdentity(authorized, idempotencyKey);
-    // 冪等/完整性：比對材料簽章。replay 內容不同→409；新建不符→完整性失敗。
-    if (!this.materialEqual(authorized, prepared)) {
+    // 🔴 冪等：以客戶端原始請求指紋比對（去識別碰撞不影響）。replay 指紋不同→409；新建不符→完整性失敗。
+    const storedFp = this.storedFingerprint(authorized);
+    if (storedFp !== requestFp) {
       if (!created) {
         throw new ConflictException({ code: 'LTCS-MENU-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但內容不同' });
       }
       throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'menu readback integrity mismatch');
+    }
+    // 🔴 落地完整性：整資源 canonical 比對（去除伺服器指派的 id/created/meta.version/lastUpdated），
+    //   防下游保留指紋卻竄改任何材料欄位（含型別替換 valueDate↔valueString）。
+    if (!this.materialEqual(authorized, prepared)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'menu readback material mismatch');
     }
     res.status(created ? 201 : 200);
     return { created, resource: authorized };
@@ -203,17 +216,39 @@ export class MenuController {
     }
   }
 
-  private signature(resource: FhirResource): string {
-    const ext = (resource as { extension?: Array<{ url?: unknown; valueString?: unknown; valueCode?: unknown; valueDate?: unknown }> }).extension ?? [];
-    const pick = (url: string) => {
-      const e = ext.find((x) => x.url === url);
-      if (!e) return null;
-      return e.valueString ?? e.valueCode ?? e.valueDate ?? null;
-    };
-    return JSON.stringify([pick(MENU_EXT.date), pick(MENU_EXT.meal), pick(MENU_EXT.dish), pick(MENU_EXT.dietType)]);
+  /** 取已落地資源的請求指紋 identifier 值；缺回空字串（視為不符）。 */
+  private storedFingerprint(resource: FhirResource): string {
+    const ids = (resource as { identifier?: Array<{ system?: unknown; value?: unknown }> }).identifier ?? [];
+    const hit = ids.find((i) => i.system === MENU_REQUEST_FP_SYSTEM && typeof i.value === 'string');
+    return hit && typeof hit.value === 'string' ? hit.value : '';
+  }
+
+  /**
+   * 落地材料正規化：整資源比對（而非有損四欄簽章），結構杜絕覆蓋缺口與型別替換繞過。
+   * 去除真正伺服器生成者（id、created、meta.versionId/lastUpdated）；保留 meta.profile/security。
+   * 以鍵遞迴排序正規化，陣列保留順序。
+   */
+  private materialCanonical(resource: FhirResource): string {
+    const clone = JSON.parse(JSON.stringify(resource)) as Record<string, unknown>;
+    delete clone.id;
+    delete clone.created; // 伺服器以當下日期填
+    if (clone.meta && typeof clone.meta === 'object') {
+      const meta = clone.meta as Record<string, unknown>;
+      delete meta.versionId;
+      delete meta.lastUpdated;
+    }
+    return this.canonicalize(clone);
+  }
+
+  private canonicalize(node: unknown): string {
+    if (node === null || typeof node !== 'object') return JSON.stringify(node);
+    if (Array.isArray(node)) return `[${node.map((n) => this.canonicalize(n)).join(',')}]`;
+    const obj = node as Record<string, unknown>;
+    const keys = Object.keys(obj).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${this.canonicalize(obj[k])}`).join(',')}}`;
   }
 
   private materialEqual(a: FhirResource, b: FhirResource): boolean {
-    return this.signature(a) === this.signature(b);
+    return this.materialCanonical(a) === this.materialCanonical(b);
   }
 }

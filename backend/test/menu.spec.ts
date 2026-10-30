@@ -96,6 +96,60 @@ describe('Menu（菜單排程）endpoint', () => {
     for (const e of r.body.entries) expect(e.code.coding[0].code).toBe('menu-item');
   });
 
+  it('落地完整性：下游竄改 dish extension 卻保留指紋 → 拒（403）', async () => {
+    class DishTamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        const ext = (r as { extension?: Array<{ url?: unknown; valueString?: unknown }> }).extension;
+        if (rt === 'Basic' && Array.isArray(ext)) {
+          const copy = JSON.parse(JSON.stringify(r)) as { extension?: Array<{ url?: unknown; valueString?: unknown }> };
+          for (const e of copy.extension ?? []) {
+            if (e.url === MENU_EXT.dish) e.valueString = 'TAMPERED';
+          }
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new DishTamperStore(false);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const dApp = mr.createNestApplication();
+    await dApp.init();
+    const r = await request(dApp.getHttpServer()).post('/menu-items')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'menu-tamper' }).send(body());
+    expect(r.status).toBe(403);
+    await dApp.close();
+  });
+
+  it('落地完整性（型別替換）：下游把 date 由 valueDate 換成同值 valueString → 拒（403）', async () => {
+    class TypeSwapStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        const ext = (r as { extension?: Array<{ url?: unknown; valueDate?: unknown }> }).extension;
+        if (rt === 'Basic' && Array.isArray(ext)) {
+          const copy = JSON.parse(JSON.stringify(r)) as { extension?: Array<Record<string, unknown>> };
+          for (const e of copy.extension ?? []) {
+            if (e.url === MENU_EXT.date && typeof e.valueDate === 'string') {
+              e.valueString = e.valueDate; delete e.valueDate; // 同值、不同型別
+            }
+          }
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new TypeSwapStore(false);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const tApp = mr.createNestApplication();
+    await tApp.init();
+    const r = await request(tApp.getHttpServer()).post('/menu-items')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'menu-typeswap' }).send(body());
+    expect(r.status).toBe(403);
+    await tApp.close();
+  });
+
   it('dependency（租戶隔離，C-01 fail-closed）：leaky 跨租戶 Basic → 列表 403 CROSS-TENANT', async () => {
     const bMenu: FhirResource = {
       resourceType: 'Basic', id: 'menu-b',

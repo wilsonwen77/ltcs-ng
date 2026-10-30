@@ -12,6 +12,10 @@ export const MENU_PROFILE =
 export const MENU_IDEMPOTENCY_SYSTEM =
   'https://ltcs-ng.tw/fhir/menu-idempotency';
 
+/** 請求指紋 identifier system：綁定客戶端原始請求（prepare 去識別前）的雜湊，供同 key 重放比對。 */
+export const MENU_REQUEST_FP_SYSTEM =
+  'https://ltcs-ng.tw/fhir/menu-request-fingerprint';
+
 export const MENU_CODE_SYSTEM =
   'https://fhir.ltcs-ng.tw/CodeSystem/ltc-menu';
 export const MENU_CODE = 'menu-item';
