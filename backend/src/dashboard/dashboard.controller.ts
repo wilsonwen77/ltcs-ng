@@ -7,8 +7,10 @@ import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
+  DASHBOARD_OBS_CODE_FILTER,
   DASHBOARD_SOURCES,
   DashboardSummary,
+  dashboardSinceParam,
   GlucoseDayPoint,
   taipeiDateKey,
   taipeiTrendDays,
@@ -54,9 +56,12 @@ export class DashboardController {
       if (entry.resource?.resourceType === 'Patient') residentsTotal++;
     }
 
-    // Observation：本租戶有效結果（final/amended/corrected），全量取回、在 BFF 依專屬碼分流聚合。
+    // Observation：本租戶有效結果（final/amended/corrected），僅限三個專屬碼＋近 7 日視窗，
+    // 全量取回、在 BFF 依專屬碼分流聚合。code+date 界定查詢規模，避免抓取全租戶全史。
     const obsBundle = await this.fhir.searchAll(ctx.tenant, 'Observation', {
       status: 'final,amended,corrected',
+      code: DASHBOARD_OBS_CODE_FILTER,
+      date: dashboardSinceParam(nowIso),
       [sec.key]: sec.value,
       _sort: '-_lastUpdated',
     });

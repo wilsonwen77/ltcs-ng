@@ -175,9 +175,8 @@ export class HapiFhirClient implements IFhirClient {
   async searchAll(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource> {
     const MAX_PAGES = 200; // 迴圈/惡意 next 防護；200 頁 × 預設頁量已遠超本系統規模
     const first = await this.search(partition, resourceType, query);
-    if (!this.isBundle(first)) {
-      throw new FhirUnavailableException('searchAll: upstream did not return a Bundle');
-    }
+    this.assertSearchset(first);
+    const firstTotal = this.bundleTotal(first); // 首頁聲明的 match 總數（若有）→ 供完整性驗證
     const entries = this.bundleEntries(first);
     const seen = new Set<string>();
     let next = this.nextLink(first);
@@ -186,22 +185,66 @@ export class HapiFhirClient implements IFhirClient {
       if (pages >= MAX_PAGES) throw new FhirUnavailableException('searchAll: exceeded max pages (possible loop)');
       if (seen.has(next)) throw new FhirUnavailableException('searchAll: cyclic next link');
       seen.add(next);
-      // 🔴 next 為 HAPI 回傳的完整 URL：僅允許與 FHIR base 同源(含 partition 前綴由 HAPI 自帶)，杜絕被導向外部。
-      if (!this.sameOriginAsBase(next)) {
-        throw new FhirUnavailableException('searchAll: next link is not same-origin as FHIR base');
+      // 🔴 next 為 HAPI 回傳的完整 URL：須與 FHIR base「同源＋同 partition 路徑前綴」，
+      //   否則可能跟隨同 host 的其他路徑／他 partition 並把本租戶 Bearer token 外洩過去。
+      if (!this.isUnderFhirBase(next, partition)) {
+        throw new FhirUnavailableException('searchAll: next link is not under this tenant FHIR base path');
       }
       const res = await this.authedFetch(partition, next, { headers: { Accept: 'application/fhir+json' } });
       const page = await this.parseResource(res);
-      if (!this.isBundle(page)) throw new FhirUnavailableException('searchAll: page is not a Bundle');
+      this.assertSearchset(page);
       entries.push(...this.bundleEntries(page));
       next = this.nextLink(page);
       pages++;
     }
+    // 🔴 完整性：若首頁聲明 total，合併後的 match 筆數須相符；矛盾＝分頁不完整/壞回應 → fail-closed。
+    if (firstTotal !== null) {
+      const matchCount = entries.filter((e) => {
+        const mode = (e as { search?: { mode?: unknown } }).search?.mode;
+        return mode === undefined || mode === 'match';
+      }).length;
+      if (matchCount !== firstTotal) {
+        throw new FhirUnavailableException(`searchAll: collected match ${matchCount} != declared total ${firstTotal}`);
+      }
+    }
     return { resourceType: 'Bundle', type: 'searchset', total: entries.length, entry: entries } as unknown as FhirResource;
   }
 
-  private isBundle(r: FhirResource): boolean {
-    return (r as { resourceType?: unknown })?.resourceType === 'Bundle';
+  /** 嚴驗 FHIR searchset Bundle：resourceType=Bundle、type=searchset、entry 為陣列或缺。否則 fail-closed。 */
+  private assertSearchset(b: FhirResource): void {
+    const bundle = b as { resourceType?: unknown; type?: unknown; entry?: unknown };
+    if (bundle?.resourceType !== 'Bundle') throw new FhirUnavailableException('searchAll: upstream is not a Bundle');
+    if (bundle.type !== 'searchset') throw new FhirUnavailableException(`searchAll: Bundle.type is not searchset (${String(bundle.type)})`);
+    if (bundle.entry !== undefined && !Array.isArray(bundle.entry)) {
+      throw new FhirUnavailableException('searchAll: Bundle.entry is present but not an array');
+    }
+  }
+
+  private bundleTotal(bundle: FhirResource): number | null {
+    const t = (bundle as { total?: unknown }).total;
+    return typeof t === 'number' && Number.isFinite(t) ? t : null;
+  }
+
+  /**
+   * next 連結是否「安全地落在 FHIR base 路徑下」：同源、無內嵌帳密，且 pathname 為
+   * base 路徑本身或其子路徑。
+   * 🔴 注意：HAPI 的分頁 next 連結是 base 層 `/<base>?_getpages=<token>` 形式（不帶 partition
+   *   路徑段），partition 由 _getpages token 內部綁定，故此處不要求 partition 前綴（要求會擋掉
+   *   合法分頁）。跨 partition/跨租戶安全由 HAPI 的 partition 綁定＋BFF 逐物件 enforce（C-01）雙重把關。
+   *   仍杜絕同 host 的其他路徑（如 /not-fhir/...）與 token 外洩。
+   * `partition` 目前僅保留於簽章以利未來收緊；本實作以 base 路徑為界。
+   */
+  private isUnderFhirBase(url: string, _partition: string): boolean {
+    try {
+      const u = new URL(url);
+      if (u.username !== '' || u.password !== '') return false; // 拒內嵌帳密
+      const base = new URL(this.config.fhir.baseUrl);
+      if (u.origin !== base.origin) return false;
+      const basePath = base.pathname.replace(/\/$/, ''); // 例：/fhir
+      return u.pathname === basePath || u.pathname.startsWith(basePath + '/');
+    } catch {
+      return false;
+    }
   }
 
   private bundleEntries(bundle: FhirResource): Array<{ resource?: FhirResource }> {

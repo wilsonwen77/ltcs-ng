@@ -367,6 +367,23 @@ describe('HapiFhirClient.searchAll 分頁完整性（Codex Major 1/3）', () => 
     expect(ids).toEqual(['o1', 'o2']);
   });
 
+  it('接受 HAPI base 層分頁 next（/fhir?_getpages=…，pathname 即 base，不帶 partition 段）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      if (url.includes('_getpages')) return Promise.resolve(jsonRes(200, { resourceType: 'Bundle', type: 'searchset', entry: [obsEntry('o2')] }));
+      return Promise.resolve(jsonRes(200, {
+        resourceType: 'Bundle', type: 'searchset', total: 2,
+        entry: [obsEntry('o1')],
+        // HAPI 真實分頁連結：base 層＋_getpages token（無 /tenant-A/Observation 路徑段）
+        link: [{ relation: 'next', url: `${PAGE_BASE}?_getpages=abc-123&_getpagesoffset=20&_count=20` }],
+      }));
+    });
+    const client = new HapiFhirClient(cfg);
+    const bundle = await client.searchAll('tenant-A', 'Observation', {});
+    const ids = (bundle as any).entry.map((e: any) => e.resource.id);
+    expect(ids).toEqual(['o1', 'o2']);
+  });
+
   it('🔴 next 連結跨源 → fail-closed 擲錯（不得被導向外部）', async () => {
     (global as any).fetch = jest.fn((url: string) => {
       if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
@@ -384,6 +401,48 @@ describe('HapiFhirClient.searchAll 分頁完整性（Codex Major 1/3）', () => 
     (global as any).fetch = jest.fn((url: string) => {
       if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
       return Promise.resolve(jsonRes(200, { resourceType: 'Observation', id: 'not-a-bundle' }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+
+  // ── Codex 複審退修（第 2 輪）回歸：同 host 錯路徑/他 partition、非 searchset、壞 entry、total 不符 ──
+  it('🔴 next 同 host 但不在 base/partition 路徑下（/not-fhir/tenant-B）→ 擲錯（防 token 外洩他路徑）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, {
+        resourceType: 'Bundle', type: 'searchset',
+        entry: [obsEntry('o1')],
+        link: [{ relation: 'next', url: `${PAGE_BASE.replace('/fhir', '')}/not-fhir/tenant-B/Observation?page=2` }],
+      }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+
+  it('🔴 Bundle.type 非 searchset（transaction-response）→ 擲錯', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, { resourceType: 'Bundle', type: 'transaction-response', entry: [obsEntry('o1')] }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+
+  it('🔴 Bundle.entry 非陣列（壞回應）→ 擲錯（不得當空成功）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, { resourceType: 'Bundle', type: 'searchset', total: 10, entry: 'broken' }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+
+  it('🔴 首頁聲明 total 與合併 match 筆數不符 → 擲錯（分頁不完整）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      // 聲明 total:5 卻只有一筆、且無 next → 不完整
+      return Promise.resolve(jsonRes(200, { resourceType: 'Bundle', type: 'searchset', total: 5, entry: [obsEntry('o1')] }));
     });
     const client = new HapiFhirClient(cfg);
     await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);

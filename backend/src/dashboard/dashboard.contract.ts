@@ -29,6 +29,25 @@ export const DASHBOARD_SOURCES = {
   reposition: { system: REPOSITION_CODE_SYSTEM, code: REPOSITION_CODE },
 } as const;
 
+/**
+ * HAPI Observation 查詢的 code 過濾字串（逗號 OR）：僅取本彙總關心的三個專屬碼，
+ * 界定查詢規模、避免抓取全租戶全史 Observation。BFF 仍逐筆以 isSource 複驗。
+ */
+export const DASHBOARD_OBS_CODE_FILTER = [
+  `${DASHBOARD_SOURCES.fluid.system}|${DASHBOARD_SOURCES.fluid.code}`,
+  `${DASHBOARD_SOURCES.glucose.system}|${DASHBOARD_SOURCES.glucose.code}`,
+  `${DASHBOARD_SOURCES.reposition.system}|${DASHBOARD_SOURCES.reposition.code}`,
+].join(',');
+
+/**
+ * 查詢時間下界：近 7 日視窗（含今日）的台北日曆日起點，回 `geYYYY-MM-DDT00:00:00+08:00`
+ * 供 HAPI `date=` 參數界定查詢規模。所有當前指標（今日水分/翻身、7 日血糖）都落在此窗內。
+ */
+export function dashboardSinceParam(nowIso: string): string {
+  const firstDay = taipeiTrendDays(nowIso)[0]; // 最舊的一天（含今日往回 6 天）
+  return `ge${firstDay}T00:00:00+08:00`;
+}
+
 /** 血糖單日彙總點。 */
 export interface GlucoseDayPoint {
   /** 台北日曆日 YYYY-MM-DD。 */
