@@ -89,7 +89,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setSession(null);
         }
       })
-      .finally(finishLoading);
+      // 🔴 僅「最新」probe 可結束 loading：否則 StrictMode 開發雙掛載時，被 opSeq 丟棄的
+      //   舊 probe 其 finally 會提早把 loading 設 false → session 尚未套用即閃回 /login。
+      .finally(() => {
+        if (opSeq.current === my) finishLoading();
+      });
   }, [finishLoading]);
 
   const login = useCallback(
