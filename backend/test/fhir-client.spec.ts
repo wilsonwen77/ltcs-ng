@@ -447,4 +447,35 @@ describe('HapiFhirClient.searchAll 分頁完整性（Codex Major 1/3）', () => 
     const client = new HapiFhirClient(cfg);
     await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
   });
+
+  // ── Codex 第3輪殘留（第4次精確修補，Wilson 批 A）：total/link「存在但形狀非法」須 fail-closed ──
+  it('🔴 total 存在但非數字（字串 "5"）→ 擲錯（不得當成未提供而跳過完整性）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, { resourceType: 'Bundle', type: 'searchset', total: '5', entry: [] }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+
+  it('🔴 link 存在但非陣列（"broken"）→ 擲錯（不得當成無下一頁）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, { resourceType: 'Bundle', type: 'searchset', total: 0, entry: [], link: 'broken' }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+
+  it('🔴 next link 存在但 url 缺失/非法 → 擲錯（不得靜默回部分）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, {
+        resourceType: 'Bundle', type: 'searchset', entry: [obsEntry('o1')],
+        link: [{ relation: 'next' }], // 有 next 關係但無 url
+      }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
 });

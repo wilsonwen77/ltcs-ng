@@ -185,8 +185,8 @@ export class HapiFhirClient implements IFhirClient {
       if (pages >= MAX_PAGES) throw new FhirUnavailableException('searchAll: exceeded max pages (possible loop)');
       if (seen.has(next)) throw new FhirUnavailableException('searchAll: cyclic next link');
       seen.add(next);
-      // 🔴 next 為 HAPI 回傳的完整 URL：須與 FHIR base「同源＋同 partition 路徑前綴」，
-      //   否則可能跟隨同 host 的其他路徑／他 partition 並把本租戶 Bearer token 外洩過去。
+      // 🔴 next 為 HAPI 回傳的完整 URL：須與 FHIR base 同源＋落在 base 路徑下（見 isUnderFhirBase），
+      //   否則可能跟隨同 host 的其他路徑並把本租戶 Bearer token 外洩過去。
       if (!this.isUnderFhirBase(next, partition)) {
         throw new FhirUnavailableException('searchAll: next link is not under this tenant FHIR base path');
       }
@@ -220,9 +220,17 @@ export class HapiFhirClient implements IFhirClient {
     }
   }
 
+  /**
+   * 取 searchset 的 total：缺省回 null（searchset total 可合法缺省）；但「存在但形狀非法」
+   * （非有限數字，如字串 "5"、NaN）→ fail-closed 擲錯，不得當成未提供而跳過完整性檢查。
+   */
   private bundleTotal(bundle: FhirResource): number | null {
     const t = (bundle as { total?: unknown }).total;
-    return typeof t === 'number' && Number.isFinite(t) ? t : null;
+    if (t === undefined) return null; // 合法缺省
+    if (typeof t !== 'number' || !Number.isFinite(t) || t < 0 || !Number.isInteger(t)) {
+      throw new FhirUnavailableException(`searchAll: Bundle.total present but malformed (${String(t)})`);
+    }
+    return t;
   }
 
   /**
@@ -252,12 +260,24 @@ export class HapiFhirClient implements IFhirClient {
     return Array.isArray(e) ? e : [];
   }
 
-  /** 取 Bundle.link 中 relation=next 的 url；無則 undefined。 */
+  /**
+   * 取 Bundle.link 中 relation=next 的 url；無 link 或無 next → undefined（合法「無下一頁」）。
+   * 🔴 但「link 存在但形狀非法」（非陣列，如字串 "broken"）或「找到 next 但 url 非合法非空字串」
+   *   → fail-closed 擲錯，不得當成「沒有下一頁」而靜默回部分資料。
+   */
   private nextLink(bundle: FhirResource): string | undefined {
-    const links = (bundle as { link?: Array<{ relation?: unknown; url?: unknown }> }).link;
-    if (!Array.isArray(links)) return undefined;
-    for (const l of links) {
-      if (l?.relation === 'next' && typeof l.url === 'string' && l.url !== '') return l.url;
+    const links = (bundle as { link?: unknown }).link;
+    if (links === undefined) return undefined; // 合法：無 link
+    if (!Array.isArray(links)) {
+      throw new FhirUnavailableException('searchAll: Bundle.link present but not an array');
+    }
+    for (const l of links as Array<{ relation?: unknown; url?: unknown }>) {
+      if (l?.relation === 'next') {
+        if (typeof l.url !== 'string' || l.url === '') {
+          throw new FhirUnavailableException('searchAll: next link present but url is missing/invalid');
+        }
+        return l.url;
+      }
     }
     return undefined;
   }
