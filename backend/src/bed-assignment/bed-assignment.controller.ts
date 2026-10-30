@@ -122,7 +122,7 @@ export class BedAssignmentController {
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
     // 身分驗證（identifier＋病人＋本資源，不碰已去識別的 bedLabel free-text）。
     this.assertIdentity(authorized, patientId, idempotencyKey);
-    // 🔴 冪等/完整性：比對「客戶端原始請求指紋」。replay(created=false) 指紋不同→409
+    // 🔴 冪等：比對「客戶端原始請求指紋」。replay(created=false) 指紋不同→409
     //   （同 key 不同請求，含只改 note/effectiveDateTime 亦擋）；新建卻不符→完整性失敗。
     const storedFp = this.storedFingerprint(authorized);
     if (storedFp !== requestFp) {
@@ -130,6 +130,11 @@ export class BedAssignmentController {
         throw new ConflictException({ code: 'LTCS-BED-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但內容不同' });
       }
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback integrity mismatch');
+    }
+    // 🔴 落地完整性：指紋相符後，仍須確認「實際落地材料」＝我方送出的 prepared
+    //   （防下游保留指紋卻竄改 valueString/component 等內容）。不符→完整性失敗，絕不回錯誤內容。
+    if (!this.materialEqual(authorized, prepared)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback material mismatch');
     }
     res.status(created ? 201 : 200);
     return { created, resource: authorized };
@@ -311,5 +316,25 @@ export class BedAssignmentController {
     const ids = (resource as { identifier?: Array<{ system?: unknown; value?: unknown }> }).identifier ?? [];
     const hit = ids.find((i) => i.system === BED_ASSIGNMENT_REQUEST_FP_SYSTEM && typeof i.value === 'string');
     return hit && typeof hit.value === 'string' ? hit.value : '';
+  }
+
+  /** 落地材料簽章（床位標示＋component 狀態/樓層/房間；component 排序正規化，不受重排影響）。 */
+  private materialSignature(resource: FhirResource): string {
+    const r = resource as {
+      valueString?: unknown;
+      component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> }; valueString?: unknown }>;
+    };
+    const comps = (r.component ?? [])
+      .map((c) => {
+        const cod = c.code?.coding?.[0];
+        return `${String(cod?.system ?? '')}|${String(cod?.code ?? '')}|${String(c.valueString ?? '')}`;
+      })
+      .sort();
+    return JSON.stringify([r.valueString ?? null, comps]);
+  }
+
+  /** 落地材料是否＝我方 prepared（防下游竄改內容卻保留指紋）。 */
+  private materialEqual(a: FhirResource, b: FhirResource): boolean {
+    return this.materialSignature(a) === this.materialSignature(b);
   }
 }

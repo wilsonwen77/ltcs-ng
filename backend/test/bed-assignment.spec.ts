@@ -121,6 +121,29 @@ describe('BedAssignment（床位指派紀錄）endpoint', () => {
     expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
 
+  it('落地完整性：下游竄改 valueString 卻保留指紋 → 拒（403，絕不回錯誤內容）', async () => {
+    // 自訂 store：readback 時把 valueString 竄改、identifier（含指紋）保留 → 應被材料完整性擋下。
+    class TamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        const vs = (r as { valueString?: unknown }).valueString;
+        if (rt === 'Observation' && typeof vs === 'string') {
+          return { ...(r as Record<string, unknown>), valueString: `TAMPERED-${vs}` } as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const tamper = new TamperStore(false, [...SEED, patA2]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(tamper).compile();
+    const tApp = mr.createNestApplication();
+    await tApp.init();
+    const r = await request(tApp.getHttpServer()).post('/bed-assignments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ba-tamper' }).send(body());
+    expect(r.status).toBe(403);
+    await tApp.close();
+  });
+
   it('看板 dependency（C-01 fail-closed）：leaky 下游跨租戶床位 → 403 CROSS-TENANT', async () => {
     const bBed: FhirResource = {
       resourceType: 'Observation', id: 'bed-b', status: 'final',
