@@ -249,6 +249,28 @@ describe('BedAssignment（床位指派紀錄）endpoint', () => {
     await pApp.close();
   });
 
+  it('落地完整性（created 時間）：客戶端未提供時間、下游竄改落地 effectiveDateTime → created 拒（403）', async () => {
+    class EffTamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        if (rt === 'Observation' && typeof (r as { effectiveDateTime?: unknown }).effectiveDateTime === 'string') {
+          return { ...(r as Record<string, unknown>), effectiveDateTime: '1999-01-01T00:00:00.000Z' } as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new EffTamperStore(false, [...SEED, patA2]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const eApp = mr.createNestApplication();
+    await eApp.init();
+    // 不提供 effectiveDateTime（伺服器預設當下）；下游把落地值竄改為 1999 → created 須 403。
+    const r = await request(eApp.getHttpServer()).post('/bed-assignments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ba-efftamper' }).send(body());
+    expect(r.status).toBe(403);
+    await eApp.close();
+  });
+
   it('看板 dependency（C-01 fail-closed）：leaky 下游跨租戶床位 → 403 CROSS-TENANT', async () => {
     const bBed: FhirResource = {
       resourceType: 'Observation', id: 'bed-b', status: 'final',

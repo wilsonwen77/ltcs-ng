@@ -136,7 +136,11 @@ export class BedAssignmentController {
     //   expected＝prepared；若客戶端未提供 effectiveDateTime（伺服器預設當下），以落地值補入
     //   expected，避免 replay 因 now() 不同被誤判（指紋已先確保客戶端請求內容一致）。
     const expected = JSON.parse(JSON.stringify(prepared)) as Record<string, unknown>;
-    if (effRaw === null) {
+    // 🔴 僅「replay 且客戶端未提供時間」才以落地值中和 now()：created 時我方本次 now() 可直接驗證，
+    //   不中和 → created 的 effectiveDateTime 竄改亦可被擋。
+    //   ⚠️ 殘留（根本限制）：replay 且未指定時間時，server 預設時間無外部綁定，其 at-rest 竄改
+    //   無法僅靠落地副本偵測（已升 Wilson 裁定；威脅＝HAPI 被攻陷且客戶端未帶時間，屬本模組範圍外）。
+    if (effRaw === null && !created) {
       expected.effectiveDateTime = (authorized as { effectiveDateTime?: unknown }).effectiveDateTime;
     }
     if (!this.materialEqual(authorized, expected as unknown as FhirResource)) {
@@ -327,8 +331,8 @@ export class BedAssignmentController {
   /**
    * 落地材料正規化：比對「整個 prepared 資源」而非手挑欄位，結構上杜絕覆蓋缺口
    * （note/effectiveDateTime/全部 component coding 等皆納入）。
-   * 去除伺服器指派欄位（id、meta：version/lastUpdated/profile/security 由 server/pipeline 掌握，
-   * 租戶 security 另由 enforce 把關），再以「鍵遞迴排序」正規化 JSON，陣列順序保留。
+   * 只去除真正由伺服器生成者（id、meta.versionId、meta.lastUpdated）；保留 meta.profile（竄改須偵測）
+   * 與 meta.security（另由 enforce 把關），再以「鍵遞迴排序」正規化 JSON，陣列順序保留。
    */
   private materialCanonical(resource: FhirResource): string {
     const clone = JSON.parse(JSON.stringify(resource)) as Record<string, unknown>;
