@@ -324,10 +324,11 @@ export class BedAssignmentController {
       valueString?: unknown;
       component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> }; valueString?: unknown }>;
     };
+    // 🔴 每個 component 以 JSON.stringify([system,code,value]) 無歧義序列化（避免 `|` 分隔字元碰撞），再排序。
     const comps = (r.component ?? [])
       .map((c) => {
         const cod = c.code?.coding?.[0];
-        return `${String(cod?.system ?? '')}|${String(cod?.code ?? '')}|${String(c.valueString ?? '')}`;
+        return JSON.stringify([cod?.system ?? null, cod?.code ?? null, c.valueString ?? null]);
       })
       .sort();
     return JSON.stringify([r.valueString ?? null, comps]);

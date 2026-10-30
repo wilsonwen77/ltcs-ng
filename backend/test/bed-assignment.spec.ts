@@ -144,6 +144,36 @@ describe('BedAssignment（床位指派紀錄）endpoint', () => {
     await tApp.close();
   });
 
+  it('落地完整性（分隔字元碰撞）：下游把 floor component 竄改成同舊`|`簽章但實不同 → 拒（403）', async () => {
+    // 原 floor="A|B"（component code=floor/value=A|B）；竄改成 code=floor|A/value=B。
+    // 舊 `|` 串接兩者簽章相同（會誤過）；新 JSON 序列化須判為不同 → 403。
+    class CollisionStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        const obj = r as { component?: Array<{ code?: { coding?: Array<{ code?: unknown }> }; valueString?: unknown }> };
+        if (rt === 'Observation' && Array.isArray(obj.component)) {
+          const copy = JSON.parse(JSON.stringify(r)) as typeof obj;
+          for (const c of copy.component ?? []) {
+            const cod = c.code?.coding?.[0];
+            if (cod?.code === 'floor') { cod.code = 'floor|A'; c.valueString = 'B'; }
+          }
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new CollisionStore(false, [...SEED, patA2]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const cApp = mr.createNestApplication();
+    await cApp.init();
+    const r = await request(cApp.getHttpServer()).post('/bed-assignments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ba-collide' })
+      .send(body({ floor: 'A|B' }));
+    expect(r.status).toBe(403);
+    await cApp.close();
+  });
+
   it('看板 dependency（C-01 fail-closed）：leaky 下游跨租戶床位 → 403 CROSS-TENANT', async () => {
     const bBed: FhirResource = {
       resourceType: 'Observation', id: 'bed-b', status: 'final',
