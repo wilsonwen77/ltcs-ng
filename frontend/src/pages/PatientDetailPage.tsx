@@ -39,6 +39,7 @@ const CARE_LINKS: { seg: string; key: string; icon: IconName; tone: string }[] =
   { seg: 'charge-items', key: 'cases.chargeItems', icon: 'charge', tone: 'ops' },
   { seg: 'bed-assignments', key: 'cases.bedAssignments', icon: 'residents', tone: 'ops' },
   { seg: 'appointments', key: 'cases.appointments', icon: 'calendar', tone: 'care' },
+  { seg: 'transport', key: 'cases.transport', icon: 'calendar', tone: 'ops' },
 ];
 
 export default function PatientDetailPage() {
