@@ -17,6 +17,15 @@ export const BED_ASSIGNMENT_PROFILE =
 export const BED_ASSIGNMENT_IDEMPOTENCY_SYSTEM =
   'https://ltcs-ng.tw/fhir/bed-assignment-idempotency';
 
+/**
+ * 請求指紋 identifier system：綁定「客戶端原始請求內容」的雜湊，供同 Idempotency-Key
+ * 重放時比對——內容相同回既有(200)、不同回 409。
+ * 🔴 指紋只納客戶端有明確提供的欄位；未提供而由伺服器預設者（如 effectiveDateTime 預設當下）
+ *   不納入，否則未指定時間的正常重放會因 now() 不同被誤判衝突。
+ */
+export const BED_ASSIGNMENT_REQUEST_FP_SYSTEM =
+  'https://ltcs-ng.tw/fhir/bed-assignment-request-fingerprint';
+
 export const BED_ASSIGNMENT_CODE_SYSTEM =
   'https://fhir.ltcs-ng.tw/CodeSystem/ltc-bed-assignment';
 export const BED_ASSIGNMENT_CODE = 'bed-assignment-record';

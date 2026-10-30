@@ -12,6 +12,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
@@ -25,6 +26,7 @@ import {
   BED_ASSIGNMENT_CODE_SYSTEM,
   BED_ASSIGNMENT_IDEMPOTENCY_SYSTEM,
   BED_ASSIGNMENT_PROFILE,
+  BED_ASSIGNMENT_REQUEST_FP_SYSTEM,
   BED_CONTEXT_MAX,
   BED_LABEL_MAX,
   BED_STATUS_SYSTEM,
@@ -67,6 +69,9 @@ export class BedAssignmentController {
     const room = this.optionalText(body?.room, 'room', BED_CONTEXT_MAX);
     const effectiveDateTime = this.effectiveDateTime(body?.effectiveDateTime);
     const note = this.optionalText(body?.note, 'note', 1000);
+    // 🔴 請求指紋：只納客戶端明確提供的內容（effectiveDateTime 未提供則為 null，避免 now() 誤判）。
+    const effRaw = typeof body?.effectiveDateTime === 'string' && body.effectiveDateTime !== '' ? body.effectiveDateTime : null;
+    const requestFp = this.requestFingerprint({ patientId, bedLabel, status, floor, room, note, effRaw });
 
     const patient = await this.fhir.read(ctx.tenant, 'Patient', patientId);
     const authorizedPatient = this.tenantAuthz.enforce(patient, ctx.tenant);
@@ -87,7 +92,10 @@ export class BedAssignmentController {
     const resource = {
       resourceType: 'Observation',
       meta: { profile: [BED_ASSIGNMENT_PROFILE] },
-      identifier: [{ system: BED_ASSIGNMENT_IDEMPOTENCY_SYSTEM, value: idempotencyKey }],
+      identifier: [
+        { system: BED_ASSIGNMENT_IDEMPOTENCY_SYSTEM, value: idempotencyKey },
+        { system: BED_ASSIGNMENT_REQUEST_FP_SYSTEM, value: requestFp },
+      ],
       status: 'final',
       category: [{ coding: [{ system: OBSERVATION_CATEGORY_SYSTEM, code: 'activity' }] }],
       code: { coding: [{ system: BED_ASSIGNMENT_CODE_SYSTEM, code: BED_ASSIGNMENT_CODE }], text: '床位指派' },
@@ -114,8 +122,10 @@ export class BedAssignmentController {
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
     // 身分驗證（identifier＋病人＋本資源，不碰已去識別的 bedLabel free-text）。
     this.assertIdentity(authorized, patientId, idempotencyKey);
-    // 🔴 冪等/完整性：比對「去識別後」材料簽章。replay 內容不同→409；新建卻不符→完整性失敗。
-    if (!this.materialEqual(authorized, prepared)) {
+    // 🔴 冪等/完整性：比對「客戶端原始請求指紋」。replay(created=false) 指紋不同→409
+    //   （同 key 不同請求，含只改 note/effectiveDateTime 亦擋）；新建卻不符→完整性失敗。
+    const storedFp = this.storedFingerprint(authorized);
+    if (storedFp !== requestFp) {
       if (!created) {
         throw new ConflictException({ code: 'LTCS-BED-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但內容不同' });
       }
@@ -280,20 +290,26 @@ export class BedAssignmentController {
     }
   }
 
-  /** 材料簽章（去識別後）：床位標示＋全部 component（狀態/樓層/房間）。供冪等衝突/完整性比對。 */
-  private signature(resource: FhirResource): string {
-    const r = resource as {
-      valueString?: unknown;
-      component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> }; valueString?: unknown }>;
-    };
-    const comps = (r.component ?? []).map((c) => {
-      const cod = c.code?.coding?.[0];
-      return [cod?.system ?? null, cod?.code ?? null, c.valueString ?? null];
-    });
-    return JSON.stringify([r.valueString ?? null, comps]);
+  /**
+   * 客戶端原始請求指紋（sha256 hex）：涵蓋所有客戶端可控的冪等內容——病人、床位、狀態、
+   * 樓層、房間、備註，以及「客戶端明確提供的」effectiveDateTime（未提供為 null，不納 now()）。
+   * 用於同 Idempotency-Key 重放時比對內容是否一致。
+   */
+  private requestFingerprint(input: {
+    patientId: string; bedLabel: string; status: string;
+    floor: string | null; room: string | null; note: string | null; effRaw: string | null;
+  }): string {
+    const canonical = JSON.stringify([
+      input.patientId, input.bedLabel, input.status,
+      input.floor, input.room, input.note, input.effRaw,
+    ]);
+    return createHash('sha256').update(canonical).digest('hex');
   }
 
-  private materialEqual(a: FhirResource, b: FhirResource): boolean {
-    return this.signature(a) === this.signature(b);
+  /** 取已落地資源上的請求指紋 identifier 值；缺回空字串（視為不符）。 */
+  private storedFingerprint(resource: FhirResource): string {
+    const ids = (resource as { identifier?: Array<{ system?: unknown; value?: unknown }> }).identifier ?? [];
+    const hit = ids.find((i) => i.system === BED_ASSIGNMENT_REQUEST_FP_SYSTEM && typeof i.value === 'string');
+    return hit && typeof hit.value === 'string' ? hit.value : '';
   }
 }

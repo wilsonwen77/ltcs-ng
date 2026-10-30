@@ -98,15 +98,27 @@ describe('BedAssignment（床位指派紀錄）endpoint', () => {
   });
 
   // ── Codex 退修回歸：冪等衝突、去識別 readback、leaky 看板 ──
-  it('冪等衝突：同 Idempotency-Key 但內容不同 → 409（不得靜默回舊值）', async () => {
-    const first = await submit(body({ status: 'assigned', bedLabel: '1F-101' }), 'ba-conf');
+  it('冪等衝突：同 Idempotency-Key 但內容不同（含只改 note / 只改 effectiveDateTime）→ 409', async () => {
+    const first = await submit(body({ status: 'assigned', bedLabel: '1F-101', note: 'x', effectiveDateTime: '2026-10-30T08:00:00Z' }), 'ba-conf');
     expect(first.status).toBe(201);
-    const conflict = await submit(body({ status: 'vacated', bedLabel: '9F-999' }), 'ba-conf');
-    expect(conflict.status).toBe(409);
-    // 原紀錄不被竄改
-    const again = await submit(body({ status: 'assigned', bedLabel: '1F-101' }), 'ba-conf');
+    // 改床位/狀態 → 409
+    expect((await submit(body({ status: 'vacated', bedLabel: '9F-999', note: 'x', effectiveDateTime: '2026-10-30T08:00:00Z' }), 'ba-conf')).status).toBe(409);
+    // 只改 note → 409
+    expect((await submit(body({ status: 'assigned', bedLabel: '1F-101', note: 'y', effectiveDateTime: '2026-10-30T08:00:00Z' }), 'ba-conf')).status).toBe(409);
+    // 只改 effectiveDateTime → 409
+    expect((await submit(body({ status: 'assigned', bedLabel: '1F-101', note: 'x', effectiveDateTime: '2026-10-30T09:00:00Z' }), 'ba-conf')).status).toBe(409);
+    // 完全相同內容重放 → 200 同一筆
+    const again = await submit(body({ status: 'assigned', bedLabel: '1F-101', note: 'x', effectiveDateTime: '2026-10-30T08:00:00Z' }), 'ba-conf');
     expect(again.status).toBe(200);
     expect(again.body.resource.valueString).toBe('1F-101');
+  });
+
+  it('冪等正常重放：未指定 effectiveDateTime（伺服器預設當下）同內容重放仍 → 200（不誤判 now()）', async () => {
+    const first = await submit(body({ status: 'assigned', bedLabel: '2F-202' }), 'ba-noeff');
+    expect(first.status).toBe(201);
+    const replay = await submit(body({ status: 'assigned', bedLabel: '2F-202' }), 'ba-noeff');
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
 
   it('看板 dependency（C-01 fail-closed）：leaky 下游跨租戶床位 → 403 CROSS-TENANT', async () => {
