@@ -45,17 +45,18 @@ export class DashboardController {
     const nowIso = now.toISOString();
     const todayKey = taipeiDateKey(nowIso);
 
-    // 住民總數：本租戶 Patient 計數（逐物件 enforce 後只算本租戶）。
-    const patientBundle = await this.fhir.search(ctx.tenant, 'Patient', { [sec.key]: sec.value });
+    // 住民總數：本租戶 Patient 計數（全量分頁，逐物件 enforce 後只算本租戶）。
+    // 🔴 用 searchAll 追 Bundle.next：單頁 search 會因 HAPI 分頁漏算，且跨頁跨租戶資料不被 enforce。
+    const patientBundle = await this.fhir.searchAll(ctx.tenant, 'Patient', { [sec.key]: sec.value });
     const authorizedPatients = this.tenantAuthz.enforce(patientBundle, ctx.tenant);
     let residentsTotal = 0;
     for (const entry of this.entriesOf(authorizedPatients)) {
       if (entry.resource?.resourceType === 'Patient') residentsTotal++;
     }
 
-    // Observation：本租戶 final，一次取回、在 BFF 依專屬碼分流聚合（HAPI 不做 sum/avg）。
-    const obsBundle = await this.fhir.search(ctx.tenant, 'Observation', {
-      status: 'final',
+    // Observation：本租戶有效結果（final/amended/corrected），全量取回、在 BFF 依專屬碼分流聚合。
+    const obsBundle = await this.fhir.searchAll(ctx.tenant, 'Observation', {
+      status: 'final,amended,corrected',
       [sec.key]: sec.value,
       _sort: '-_lastUpdated',
     });
@@ -69,8 +70,8 @@ export class DashboardController {
     // 水分：今日毫升總量＋筆數。
     let fluidTotalMl = 0;
     let fluidCount = 0;
-    // 血糖：收集所有量測供最新值與週趨勢。
-    const glucoseRows: Array<{ value: number; at: string; dateKey: string | null }> = [];
+    // 血糖：收集所有量測供最新值與週趨勢（atMs 供數值時序比較）。
+    const glucoseRows: Array<{ value: number; atMs: number; dateKey: string | null }> = [];
     // 翻身：今日次數。
     let repositionToday = 0;
 
@@ -78,14 +79,15 @@ export class DashboardController {
       const at = this.effectiveDateTime(o);
       const dateKey = taipeiDateKey(at);
       if (this.isSource(o, 'fluid')) {
-        const v = this.quantityValue(o);
+        const v = this.quantityValue(o, 'fluid');
         if (v !== null && dateKey !== null && dateKey === todayKey) {
           fluidTotalMl += v;
           fluidCount++;
         }
       } else if (this.isSource(o, 'glucose')) {
-        const v = this.quantityValue(o);
-        if (v !== null && at !== null) glucoseRows.push({ value: v, at, dateKey });
+        const v = this.quantityValue(o, 'glucose');
+        const atMs = at !== null ? Date.parse(at) : NaN;
+        if (v !== null && Number.isFinite(atMs)) glucoseRows.push({ value: v, atMs, dateKey });
       } else if (this.isSource(o, 'reposition')) {
         if (dateKey !== null && dateKey === todayKey) repositionToday++;
       }
@@ -101,19 +103,21 @@ export class DashboardController {
     };
   }
 
-  /** 血糖彙總：最新值（依量測時間取最新）＋近 7 日每日平均（舊→新）。 */
+  /** 血糖彙總：最新值（依量測時間「數值」取最新，非字串字典序）＋近 7 日每日平均（舊→新）。 */
   private glucoseSummary(
-    rows: Array<{ value: number; at: string; dateKey: string | null }>,
+    rows: Array<{ value: number; atMs: number; dateKey: string | null }>,
     nowIso: string,
   ): DashboardSummary['glucose'] {
     let latestMgdl: number | null = null;
-    let latestAt: string | null = null;
+    let latestMs = -Infinity;
     for (const r of rows) {
-      if (latestAt === null || r.at > latestAt) {
-        latestAt = r.at;
+      // 🔴 以 epoch 毫秒比較，避免不同時區偏移字串（+08:00 vs Z）字典序誤判先後。
+      if (r.atMs > latestMs) {
+        latestMs = r.atMs;
         latestMgdl = r.value;
       }
     }
+    const latestAt = latestMgdl !== null ? new Date(latestMs).toISOString() : null;
     const trendDays = taipeiTrendDays(nowIso);
     const weeklyTrend: GlucoseDayPoint[] = trendDays.map((date) => {
       const dayVals = rows.filter((r) => r.dateKey === date).map((r) => r.value);
@@ -131,10 +135,16 @@ export class DashboardController {
     return Array.isArray(codings) && codings.some((c) => c.system === src.system && c.code === src.code);
   }
 
-  /** 取 valueQuantity.value（僅接受有限數字）；缺或非數字回 null。 */
-  private quantityValue(resource: FhirResource): number | null {
-    const v = (resource as { valueQuantity?: { value?: unknown } }).valueQuantity?.value;
-    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  /**
+   * 取 valueQuantity.value（僅接受有限數字）並硬驗單位與 UCUM 系統相符（Minor 2：防 L/mmol/L 誤加總）。
+   * 缺值、非數字、單位不符一律回 null（不納入聚合，fail-safe）。
+   */
+  private quantityValue(resource: FhirResource, key: 'fluid' | 'glucose'): number | null {
+    const src = DASHBOARD_SOURCES[key];
+    const q = (resource as { valueQuantity?: { value?: unknown; code?: unknown; system?: unknown } }).valueQuantity;
+    if (!q || typeof q.value !== 'number' || !Number.isFinite(q.value)) return null;
+    if (q.code !== src.unitCode || q.system !== src.ucumSystem) return null;
+    return q.value;
   }
 
   /** 取 effectiveDateTime（字串）；缺回 null。 */

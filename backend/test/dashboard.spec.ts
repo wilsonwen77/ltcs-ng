@@ -19,8 +19,25 @@ const day2Key = taipeiDateKey(twoDaysAgoIso)!;
 function patient(id: string, tenant: string): FhirResource {
   return { resourceType: 'Patient', id, meta: { security: [{ system: TENANT_SYSTEM, code: tenant }], versionId: '1' } } as FhirResource;
 }
-function obs(id: string, src: Src, value: number | null, at: string, tenant: string, patientId: string): FhirResource {
-  const s = DASHBOARD_SOURCES[src];
+function obs(
+  id: string,
+  src: Src,
+  value: number | null,
+  at: string,
+  tenant: string,
+  patientId: string,
+  unitOverride?: { system?: string; code?: string },
+): FhirResource {
+  const s = DASHBOARD_SOURCES[src] as { system: string; code: string; ucumSystem?: string; unitCode?: string };
+  const q =
+    value === null
+      ? undefined
+      : {
+          value,
+          unit: unitOverride?.code ?? s.unitCode ?? 'x',
+          system: unitOverride?.system ?? s.ucumSystem ?? 'http://unitsofmeasure.org',
+          code: unitOverride?.code ?? s.unitCode ?? 'x',
+        };
   return {
     resourceType: 'Observation',
     id,
@@ -29,7 +46,7 @@ function obs(id: string, src: Src, value: number | null, at: string, tenant: str
     code: { coding: [{ system: s.system, code: s.code }] },
     subject: { reference: `Patient/${patientId}` },
     effectiveDateTime: at,
-    ...(value !== null ? { valueQuantity: { value, unit: 'x' } } : {}),
+    ...(q ? { valueQuantity: q } : {}),
   } as FhirResource;
 }
 
@@ -62,8 +79,8 @@ const userToken = (scope = 'user/Patient.rs user/Observation.rs') =>
 describe('Dashboard（照護總覽彙總）endpoint', () => {
   let app: INestApplication;
 
-  async function boot(leaky: boolean): Promise<void> {
-    const store = new FakeFhirStore(leaky, SEED);
+  async function boot(leaky: boolean, seed: FhirResource[] = SEED): Promise<void> {
+    const store = new FakeFhirStore(leaky, seed);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .compile();
@@ -118,5 +135,37 @@ describe('Dashboard（照護總覽彙總）endpoint', () => {
     await boot(false);
     expect((await get('user/Patient.rs')).status).toBe(403);
     expect((await get('user/Observation.rs')).status).toBe(403);
+  });
+
+  // ── Codex 退修回歸：Major 2（最新值時序）、Minor 2（單位守衛）──
+  it('血糖最新值用 epoch 時序（非字串字典序）：+08:00 早於同日 Z 的較晚實例', async () => {
+    // 09:00+08:00 = 01:00Z（較早）；02:00Z = 10:00+08（較晚）。字串字典序會誤選前者。
+    const earlier = '2026-10-30T09:00:00+08:00';
+    const later = '2026-10-30T02:00:00Z';
+    const seed: FhirResource[] = [
+      patient('pat-A1', TENANT_A),
+      obs('g-str', 'glucose', 111, earlier, TENANT_A, 'pat-A1'),
+      obs('g-num', 'glucose', 222, later, TENANT_A, 'pat-A1'),
+    ];
+    await boot(false, seed);
+    const r = await get();
+    expect(r.status).toBe(200);
+    expect(r.body.glucose.latestMgdl).toBe(222); // epoch 較晚者；若用字串字典序會誤得 111
+  });
+
+  it('單位守衛：錯單位（如水分 L、血糖 mmol/L）不納入聚合', async () => {
+    const seed: FhirResource[] = [
+      patient('pat-A1', TENANT_A),
+      obs('f-ml', 'fluid', 200, nowIso, TENANT_A, 'pat-A1'), // 正確 mL → 計入
+      obs('f-L', 'fluid', 5, nowIso, TENANT_A, 'pat-A1', { code: 'L' }), // 錯單位 L → 排除
+      obs('g-ok', 'glucose', 130, nowIso, TENANT_A, 'pat-A1'), // 正確 mg/dL → 計入
+      obs('g-mmol', 'glucose', 7, nowIso, TENANT_A, 'pat-A1', { code: 'mmol/L' }), // 錯單位 → 排除
+    ];
+    await boot(false, seed);
+    const r = await get();
+    expect(r.status).toBe(200);
+    expect(r.body.fluidIntake).toMatchObject({ todayTotalMl: 200, count: 1 }); // 不含 L 的 5
+    const today = r.body.glucose.weeklyTrend.find((d: { date: string }) => d.date === todayKey);
+    expect(today).toMatchObject({ avgMgdl: 130, count: 1 }); // 不含 mmol/L
   });
 });

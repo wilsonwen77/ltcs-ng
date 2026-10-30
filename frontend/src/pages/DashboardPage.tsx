@@ -18,10 +18,11 @@ function formatWhen(iso: string): string {
 const SEV_COLOR: Record<string, string> = { critical: 'var(--danger)', warning: 'var(--warn)', info: 'var(--ok)' };
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
-/** 台北日曆日 YYYY-MM-DD → 星期字（供週趨勢 X 軸標籤）。 */
+/** 台北日曆日 YYYY-MM-DD → 星期字（供週趨勢 X 軸標籤）。
+ *  以該日曆日的 UTC 午夜 + getUTCDay 推算星期，結果不受瀏覽器本機時區影響。 */
 function weekdayLabel(dateKey: string): string {
-  const d = new Date(`${dateKey}T00:00:00+08:00`);
-  return Number.isNaN(d.getTime()) ? '' : WEEKDAY[d.getDay()];
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? '' : WEEKDAY[d.getUTCDay()];
 }
 
 export default function DashboardPage() {

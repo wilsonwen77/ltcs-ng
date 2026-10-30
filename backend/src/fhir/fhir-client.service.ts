@@ -17,6 +17,12 @@ export interface FhirQuery {
 export interface IFhirClient {
   read(partition: string, resourceType: string, id: string, query?: FhirQuery): Promise<FhirResource>;
   search(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource>;
+  /**
+   * 受控全量搜尋：逐頁追 `Bundle.link[relation=next]` 直到無下一頁，合併所有 match entries。
+   * 聚合類需求（計數/加總）須取全量，單頁 search 會因 HAPI 預設分頁漏算且掩蓋跨頁跨租戶資料。
+   * fail-closed：next 連結須與 FHIR base 同源；超過頁數上限或拿到非 Bundle → 擲錯（不得回部分當全量）。
+   */
+  searchAll(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource>;
   history(partition: string, resourceType: string, id: string): Promise<FhirResource>;
   /**
    * Bulk Data $export → NDJSON。exportPath 為相對路徑 (不含 partition 前綴)：
@@ -164,6 +170,53 @@ export class HapiFhirClient implements IFhirClient {
 
   async search(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource> {
     return this.get(partition, `${this.pfx(partition)}/${resourceType}`, query);
+  }
+
+  async searchAll(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource> {
+    const MAX_PAGES = 200; // 迴圈/惡意 next 防護；200 頁 × 預設頁量已遠超本系統規模
+    const first = await this.search(partition, resourceType, query);
+    if (!this.isBundle(first)) {
+      throw new FhirUnavailableException('searchAll: upstream did not return a Bundle');
+    }
+    const entries = this.bundleEntries(first);
+    const seen = new Set<string>();
+    let next = this.nextLink(first);
+    let pages = 1;
+    while (next) {
+      if (pages >= MAX_PAGES) throw new FhirUnavailableException('searchAll: exceeded max pages (possible loop)');
+      if (seen.has(next)) throw new FhirUnavailableException('searchAll: cyclic next link');
+      seen.add(next);
+      // 🔴 next 為 HAPI 回傳的完整 URL：僅允許與 FHIR base 同源(含 partition 前綴由 HAPI 自帶)，杜絕被導向外部。
+      if (!this.sameOriginAsBase(next)) {
+        throw new FhirUnavailableException('searchAll: next link is not same-origin as FHIR base');
+      }
+      const res = await this.authedFetch(partition, next, { headers: { Accept: 'application/fhir+json' } });
+      const page = await this.parseResource(res);
+      if (!this.isBundle(page)) throw new FhirUnavailableException('searchAll: page is not a Bundle');
+      entries.push(...this.bundleEntries(page));
+      next = this.nextLink(page);
+      pages++;
+    }
+    return { resourceType: 'Bundle', type: 'searchset', total: entries.length, entry: entries } as unknown as FhirResource;
+  }
+
+  private isBundle(r: FhirResource): boolean {
+    return (r as { resourceType?: unknown })?.resourceType === 'Bundle';
+  }
+
+  private bundleEntries(bundle: FhirResource): Array<{ resource?: FhirResource }> {
+    const e = (bundle as { entry?: Array<{ resource?: FhirResource }> }).entry;
+    return Array.isArray(e) ? e : [];
+  }
+
+  /** 取 Bundle.link 中 relation=next 的 url；無則 undefined。 */
+  private nextLink(bundle: FhirResource): string | undefined {
+    const links = (bundle as { link?: Array<{ relation?: unknown; url?: unknown }> }).link;
+    if (!Array.isArray(links)) return undefined;
+    for (const l of links) {
+      if (l?.relation === 'next' && typeof l.url === 'string' && l.url !== '') return l.url;
+    }
+    return undefined;
   }
 
   async history(partition: string, resourceType: string, id: string): Promise<FhirResource> {

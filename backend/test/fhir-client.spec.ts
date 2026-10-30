@@ -332,3 +332,60 @@ describe('assertFhirUpstream (啟動斷言)', () => {
     expect(warn).toMatch(/未連通/);
   });
 });
+
+/**
+ * Codex 退修 Major 1/3 源頭回歸：searchAll 逐頁追 Bundle.link[next] 合併全量；
+ * next 跨源或頁面非 Bundle → fail-closed 擲錯（不得把部分當全量、把異常當空成功）。
+ */
+describe('HapiFhirClient.searchAll 分頁完整性（Codex Major 1/3）', () => {
+  const PAGE_BASE = 'http://fhir.test/fhir';
+  const cfg = loadConfig({ FHIR_BASE_URL: PAGE_BASE, FHIR_TIMEOUT_MS: '2000' });
+  const origFetch = global.fetch;
+  const jsonRes = (status: number, body: unknown) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: () => 'application/fhir+json' },
+    text: async () => JSON.stringify(body),
+  });
+  const CAP = { resourceType: 'CapabilityStatement', fhirVersion: '4.0.1' };
+  const obsEntry = (id: string) => ({ resource: { resourceType: 'Observation', id }, search: { mode: 'match' } });
+  afterEach(() => { (global as any).fetch = origFetch; });
+
+  it('追 next 連結合併全量：兩頁各一筆 → 回 2 筆', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      if (url.includes('page=2')) return Promise.resolve(jsonRes(200, { resourceType: 'Bundle', type: 'searchset', entry: [obsEntry('o2')] }));
+      return Promise.resolve(jsonRes(200, {
+        resourceType: 'Bundle', type: 'searchset', total: 2,
+        entry: [obsEntry('o1')],
+        link: [{ relation: 'next', url: `${PAGE_BASE}/tenant-A/Observation?page=2` }],
+      }));
+    });
+    const client = new HapiFhirClient(cfg);
+    const bundle = await client.searchAll('tenant-A', 'Observation', { status: 'final' });
+    const ids = (bundle as any).entry.map((e: any) => e.resource.id);
+    expect(ids).toEqual(['o1', 'o2']);
+  });
+
+  it('🔴 next 連結跨源 → fail-closed 擲錯（不得被導向外部）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, {
+        resourceType: 'Bundle', type: 'searchset',
+        entry: [obsEntry('o1')],
+        link: [{ relation: 'next', url: 'http://evil.test/fhir?page=2' }],
+      }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+
+  it('🔴 search 回非 Bundle → fail-closed 擲錯（不得把異常當空成功）', async () => {
+    (global as any).fetch = jest.fn((url: string) => {
+      if (url.includes('/metadata')) return Promise.resolve(jsonRes(200, CAP));
+      return Promise.resolve(jsonRes(200, { resourceType: 'Observation', id: 'not-a-bundle' }));
+    });
+    const client = new HapiFhirClient(cfg);
+    await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
+  });
+});

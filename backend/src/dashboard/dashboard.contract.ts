@@ -8,8 +8,8 @@
  *
  * 🔴 僅 user/system 層可用（機構總覽跨住民）；patient 層一律 403（與各 board 一致）。
  */
-import { FLUID_INTAKE_CODE_SYSTEM, FLUID_INTAKE_CODE } from '../fluid-intake/fluid-intake.contract';
-import { GLUCOSE_CODE_SYSTEM, GLUCOSE_CODE } from '../glucose/glucose.contract';
+import { FLUID_INTAKE_CODE_SYSTEM, FLUID_INTAKE_CODE, ML_UNIT_CODE, UCUM_SYSTEM } from '../fluid-intake/fluid-intake.contract';
+import { GLUCOSE_CODE_SYSTEM, GLUCOSE_CODE, MGDL_UNIT_CODE } from '../glucose/glucose.contract';
 import { REPOSITION_CODE_SYSTEM, REPOSITION_CODE } from '../reposition/reposition.contract';
 
 /** 日界時區：Asia/Taipei（UTC+8）。長照服務在台灣，當日/趨勢以台北日曆日為界。 */
@@ -18,10 +18,14 @@ export const DASHBOARD_TZ_OFFSET_MIN = 8 * 60;
 /** 血糖週趨勢天數（含今日）。 */
 export const DASHBOARD_TREND_DAYS = 7;
 
-/** 彙總讀取的三個來源專屬碼（system+code），與各模組契約一致、集中於此一處維護。 */
+/**
+ * 彙總讀取的三個來源專屬碼（system+code），與各模組契約一致、集中於此一處維護。
+ * 有量值者附 UCUM 單位（ucumSystem+unitCode），聚合前硬驗單位，杜絕外部資料以 L/mmol/L 等
+ * 錯誤單位被誤加總（Minor 2）。reposition 僅計次、無量值單位。
+ */
 export const DASHBOARD_SOURCES = {
-  fluid: { system: FLUID_INTAKE_CODE_SYSTEM, code: FLUID_INTAKE_CODE },
-  glucose: { system: GLUCOSE_CODE_SYSTEM, code: GLUCOSE_CODE },
+  fluid: { system: FLUID_INTAKE_CODE_SYSTEM, code: FLUID_INTAKE_CODE, ucumSystem: UCUM_SYSTEM, unitCode: ML_UNIT_CODE },
+  glucose: { system: GLUCOSE_CODE_SYSTEM, code: GLUCOSE_CODE, ucumSystem: UCUM_SYSTEM, unitCode: MGDL_UNIT_CODE },
   reposition: { system: REPOSITION_CODE_SYSTEM, code: REPOSITION_CODE },
 } as const;
 

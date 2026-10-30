@@ -167,6 +167,11 @@ export class FakeFhirStore implements IFhirClient {
     return out;
   }
 
+  /** 假實作無分頁：單次 search 即回全量，searchAll 直接委派（租戶過濾/leaky 行為一致）。 */
+  async searchAll(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource> {
+    return this.search(partition, resourceType, query);
+  }
+
   async history(_partition: string, resourceType: string, id: string): Promise<FhirResource> {
     const base = this.seed.find((r) => r.resourceType === resourceType && r.id === id);
     const versions = base ? [base, { ...base, meta: { ...base.meta, versionId: '2' } }] : [];
@@ -320,7 +325,9 @@ export class FakeFhirStore implements IFhirClient {
     }
     const statusRaw = Array.isArray(query.status) ? query.status[0] : query.status;
     if (statusRaw) {
-      out = out.filter((r) => (r as { status?: string }).status === statusRaw);
+      // FHIR 逗號語意＝OR（如 status=final,amended,corrected）；對齊 HAPI，非精確字串比對。
+      const allowed = statusRaw.split(',').map((s) => s.trim()).filter((s) => s !== '');
+      out = out.filter((r) => allowed.includes((r as { status?: string }).status ?? ''));
     }
     return out;
   }
