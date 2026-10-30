@@ -110,9 +110,14 @@ export class MenuController {
       }
       throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'menu readback integrity mismatch');
     }
-    // 🔴 落地完整性：整資源 canonical 比對（去除伺服器指派的 id/created/meta.version/lastUpdated），
-    //   防下游保留指紋卻竄改任何材料欄位（含型別替換 valueDate↔valueString）。
-    if (!this.materialEqual(authorized, prepared)) {
+    // 🔴 落地完整性：整資源 canonical 比對（含 created；防下游保留指紋卻竄改任何材料欄位，
+    //   含型別替換 valueDate↔valueString）。expected＝prepared；replay 時以落地 created 中和
+    //   （跨午夜重放其 server 日期可能不同、不應誤判）；created 竄改在新建路徑可被擋。
+    const expected = JSON.parse(JSON.stringify(prepared)) as Record<string, unknown>;
+    if (!created) {
+      expected.created = (authorized as { created?: unknown }).created;
+    }
+    if (!this.materialEqual(authorized, expected as unknown as FhirResource)) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'menu readback material mismatch');
     }
     res.status(created ? 201 : 200);
@@ -230,8 +235,7 @@ export class MenuController {
    */
   private materialCanonical(resource: FhirResource): string {
     const clone = JSON.parse(JSON.stringify(resource)) as Record<string, unknown>;
-    delete clone.id;
-    delete clone.created; // 伺服器以當下日期填
+    delete clone.id; // 伺服器指派；created 保留於比對（竄改須偵測），replay 由呼叫端以落地值中和
     if (clone.meta && typeof clone.meta === 'object') {
       const meta = clone.meta as Record<string, unknown>;
       delete meta.versionId;

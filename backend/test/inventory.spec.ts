@@ -133,6 +133,27 @@ describe('Inventory（倉儲庫存品項）endpoint', () => {
     await nApp.close();
   });
 
+  it('落地完整性（created）：下游竄改 created 卻保留指紋 → created 路徑拒（403）', async () => {
+    class CreatedTamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        if (rt === 'Basic' && typeof (r as { created?: unknown }).created === 'string') {
+          return { ...(r as Record<string, unknown>), created: '1999-01-01' } as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new CreatedTamperStore(false);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const cApp = mr.createNestApplication();
+    await cApp.init();
+    const r = await request(cApp.getHttpServer()).post('/inventory-items')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'inv-createdtamper' }).send(body());
+    expect(r.status).toBe(403);
+    await cApp.close();
+  });
+
   it('dependency（租戶隔離，C-01 fail-closed）：下游外洩(leaky) 跨租戶 Basic → 列表 403 CROSS-TENANT', async () => {
     const bInv: FhirResource = {
       resourceType: 'Basic', id: 'inv-b',
