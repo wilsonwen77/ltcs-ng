@@ -8,12 +8,19 @@ export interface GlucoseDayPoint {
   count: number;
 }
 
+export interface ConditionDistribution {
+  critical: number;
+  watch: number;
+  stable: number;
+}
+
 export interface DashboardSummary {
   asOf: string;
   residents: { total: number };
   fluidIntake: { todayTotalMl: number; count: number };
   glucose: { latestMgdl: number | null; latestAt: string | null; weeklyTrend: GlucoseDayPoint[] };
   reposition: { todayCount: number };
+  conditionDistribution: ConditionDistribution;
 }
 
 function num(v: unknown): number {
@@ -41,6 +48,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
   const fluid = body.fluidIntake as { todayTotalMl?: unknown; count?: unknown } | undefined;
   const glu = body.glucose as { latestMgdl?: unknown; latestAt?: unknown; weeklyTrend?: unknown } | undefined;
   const repo = body.reposition as { todayCount?: unknown } | undefined;
+  const dist = body.conditionDistribution as { critical?: unknown; watch?: unknown; stable?: unknown } | undefined;
   const trendRaw = Array.isArray(glu?.weeklyTrend) ? (glu!.weeklyTrend as unknown[]) : [];
   const weeklyTrend: GlucoseDayPoint[] = trendRaw.map((d) => {
     const p = d as { date?: unknown; avgMgdl?: unknown; count?: unknown };
@@ -60,5 +68,10 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       weeklyTrend,
     },
     reposition: { todayCount: num(repo?.todayCount) },
+    conditionDistribution: {
+      critical: num(dist?.critical),
+      watch: num(dist?.watch),
+      stable: num(dist?.stable),
+    },
   };
 }

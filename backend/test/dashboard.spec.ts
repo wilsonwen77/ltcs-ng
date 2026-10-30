@@ -73,8 +73,21 @@ const SEED: FhirResource[] = [
   obs('g-b', 'glucose', 300, nowIso, TENANT_B, 'pat-B1'),
 ];
 
-const userToken = (scope = 'user/Patient.rs user/Observation.rs') =>
+const userToken = (scope = 'user/Patient.rs user/Observation.rs user/Condition.rs') =>
   mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
+
+const CLINICAL_STATUS_SYSTEM = 'http://terminology.hl7.org/CodeSystem/condition-clinical';
+/** 建 active Condition（severity.text 承載嚴重度，與 condition 模組一致）。 */
+function condition(id: string, tenant: string, patientId: string, severity: 'mild' | 'moderate' | 'severe' | null): FhirResource {
+  return {
+    resourceType: 'Condition',
+    id,
+    meta: { security: [{ system: TENANT_SYSTEM, code: tenant }], versionId: '1' },
+    clinicalStatus: { coding: [{ system: CLINICAL_STATUS_SYSTEM, code: 'active' }] },
+    subject: { reference: `Patient/${patientId}` },
+    ...(severity ? { severity: { text: severity } } : {}),
+  } as FhirResource;
+}
 
 describe('Dashboard（照護總覽彙總）endpoint', () => {
   let app: INestApplication;
@@ -106,6 +119,28 @@ describe('Dashboard（照護總覽彙總）endpoint', () => {
     expect(today).toMatchObject({ avgMgdl: 130, count: 2 });
     const d2 = r.body.glucose.weeklyTrend.find((d: { date: string }) => d.date === day2Key);
     expect(d2).toMatchObject({ avgMgdl: 100, count: 1 });
+    // SEED 無 Condition → 全部住民歸 stable
+    expect(r.body.conditionDistribution).toEqual({ critical: 0, watch: 0, stable: 2 });
+  });
+
+  it('狀況分佈：逐住民取最高 active 問題嚴重度分桶（severe→危急、moderate→觀察、mild/無→穩定）', async () => {
+    const seed: FhirResource[] = [
+      patient('pat-A1', TENANT_A),
+      patient('pat-A2', TENANT_A),
+      patient('pat-A3', TENANT_A),
+      // A1 同時 severe+moderate → 取最高 severe → critical
+      condition('c-a1-s', TENANT_A, 'pat-A1', 'severe'),
+      condition('c-a1-m', TENANT_A, 'pat-A1', 'moderate'),
+      // A2 moderate → watch
+      condition('c-a2', TENANT_A, 'pat-A2', 'moderate'),
+      // A3 mild → 不升桶 → stable
+      condition('c-a3', TENANT_A, 'pat-A3', 'mild'),
+    ];
+    await boot(false, seed);
+    const r = await get();
+    expect(r.status).toBe(200);
+    expect(r.body.residents.total).toBe(3);
+    expect(r.body.conditionDistribution).toEqual({ critical: 1, watch: 1, stable: 1 });
   });
 
   it('dependency（租戶隔離，C-01 fail-closed）：下游 compartment 外洩(leaky) 跨租戶 → 403 CROSS-TENANT（拒服務、不默默過濾）', async () => {
@@ -126,15 +161,16 @@ describe('Dashboard（照護總覽彙總）endpoint', () => {
 
   it('deny：patient 層 token → 403（機構總覽不供個人端）', async () => {
     await boot(false);
-    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Patient.rs patient/Observation.rs' } });
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Patient.rs patient/Observation.rs patient/Condition.rs' } });
     const r = await request(app.getHttpServer()).get('/dashboard/summary').set({ Authorization: `Bearer ${patientToken}` });
     expect(r.status).toBe(403);
   });
 
-  it('deny：缺 Observation.r → 403；缺 Patient.r → 403', async () => {
+  it('deny：缺 Observation.r / 缺 Patient.r / 缺 Condition.r → 403', async () => {
     await boot(false);
-    expect((await get('user/Patient.rs')).status).toBe(403);
-    expect((await get('user/Observation.rs')).status).toBe(403);
+    expect((await get('user/Patient.rs user/Condition.rs')).status).toBe(403); // 缺 Observation.r
+    expect((await get('user/Observation.rs user/Condition.rs')).status).toBe(403); // 缺 Patient.r
+    expect((await get('user/Patient.rs user/Observation.rs')).status).toBe(403); // 缺 Condition.r
   });
 
   // ── Codex 退修回歸：Major 2（最新值時序）、Minor 2（單位守衛）──

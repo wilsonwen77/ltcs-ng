@@ -58,6 +58,17 @@ export interface GlucoseDayPoint {
   count: number;
 }
 
+/**
+ * 住民狀況分佈：依每位住民「最高 active 問題嚴重度」分桶（Condition.severity）。
+ * severe→critical、moderate→watch、其餘（mild/無嚴重度/無 active 問題）→stable。
+ * 三桶相加＝住民總數（stable = 總數 − critical − watch）。
+ */
+export interface ConditionDistribution {
+  critical: number;
+  watch: number;
+  stable: number;
+}
+
 /** 照護總覽彙總回應（唯讀）。 */
 export interface DashboardSummary {
   /** 彙總產生時間（伺服器當下 ISO8601）。 */
@@ -70,7 +81,14 @@ export interface DashboardSummary {
   glucose: { latestMgdl: number | null; latestAt: string | null; weeklyTrend: GlucoseDayPoint[] };
   /** 翻身：今日執行次數（跨住民）。 */
   reposition: { todayCount: number };
+  /** 住民狀況分佈（依最高 active 問題嚴重度）。 */
+  conditionDistribution: ConditionDistribution;
 }
+
+/** Condition 臨床狀態與嚴重度（供彙總判讀，與 condition 模組一致）。 */
+export const CONDITION_CLINICAL_STATUS_SYSTEM = 'http://terminology.hl7.org/CodeSystem/condition-clinical';
+/** 嚴重度排序（數字越大越嚴重），供「取每位住民最高嚴重度」。 */
+export const CONDITION_SEVERITY_RANK: Record<string, number> = { mild: 1, moderate: 2, severe: 3 };
 
 /**
  * 以 Asia/Taipei（UTC+8）日曆日為界，回 YYYY-MM-DD；時間非法回 null。

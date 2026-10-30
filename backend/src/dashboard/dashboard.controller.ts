@@ -7,6 +7,8 @@ import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
+  CONDITION_CLINICAL_STATUS_SYSTEM,
+  CONDITION_SEVERITY_RANK,
   DASHBOARD_OBS_CODE_FILTER,
   DASHBOARD_SOURCES,
   DashboardSummary,
@@ -37,6 +39,7 @@ export class DashboardController {
     const ctx = this.ctx(req);
     this.requireScope(ctx, 'Patient', 'r');
     this.requireScope(ctx, 'Observation', 'r');
+    this.requireScope(ctx, 'Condition', 'r');
     // 機構總覽跨住民：patient 層一律拒（與各 board 端點一致的 fail-closed 邊界）。
     if (hasPatientScope(ctx.scopes)) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'dashboard summary is not available to patient-scope');
@@ -98,6 +101,17 @@ export class DashboardController {
       }
     }
 
+    // 住民狀況分佈：active 問題（Condition），逐住民取最高嚴重度分桶。
+    const conditionBundle = await this.fhir.searchAll(ctx.tenant, 'Condition', {
+      'clinical-status': 'active',
+      [sec.key]: sec.value,
+    });
+    const authorizedConditions = this.tenantAuthz.enforce(conditionBundle, ctx.tenant);
+    const conditionDistribution = this.conditionDistribution(
+      this.entriesOf(authorizedConditions),
+      residentsTotal,
+    );
+
     res.status(200);
     return {
       asOf: nowIso,
@@ -105,7 +119,50 @@ export class DashboardController {
       fluidIntake: { todayTotalMl: fluidTotalMl, count: fluidCount },
       glucose: this.glucoseSummary(glucoseRows, nowIso),
       reposition: { todayCount: repositionToday },
+      conditionDistribution,
     };
+  }
+
+  /**
+   * 住民狀況分佈：逐住民取「最高 active 問題嚴重度」分桶。
+   * severe→critical、moderate→watch；其餘（mild/無嚴重度）不升桶。
+   * stable = 住民總數 − critical − watch（含無 active 問題者）。clamp 於 0 以上，避免髒資料致負。
+   */
+  private conditionDistribution(
+    entries: Array<{ resource?: FhirResource }>,
+    residentsTotal: number,
+  ): { critical: number; watch: number; stable: number } {
+    const maxRankByPatient = new Map<string, number>();
+    for (const e of entries) {
+      const c = e.resource;
+      if (!c || c.resourceType !== 'Condition' || !this.isActiveCondition(c)) continue;
+      const ref = (c as { subject?: { reference?: unknown } }).subject?.reference;
+      if (typeof ref !== 'string' || !ref.startsWith('Patient/')) continue;
+      const sev = this.conditionSeverity(c);
+      const rank = sev !== null ? (CONDITION_SEVERITY_RANK[sev] ?? 0) : 0;
+      const prev = maxRankByPatient.get(ref) ?? 0;
+      if (rank > prev) maxRankByPatient.set(ref, rank);
+      else if (!maxRankByPatient.has(ref)) maxRankByPatient.set(ref, prev);
+    }
+    let critical = 0;
+    let watch = 0;
+    for (const rank of maxRankByPatient.values()) {
+      if (rank >= CONDITION_SEVERITY_RANK.severe) critical++;
+      else if (rank >= CONDITION_SEVERITY_RANK.moderate) watch++;
+    }
+    const stable = Math.max(0, residentsTotal - critical - watch);
+    return { critical, watch, stable };
+  }
+
+  private isActiveCondition(resource: FhirResource): boolean {
+    const codings = (resource as { clinicalStatus?: { coding?: Array<{ system?: unknown; code?: unknown }> } }).clinicalStatus?.coding;
+    return Array.isArray(codings) && codings.some((c) => c.system === CONDITION_CLINICAL_STATUS_SYSTEM && c.code === 'active');
+  }
+
+  /** 取 Condition.severity.text（condition 模組以 severity.text 承載 mild|moderate|severe）；缺回 null。 */
+  private conditionSeverity(resource: FhirResource): string | null {
+    const t = (resource as { severity?: { text?: unknown } }).severity?.text;
+    return typeof t === 'string' && t !== '' ? t : null;
   }
 
   /** 血糖彙總：最新值（依量測時間「數值」取最新，非字串字典序）＋近 7 日每日平均（舊→新）。 */

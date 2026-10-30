@@ -42,6 +42,10 @@ export default function DashboardPage() {
 
   const critical = alerts.filter((a) => a.severity === 'critical').length;
   const residentCount = summary?.residents.total ?? residents ?? 0;
+  // 住民狀況分佈：有彙總用真實（依最高 active 問題嚴重度）；否則示意比例。
+  const dist = summary?.conditionDistribution;
+  const distTotal = dist ? dist.stable + dist.watch + dist.critical : 0;
+  const distPct = (n: number) => (distTotal > 0 ? Math.round((n / distTotal) * 100) : 0);
   const liveNote = t('dashboard.alertsLive'); // 「即時」
   const sampleNote = t('dashboard.sample'); // 「示意資料」
 
@@ -98,7 +102,12 @@ export default function DashboardPage() {
               total={residentCount}
               centerTop={residentCount > 0 ? String(residentCount) : '—'}
               centerSub={t('dashboard.totalResidents')}
-              segments={[
+              segments={dist ? [
+                { value: dist.stable, color: '#7bace8' },
+                { value: dist.watch, color: '#f3a9c9' },
+                { value: dist.critical, color: 'var(--danger)' },
+                { value: 0, color: 'var(--ok)' },
+              ] : [
                 { value: 67, color: '#7bace8' },
                 { value: 21, color: '#f3a9c9' },
                 { value: 8, color: 'var(--danger)' },
@@ -106,13 +115,13 @@ export default function DashboardPage() {
               ]}
             />
             <div className="dash-leg">
-              <div className="row"><span className="dot" style={{ background: '#7bace8' }} />{t('dashboard.stable')}<b>67%</b></div>
-              <div className="row"><span className="dot" style={{ background: '#f3a9c9' }} />{t('dashboard.watch')}<b>21%</b></div>
-              <div className="row"><span className="dot" style={{ background: 'var(--danger)' }} />{t('dashboard.critical')}<b>8%</b></div>
-              <div className="row"><span className="dot" style={{ background: 'var(--ok)' }} />{t('dashboard.improving')}<b>4%</b></div>
+              <div className="row"><span className="dot" style={{ background: '#7bace8' }} />{t('dashboard.stable')}<b>{dist ? `${distPct(dist.stable)}%` : '67%'}</b></div>
+              <div className="row"><span className="dot" style={{ background: '#f3a9c9' }} />{t('dashboard.watch')}<b>{dist ? `${distPct(dist.watch)}%` : '21%'}</b></div>
+              <div className="row"><span className="dot" style={{ background: 'var(--danger)' }} />{t('dashboard.critical')}<b>{dist ? `${distPct(dist.critical)}%` : '8%'}</b></div>
+              <div className="row"><span className="dot" style={{ background: 'var(--ok)' }} />{t('dashboard.improving')}<b>{dist ? '0%' : '4%'}</b></div>
             </div>
           </div>
-          <p className="statcard-note" style={{ marginTop: 8 }}>{t('dashboard.condNote')}</p>
+          <p className="statcard-note" style={{ marginTop: 8 }}>{dist ? liveNote : t('dashboard.condNote')}</p>
         </section>
 
         <section className="card">
