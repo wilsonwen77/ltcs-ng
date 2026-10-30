@@ -24,6 +24,13 @@
   --shadow: 0 2px 8px rgba(16, 32, 29, .07), 0 1px 2px rgba(16, 32, 29, .05);
   --shadow-lg: 0 10px 30px rgba(16, 32, 29, .10), 0 2px 6px rgba(16, 32, 29, .06);
   --brand-grad: linear-gradient(135deg, #0b5c4f 0%, #10897a 100%);
+  /* 主功能欄（導航列）淺藍系；內容區維持原樣（Wilson 2026-10-30） */
+  --nav-bg: linear-gradient(180deg, #e6f1fe 0%, #d4e7fb 100%);
+  --nav-ink: #16324f;         /* 深藍字，對淺藍底對比 > 7:1 */
+  --nav-ink-soft: #3f5f82;
+  --nav-active: rgba(13, 110, 253, .14);
+  --nav-chip: #ffffff;
+  --nav-border: #bcd6f5;
   font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
 
@@ -42,7 +49,21 @@
     --warn: #e0b24a;
     --danger: #ff6b5e;
     --focus: #8ab4ff;
+    --nav-bg: linear-gradient(180deg, #16324d 0%, #112638 100%);
+    --nav-ink: #dcebff;
+    --nav-ink-soft: #9bb6d4;
+    --nav-active: rgba(124, 179, 255, .20);
+    --nav-chip: rgba(255, 255, 255, .12);
+    --nav-border: #1f3a52;
   }
+}
+:root[data-theme="dark"] {
+  --nav-bg: linear-gradient(180deg, #16324d 0%, #112638 100%);
+  --nav-ink: #dcebff;
+  --nav-ink-soft: #9bb6d4;
+  --nav-active: rgba(124, 179, 255, .20);
+  --nav-chip: rgba(255, 255, 255, .12);
+  --nav-border: #1f3a52;
 }
 
 * { box-sizing: border-box; }
@@ -77,8 +98,9 @@ button { font: inherit; cursor: pointer; }
 .shell { min-height: 100%; display: flex; flex-direction: column; }
 
 .topnav {
-  background: var(--brand);
-  color: var(--brand-ink);
+  background: var(--nav-bg);
+  color: var(--nav-ink);
+  border-bottom: 1px solid var(--nav-border);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -97,24 +119,26 @@ button { font: inherit; cursor: pointer; }
 }
 .brand {
   display: flex; align-items: center; gap: 8px;
-  background: transparent; border: 0; color: var(--brand-ink);
+  background: transparent; border: 0; color: var(--nav-ink);
   font-weight: 700; font-size: 1.05rem; min-height: var(--touch);
 }
 .brand-mark {
-  background: var(--brand-ink); color: var(--brand);
+  background: var(--brand); color: #fff;
   width: 28px; height: 28px; border-radius: 8px;
   display: grid; place-items: center; font-weight: 900;
 }
 .topnav-links { display: flex; gap: 4px; margin-left: 8px; flex: 1; }
 .navlink {
-  color: var(--brand-ink); text-decoration: none;
+  color: var(--nav-ink); text-decoration: none;
   padding: 10px 12px; border-radius: 10px; min-height: var(--touch);
-  display: inline-flex; align-items: center; opacity: .85;
+  display: inline-flex; align-items: center; opacity: .82;
 }
-.navlink.active { background: rgba(255,255,255,.18); opacity: 1; font-weight: 600; }
-.topnav-user { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.navlink:hover { opacity: 1; background: var(--nav-active); }
+.navlink.active { background: var(--nav-active); opacity: 1; font-weight: 600; }
+.topnav-user { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; color: var(--nav-ink); }
 .role-badge, .tenant-badge {
-  background: rgba(255,255,255,.18); padding: 4px 9px; border-radius: 999px;
+  background: var(--nav-chip); color: var(--nav-ink); border: 1px solid var(--nav-border);
+  padding: 4px 9px; border-radius: 999px;
   font-size: .8rem; white-space: nowrap;
 }
 .tenant-badge { opacity: .8; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
@@ -471,8 +495,6 @@ button { font: inherit; cursor: pointer; }
 .stat-card.is-danger .stat-value { color: var(--danger); }
 .stat-card.is-warn .stat-value { color: var(--warn); }
 
-/* 品牌漸層頂欄（柔和、提升質感） */
-.topnav { background: var(--brand-grad) !important; }
 
 /* 卡片 hover 微浮、更有生氣 */
 @media (hover: hover) {
