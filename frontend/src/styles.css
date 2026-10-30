@@ -47,6 +47,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  font-size: 16px;            /* 高齡照護 UI 研究：內文 ≥16px 起跳 */
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
 }
@@ -358,3 +359,78 @@ button { font: inherit; cursor: pointer; }
 }
 .med-chip-star.on { color: var(--warn); }
 .med-chip-pick:focus-visible, .med-chip-star:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* ----------------------------------------------------------------------------
+   照護紀錄表 / 安全看板 / 定位看板 共用樣式
+   依高齡照護 UI 研究（2025 LTC/EHR 無障礙）套用：
+   - 關鍵（異常）資訊「不只用顏色」：另加左邊框＋⚠ 圖示＋粗體（WCAG 1.4.1 精神）
+   - 觸控/可讀：列高足夠、字級 ≥ .95rem、斑馬紋降低閱讀錯位
+   來源見本輪研究（LeadingAge LTC EHR primer、Fuselab healthcare UX、arXiv 2504.12690 等）
+---------------------------------------------------------------------------- */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .95rem;
+}
+.data-table thead th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-2);
+  padding: 10px 12px;
+  border-bottom: 2px solid var(--border);
+  white-space: nowrap;
+}
+.data-table tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.data-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+/* 異常列：四重線索（左邊框＋圖示＋粗體＋底色），不只靠顏色 */
+.data-table tbody tr.urgent {
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  font-weight: 600;
+}
+.data-table tbody tr.urgent td:first-child {
+  border-left: 4px solid var(--danger);
+}
+.data-table tbody tr.urgent td:first-child::before {
+  content: "⚠ ";
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* 安全看板 / 定位看板 告警清單 */
+.flag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.flag-list .flag {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--border);
+  font-size: .95rem;
+  min-height: 24px;
+}
+.flag-list .flag.high {
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+  border-left-color: var(--danger);
+  font-weight: 600;
+}
+.flag-list .flag.high::before { content: "⚠ "; color: var(--danger); font-weight: 700; }
+.board-resident h2 { font-size: 1.05rem; }
+
+/* 狀態藥丸（嚴重度/標記）：底色＋邊框＋文字，緊急再加 ⚠ */
+.status-pill {
+  display: inline-block;
+  font-size: .78rem; font-weight: 600;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); white-space: nowrap;
+}
+.status-pill.urgent {
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: var(--danger); border-color: var(--danger);
+}
+.status-pill.urgent::before { content: "⚠ "; font-weight: 700; }
