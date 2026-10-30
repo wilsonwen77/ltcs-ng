@@ -452,6 +452,53 @@ button { font: inherit; cursor: pointer; }
 .flag-list .flag.high::before { content: "⚠ "; color: var(--danger); font-weight: 700; }
 .board-resident h2 { font-size: 1.05rem; }
 
+/* ---------- 照護總覽儀表板（粉藍）＋ StatCard 元件 ---------- */
+.dash-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.dash-note { font-size: .78rem; color: var(--text-muted); margin: 0 0 14px; }
+.dash-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+
+.statcard {
+  position: relative; overflow: hidden;
+  border-radius: var(--radius-lg); padding: 15px 17px;
+  border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.statcard.tone-pink { background: linear-gradient(160deg, color-mix(in srgb, #f3a9c9 26%, var(--surface)), var(--surface)); }
+.statcard.tone-blue { background: linear-gradient(160deg, color-mix(in srgb, #7bace8 26%, var(--surface)), var(--surface)); }
+.statcard.tone-danger { background: linear-gradient(160deg, color-mix(in srgb, var(--danger) 16%, var(--surface)), var(--surface)); }
+.statcard-top { display: flex; align-items: center; gap: 9px; }
+.statcard-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; flex: none; }
+.statcard.tone-pink .statcard-ic { background: #ec84b4; }
+.statcard.tone-blue .statcard-ic { background: #5b8fd6; }
+.statcard.tone-danger .statcard-ic { background: var(--danger); }
+.statcard-label { font-weight: 600; font-size: .82rem; color: var(--text-muted); }
+.statcard-value { font-size: 1.7rem; font-weight: 800; line-height: 1.1; margin-top: 3px; }
+.statcard-value .statcard-unit { font-size: .78rem; font-weight: 600; color: var(--text-muted); margin-left: 3px; }
+.statcard-foot { display: flex; align-items: center; gap: 8px; font-size: .74rem; margin-top: 2px; }
+.statcard-trend { font-weight: 700; }
+.statcard-trend.up { color: var(--ok); }
+.statcard-trend.down { color: var(--danger); }
+.statcard-note { color: var(--text-muted); }
+.statcard-spark { margin-top: 6px; height: 32px; }
+.statcard-spark svg { width: 100%; height: 100%; }
+
+.dash-gauge { display: flex; flex-direction: column; align-items: center; }
+.dash-gauge-sub { text-align: center; color: var(--text-muted); font-size: .78rem; margin-top: 2px; }
+.dash-donut { display: flex; align-items: center; gap: 16px; }
+.dash-leg { display: flex; flex-direction: column; gap: 7px; font-size: .82rem; flex: 1; }
+.dash-leg .row { display: flex; align-items: center; gap: 8px; }
+.dash-leg .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.dash-leg .row b { margin-left: auto; }
+.dash-leg .row .p { color: var(--text-muted); width: 38px; text-align: right; }
+.dash-tl { display: flex; flex-direction: column; gap: 11px; }
+.dash-tl .it { display: flex; align-items: flex-start; gap: 10px; }
+.dash-tl .d { width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex: none; }
+.dash-tl .ic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+.dash-tl .sev { font-size: .6rem; font-weight: 800; letter-spacing: .05em; }
+.dash-tl .t1 { font-weight: 700; font-size: .84rem; }
+.dash-tl .t2 { font-size: .74rem; color: var(--text-muted); }
+.dash-tl .tm { margin-left: auto; font-size: .72rem; color: var(--text-muted); white-space: nowrap; }
+
 /* 照護功能磚（個案詳情）：圖標晶片＋標籤，分色調、觸控友善、hover 微浮 */
 .care-tiles {
   display: grid;

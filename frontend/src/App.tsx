@@ -5,6 +5,7 @@ import { useApp } from './state/AppState';
 import AppShell from './components/AppShell';
 import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage';
+import DashboardPage from './pages/DashboardPage';
 import PatientListPage from './pages/PatientListPage';
 import PatientDetailPage from './pages/PatientDetailPage';
 import IntakePage from './pages/IntakePage';
@@ -63,6 +64,7 @@ export default function App() {
             <AppShell>
               <Routes>
                 <Route path="/" element={<HomePage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/intake" element={<IntakePage />} />
                 <Route path="/cases" element={<PatientListPage />} />
                 <Route path="/cases/:id" element={<PatientDetailPage />} />
