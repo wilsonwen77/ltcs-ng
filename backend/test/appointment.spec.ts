@@ -144,6 +144,62 @@ describe('Appointment（排班／服務預約）endpoint', () => {
     expect(cross.status).toBe(403);
   });
 
+  it('兩者皆不同即放行：不同住民且不同照服員、時間重疊 → 201', async () => {
+    await boot();
+    expect((await submit(body(), 'd-1')).status).toBe(201);
+    const ok = await submit(body({ patientId: 'pat-A2', practitionerId: 'prac-2', start: '2026-11-05T09:30:00+08:00', end: '2026-11-05T10:30:00+08:00' }), 'd-2');
+    expect(ok.status).toBe(201);
+  });
+
+  it('跨租戶不衝突：租戶 B 同照服員同時段的預約，不擋租戶 A → 201', async () => {
+    const bAppt: FhirResource = {
+      resourceType: 'Appointment', id: 'appt-b-same-slot',
+      meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_B }], versionId: '1', profile: [APPOINTMENT_PROFILE] },
+      status: 'booked',
+      start: '2026-11-05T09:00:00+08:00',
+      end: '2026-11-05T10:00:00+08:00',
+      participant: [
+        { actor: { reference: 'Patient/pat-B1' }, status: 'accepted' },
+        { actor: { reference: 'Practitioner/prac-1' }, status: 'accepted' },
+      ],
+    } as FhirResource;
+    await boot(false, [...SEED, patA2, bAppt]);
+    const ok = await submit(body(), 'xt-1'); // 租戶 A、同 prac-1、同時段
+    expect(ok.status).toBe(201);
+  });
+
+  it('noshow 不佔時段：未到預約不觸發衝突 → 201', async () => {
+    await boot();
+    expect((await submit(body({ status: 'noshow' }), 'ns-1')).status).toBe(201);
+    const over = await submit(body({ start: '2026-11-05T09:30:00+08:00', end: '2026-11-05T10:30:00+08:00' }), 'ns-2');
+    expect(over.status).toBe(201);
+  });
+
+  it('落地完整性：下游竄改 participant（改住民）卻保留指紋 → 拒（403）', async () => {
+    class ParticipantTamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        if (rt === 'Appointment' && Array.isArray((r as { participant?: unknown }).participant)) {
+          const copy = JSON.parse(JSON.stringify(r)) as { participant?: Array<{ actor?: { reference?: string } }> };
+          for (const part of copy.participant ?? []) {
+            if (part.actor?.reference?.startsWith('Patient/')) part.actor.reference = 'Patient/pat-A2';
+          }
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new ParticipantTamperStore(false, [...SEED, patA2]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const pApp = mr.createNestApplication();
+    await pApp.init();
+    const r = await request(pApp.getHttpServer()).post('/appointments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ap-ptamper' }).send(body());
+    expect(r.status).toBe(403);
+    await pApp.close();
+  });
+
   it('落地完整性：下游竄改 start 卻保留指紋 → 拒（403）', async () => {
     class StartTamperStore extends FakeFhirStore {
       async read(p: string, rt: string, id: string): Promise<FhirResource> {

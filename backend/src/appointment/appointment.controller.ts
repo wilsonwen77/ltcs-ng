@@ -82,6 +82,11 @@ export class AppointmentController {
 
     // 🔴 時段衝突檢查（建立前）：同租戶生效預約中，排除「本冪等鍵自身」（重放不誤判），
     //   凡同一照服員或同一住民且時間重疊者→409。epoch 比較（非字串），時區安全。
+    //   ⚠️ 殘留（M-1，架構固有、已升 Wilson 裁定）：此為「先查再建」非原子流程，conditionalCreate
+    //   的 ifNoneExist 僅綁 Idempotency-Key 唯一、不含時段區間約束。兩個「不同 key、同照服員/住民、
+    //   時段重疊」的請求並發進來時，可能都通過前置檢查而雙雙落地（並發雙排）。真正的原子性需 HAPI/DB
+    //   端區間互斥約束（BFF 層無法僅靠 conditionalCreate 表達範圍唯一）。故本防護在「序列請求」下成立、
+    //   在「高並發同時段」下不保證——不得宣稱並發安全。
     await this.assertNoConflict(ctx, { patientId, practitionerId, start, end, idempotencyKey });
 
     const resource = {
@@ -117,7 +122,10 @@ export class AppointmentController {
 
     const readback = await this.fhir.read(ctx.tenant, 'Appointment', landedId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
-    if (hasPatientScope(ctx.scopes) && ctx.patient) this.enforceParticipantPatient(authorized, ctx.patient);
+    // m-1：對齊藍本，用共用 enforcePatientScope（遞迴掃所有 Patient 參照、任一非 launch 即擋），
+    //   比僅驗「含 launch」的弱檢查更嚴。Appointment 的病人在 participant.actor、無 subject 欄位，
+    //   SUBJECT_FIELDS 不觸發，patientRefs 仍抓得到 participant 的 Patient/launch。
+    if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
     this.assertIdentity(authorized, patientId, practitionerId, idempotencyKey);
     // 🔴 冪等：比對「客戶端原始請求指紋」。replay(created=false) 指紋不同→409；新建卻不符→完整性失敗。
     const storedFp = this.storedFingerprint(authorized);
@@ -199,6 +207,9 @@ export class AppointmentController {
       _sort: 'date',
     });
     const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    // m-2：對齊藍本，patient-scope 時對整個 bundle 再跑一次 enforcePatientScope（縱深防禦，
+    //   防下游夾帶他病人預約）。user/system 層不受限（機構查任一住民）。
+    if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorizedBundle, ctx.patient);
     const entries: FhirResource[] = [];
     for (const entry of this.entriesOf(authorizedBundle)) {
       const r = entry.resource as FhirResource | undefined;
@@ -331,13 +342,6 @@ export class AppointmentController {
     if (t === '') return null;
     if (t.length > max) throw new BadRequestException(`${label} too long`);
     return t;
-  }
-
-  /** patient-scope：readback 的 participant 必須含本 launch 病人，否則 403。 */
-  private enforceParticipantPatient(resource: FhirResource, patient: string): void {
-    if (!this.participantHasPatient(resource, patient)) {
-      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'appointment not for launch patient');
-    }
   }
 
   /** 身分驗證：readback 為本租戶、本病人＋照服員參與、本冪等鍵的 ltcs 預約。 */
