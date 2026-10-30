@@ -131,9 +131,10 @@ export class BedAssignmentController {
       }
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback integrity mismatch');
     }
-    // 🔴 落地完整性：指紋相符後，仍須確認「實際落地材料」＝我方送出的 prepared
-    //   （防下游保留指紋卻竄改 valueString/component 等內容）。不符→完整性失敗，絕不回錯誤內容。
-    if (!this.materialEqual(authorized, prepared)) {
+    // 🔴 落地完整性：新建(created=true)時確認「實際落地整個資源」＝我方送出的 prepared
+    //   （防下游保留指紋卻竄改任何材料欄位）。replay 不比對（原紀錄建立時已驗，且未指定
+    //   effectiveDateTime 的 server 預設 now() 於重放會不同、不應誤判）。指紋已確保 replay 內容一致。
+    if (created && !this.materialEqual(authorized, prepared)) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback material mismatch');
     }
     res.status(created ? 201 : 200);
@@ -318,24 +319,30 @@ export class BedAssignmentController {
     return hit && typeof hit.value === 'string' ? hit.value : '';
   }
 
-  /** 落地材料簽章（床位標示＋component 狀態/樓層/房間；component 排序正規化，不受重排影響）。 */
-  private materialSignature(resource: FhirResource): string {
-    const r = resource as {
-      valueString?: unknown;
-      component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> }; valueString?: unknown }>;
-    };
-    // 🔴 每個 component 以 JSON.stringify([system,code,value]) 無歧義序列化（避免 `|` 分隔字元碰撞），再排序。
-    const comps = (r.component ?? [])
-      .map((c) => {
-        const cod = c.code?.coding?.[0];
-        return JSON.stringify([cod?.system ?? null, cod?.code ?? null, c.valueString ?? null]);
-      })
-      .sort();
-    return JSON.stringify([r.valueString ?? null, comps]);
+  /**
+   * 落地材料正規化：比對「整個 prepared 資源」而非手挑欄位，結構上杜絕覆蓋缺口
+   * （note/effectiveDateTime/全部 component coding 等皆納入）。
+   * 去除伺服器指派欄位（id、meta：version/lastUpdated/profile/security 由 server/pipeline 掌握，
+   * 租戶 security 另由 enforce 把關），再以「鍵遞迴排序」正規化 JSON，陣列順序保留。
+   */
+  private materialCanonical(resource: FhirResource): string {
+    const clone = JSON.parse(JSON.stringify(resource)) as Record<string, unknown>;
+    delete clone.id;
+    delete clone.meta;
+    return this.canonicalize(clone);
   }
 
-  /** 落地材料是否＝我方 prepared（防下游竄改內容卻保留指紋）。 */
+  /** 遞迴正規化：物件鍵排序後序列化；陣列保留順序；原始值原樣。 */
+  private canonicalize(node: unknown): string {
+    if (node === null || typeof node !== 'object') return JSON.stringify(node);
+    if (Array.isArray(node)) return `[${node.map((n) => this.canonicalize(n)).join(',')}]`;
+    const obj = node as Record<string, unknown>;
+    const keys = Object.keys(obj).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${this.canonicalize(obj[k])}`).join(',')}}`;
+  }
+
+  /** 落地材料是否＝我方 prepared（防下游竄改任何材料欄位卻保留指紋）。 */
   private materialEqual(a: FhirResource, b: FhirResource): boolean {
-    return this.materialSignature(a) === this.materialSignature(b);
+    return this.materialCanonical(a) === this.materialCanonical(b);
   }
 }
