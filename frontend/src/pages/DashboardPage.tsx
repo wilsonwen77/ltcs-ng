@@ -1,8 +1,10 @@
-// 照護總覽儀表板（粉藍）。住民數＋安全告警為真實資料；水分/血糖/翻身/完成度/趨勢為示意，待接彙總 API。
+// 照護總覽儀表板（粉藍）。住民數＋安全告警＋水分/血糖/翻身為真實彙總（/dashboard/summary）；
+// 完成度與狀況分佈比例仍為示意，待接排程/狀態彙總。彙總失敗時該三卡優雅退回示意值。
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { listCases } from '../api/cases';
 import { listLocationBoard, type LocationAlertRow } from '../api/location';
+import { getDashboardSummary, type DashboardSummary } from '../api/dashboard';
 import StatCard from '../components/StatCard';
 import Icon from '../components/Icon';
 import { RadialGauge, AreaChart, Donut } from '../components/charts';
@@ -14,23 +16,41 @@ function formatWhen(iso: string): string {
 }
 
 const SEV_COLOR: Record<string, string> = { critical: 'var(--danger)', warning: 'var(--warn)', info: 'var(--ok)' };
+const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
+
+/** 台北日曆日 YYYY-MM-DD → 星期字（供週趨勢 X 軸標籤）。 */
+function weekdayLabel(dateKey: string): string {
+  const d = new Date(`${dateKey}T00:00:00+08:00`);
+  return Number.isNaN(d.getTime()) ? '' : WEEKDAY[d.getDay()];
+}
 
 export default function DashboardPage() {
   const { t } = useTranslation();
   const [residents, setResidents] = useState<number | null>(null);
   const [alerts, setAlerts] = useState<LocationAlertRow[]>([]);
   const [alertsErr, setAlertsErr] = useState(false);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
   useEffect(() => {
     let live = true;
     listCases(undefined).then((cs) => { if (live) setResidents(cs.length); }).catch(() => { if (live) setResidents(null); });
     listLocationBoard().then((r) => { if (live) setAlerts(r); }).catch(() => { if (live) setAlertsErr(true); });
+    getDashboardSummary().then((s) => { if (live) setSummary(s); }).catch(() => { if (live) setSummary(null); });
     return () => { live = false; };
   }, []);
 
   const critical = alerts.filter((a) => a.severity === 'critical').length;
-  // 示意趨勢（待接彙總 API）
-  const glucoseTrend = [118, 124, 120, 132, 128, 122, 126];
+  const residentCount = summary?.residents.total ?? residents ?? 0;
+  const liveNote = t('dashboard.alertsLive'); // 「即時」
+  const sampleNote = t('dashboard.sample'); // 「示意資料」
+
+  // 血糖週趨勢：有彙總用真實每日平均（無量測的日補 0 以成線）；否則退示意序列。
+  const glucoseTrend = summary
+    ? summary.glucose.weeklyTrend.map((d) => d.avgMgdl ?? 0)
+    : [118, 124, 120, 132, 128, 122, 126];
+  const glucoseTrendLabels = summary
+    ? summary.glucose.weeklyTrend.map((d) => weekdayLabel(d.date))
+    : ['一', '二', '三', '四', '五', '六', '日'];
 
   return (
     <div className="intake-page dashboard-page">
@@ -38,12 +58,18 @@ export default function DashboardPage() {
       <p className="dash-note">{t('dashboard.note')}</p>
 
       <div className="dash-stats">
-        <StatCard icon="fluid" tone="pink" label={t('dashboard.water')} value="1,420" unit="mL"
-          trend="+12%" trendUp note={t('dashboard.sample')} spark={[12, 10, 14, 11, 15, 13, 16]} />
-        <StatCard icon="glucose" tone="blue" label={t('dashboard.glucose')} value="128" unit="mg/dL"
-          trend="-6%" trendUp={false} note={t('dashboard.sample')} spark={[14, 11, 15, 12, 13, 16, 12]} />
-        <StatCard icon="reposition" tone="pink" label={t('dashboard.reposition')} value="6" unit="/ 8"
-          trend="+25%" trendUp note={t('dashboard.sample')} spark={[8, 11, 9, 13, 10, 12, 14]} />
+        <StatCard icon="fluid" tone="pink" label={t('dashboard.water')}
+          value={summary ? summary.fluidIntake.todayTotalMl.toLocaleString() : '1,420'} unit="mL"
+          note={summary ? liveNote : sampleNote}
+          spark={summary ? undefined : [12, 10, 14, 11, 15, 13, 16]} />
+        <StatCard icon="glucose" tone="blue" label={t('dashboard.glucose')}
+          value={summary ? (summary.glucose.latestMgdl != null ? String(summary.glucose.latestMgdl) : '—') : '128'} unit="mg/dL"
+          note={summary ? liveNote : sampleNote}
+          spark={summary ? summary.glucose.weeklyTrend.map((d) => d.avgMgdl ?? 0) : [14, 11, 15, 12, 13, 16, 12]} />
+        <StatCard icon="reposition" tone="pink" label={t('dashboard.reposition')}
+          value={summary ? String(summary.reposition.todayCount) : '6'} unit={summary ? '次' : '/ 8'}
+          note={summary ? liveNote : sampleNote}
+          spark={summary ? undefined : [8, 11, 9, 13, 10, 12, 14]} />
         <StatCard icon="alert" tone="danger" label={t('dashboard.alerts')} value={String(alerts.length)}
           note={alertsErr ? t('dashboard.alertsErr') : t('dashboard.alertsLive')} />
       </div>
@@ -60,16 +86,16 @@ export default function DashboardPage() {
         <section className="card">
           <div className="list-head"><h2><Icon name="chart" /> {t('dashboard.glucoseTrend')}</h2></div>
           <AreaChart data={glucoseTrend} color="#5b8def" width={460} height={170}
-            labels={['一', '二', '三', '四', '五', '六', '日']} />
-          <p className="statcard-note" style={{ marginTop: 6 }}>{t('dashboard.sample')}</p>
+            labels={glucoseTrendLabels} />
+          <p className="statcard-note" style={{ marginTop: 6 }}>{summary ? liveNote : sampleNote}</p>
         </section>
 
         <section className="card">
           <div className="list-head"><h2><Icon name="residents" /> {t('dashboard.conditions')}</h2></div>
           <div className="dash-donut">
             <Donut
-              total={residents ?? 0}
-              centerTop={residents != null ? String(residents) : '—'}
+              total={residentCount}
+              centerTop={residentCount > 0 ? String(residentCount) : '—'}
               centerSub={t('dashboard.totalResidents')}
               segments={[
                 { value: 67, color: '#7bace8' },

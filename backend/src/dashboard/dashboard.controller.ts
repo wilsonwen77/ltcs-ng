@@ -1,0 +1,160 @@
+import { Controller, Get, Inject, Req, Res, UseGuards } from '@nestjs/common';
+import { Request, Response } from 'express';
+import { SmartAuthGuard } from '../auth/smart-auth.guard';
+import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
+import { hasPatientScope, scopesAllow } from '../auth/scope';
+import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
+import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
+import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
+import {
+  DASHBOARD_SOURCES,
+  DashboardSummary,
+  GlucoseDayPoint,
+  taipeiDateKey,
+  taipeiTrendDays,
+} from './dashboard.contract';
+
+/**
+ * 照護總覽彙總 API（唯讀聚合）。機構端一次取得當日水分/血糖/翻身/住民重點指標。
+ * 不寫入、不碰 schema；租戶隔離沿用 TenantAuthzService.enforce（逐物件授權）。
+ * 🔴 只允許 user/system 層（跨住民機構總覽）；patient 層一律 403。
+ */
+@Controller('dashboard')
+@UseGuards(SmartAuthGuard)
+export class DashboardController {
+  constructor(
+    @Inject(FHIR_CLIENT) private readonly fhir: IFhirClient,
+    private readonly tenantAuthz: TenantAuthzService,
+  ) {}
+
+  @Get('summary')
+  async summary(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DashboardSummary> {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Patient', 'r');
+    this.requireScope(ctx, 'Observation', 'r');
+    // 機構總覽跨住民：patient 層一律拒（與各 board 端點一致的 fail-closed 邊界）。
+    if (hasPatientScope(ctx.scopes)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'dashboard summary is not available to patient-scope');
+    }
+
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const todayKey = taipeiDateKey(nowIso);
+
+    // 住民總數：本租戶 Patient 計數（逐物件 enforce 後只算本租戶）。
+    const patientBundle = await this.fhir.search(ctx.tenant, 'Patient', { [sec.key]: sec.value });
+    const authorizedPatients = this.tenantAuthz.enforce(patientBundle, ctx.tenant);
+    let residentsTotal = 0;
+    for (const entry of this.entriesOf(authorizedPatients)) {
+      if (entry.resource?.resourceType === 'Patient') residentsTotal++;
+    }
+
+    // Observation：本租戶 final，一次取回、在 BFF 依專屬碼分流聚合（HAPI 不做 sum/avg）。
+    const obsBundle = await this.fhir.search(ctx.tenant, 'Observation', {
+      status: 'final',
+      [sec.key]: sec.value,
+      _sort: '-_lastUpdated',
+    });
+    const authorizedObs = this.tenantAuthz.enforce(obsBundle, ctx.tenant);
+    const observations: FhirResource[] = [];
+    for (const entry of this.entriesOf(authorizedObs)) {
+      const r = entry.resource;
+      if (r && r.resourceType === 'Observation') observations.push(r);
+    }
+
+    // 水分：今日毫升總量＋筆數。
+    let fluidTotalMl = 0;
+    let fluidCount = 0;
+    // 血糖：收集所有量測供最新值與週趨勢。
+    const glucoseRows: Array<{ value: number; at: string; dateKey: string | null }> = [];
+    // 翻身：今日次數。
+    let repositionToday = 0;
+
+    for (const o of observations) {
+      const at = this.effectiveDateTime(o);
+      const dateKey = taipeiDateKey(at);
+      if (this.isSource(o, 'fluid')) {
+        const v = this.quantityValue(o);
+        if (v !== null && dateKey !== null && dateKey === todayKey) {
+          fluidTotalMl += v;
+          fluidCount++;
+        }
+      } else if (this.isSource(o, 'glucose')) {
+        const v = this.quantityValue(o);
+        if (v !== null && at !== null) glucoseRows.push({ value: v, at, dateKey });
+      } else if (this.isSource(o, 'reposition')) {
+        if (dateKey !== null && dateKey === todayKey) repositionToday++;
+      }
+    }
+
+    res.status(200);
+    return {
+      asOf: nowIso,
+      residents: { total: residentsTotal },
+      fluidIntake: { todayTotalMl: fluidTotalMl, count: fluidCount },
+      glucose: this.glucoseSummary(glucoseRows, nowIso),
+      reposition: { todayCount: repositionToday },
+    };
+  }
+
+  /** 血糖彙總：最新值（依量測時間取最新）＋近 7 日每日平均（舊→新）。 */
+  private glucoseSummary(
+    rows: Array<{ value: number; at: string; dateKey: string | null }>,
+    nowIso: string,
+  ): DashboardSummary['glucose'] {
+    let latestMgdl: number | null = null;
+    let latestAt: string | null = null;
+    for (const r of rows) {
+      if (latestAt === null || r.at > latestAt) {
+        latestAt = r.at;
+        latestMgdl = r.value;
+      }
+    }
+    const trendDays = taipeiTrendDays(nowIso);
+    const weeklyTrend: GlucoseDayPoint[] = trendDays.map((date) => {
+      const dayVals = rows.filter((r) => r.dateKey === date).map((r) => r.value);
+      if (dayVals.length === 0) return { date, avgMgdl: null, count: 0 };
+      const avg = dayVals.reduce((a, b) => a + b, 0) / dayVals.length;
+      return { date, avgMgdl: Math.round(avg), count: dayVals.length };
+    });
+    return { latestMgdl, latestAt, weeklyTrend };
+  }
+
+  /** 該 Observation 是否屬指定來源（system+code 皆符）。 */
+  private isSource(resource: FhirResource, key: keyof typeof DASHBOARD_SOURCES): boolean {
+    const src = DASHBOARD_SOURCES[key];
+    const codings = (resource as { code?: { coding?: Array<{ system?: unknown; code?: unknown }> } }).code?.coding;
+    return Array.isArray(codings) && codings.some((c) => c.system === src.system && c.code === src.code);
+  }
+
+  /** 取 valueQuantity.value（僅接受有限數字）；缺或非數字回 null。 */
+  private quantityValue(resource: FhirResource): number | null {
+    const v = (resource as { valueQuantity?: { value?: unknown } }).valueQuantity?.value;
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  }
+
+  /** 取 effectiveDateTime（字串）；缺回 null。 */
+  private effectiveDateTime(resource: FhirResource): string | null {
+    const v = (resource as { effectiveDateTime?: unknown }).effectiveDateTime;
+    return typeof v === 'string' && v !== '' ? v : null;
+  }
+
+  private entriesOf(bundle: FhirResource): Array<{ resource?: FhirResource }> {
+    const entry = (bundle as { entry?: Array<{ resource?: FhirResource }> }).entry;
+    return Array.isArray(entry) ? entry : [];
+  }
+
+  private ctx(req: Request): SmartContext {
+    return (req as unknown as Record<string, SmartContext>)[SMART_CONTEXT_KEY];
+  }
+
+  private requireScope(ctx: SmartContext, resourceType: string, operation: 'r' | 'c'): void {
+    if (!scopesAllow(ctx.scopes, resourceType, operation)) {
+      throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, `need ${resourceType}.${operation}`);
+    }
+  }
+}
