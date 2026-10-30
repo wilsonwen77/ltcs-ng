@@ -40,6 +40,7 @@ import { BedAssignmentModule } from './bed-assignment/bed-assignment.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { MenuModule } from './menu/menu.module';
 import { AppointmentModule } from './appointment/appointment.module';
+import { AppointmentStatsModule } from './appointment-stats/appointment-stats.module';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -47,7 +48,7 @@ import { AppointmentModule } from './appointment/appointment.module';
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule, AppointmentStatsModule],
   controllers: [HealthController],
 })
 export class AppModule {}
