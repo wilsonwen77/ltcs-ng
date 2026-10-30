@@ -198,6 +198,57 @@ describe('BedAssignment（床位指派紀錄）endpoint', () => {
     await cApp.close();
   });
 
+  it('落地完整性（replay 後竄改）：建立成功後下游竄改落地內容，重放仍須 403（非回舊值 200）', async () => {
+    class LateTamperStore extends FakeFhirStore {
+      tamperOn = false;
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        const vs = (r as { valueString?: unknown }).valueString;
+        if (this.tamperOn && rt === 'Observation' && typeof vs === 'string') {
+          return { ...(r as Record<string, unknown>), valueString: `TAMPERED-${vs}` } as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new LateTamperStore(false, [...SEED, patA2]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const lApp = mr.createNestApplication();
+    await lApp.init();
+    const payload = body({ bedLabel: '2F-202' });
+    const first = await request(lApp.getHttpServer()).post('/bed-assignments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ba-late' }).send(payload);
+    expect(first.status).toBe(201);
+    store.tamperOn = true; // 事後竄改落地內容
+    const replay = await request(lApp.getHttpServer()).post('/bed-assignments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ba-late' }).send(payload);
+    expect(replay.status).toBe(403);
+    await lApp.close();
+  });
+
+  it('落地完整性（profile）：下游竄改 meta.profile → 拒（403）', async () => {
+    class ProfileTamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        if (rt === 'Observation' && (r as { meta?: unknown }).meta) {
+          const copy = JSON.parse(JSON.stringify(r)) as { meta?: { profile?: unknown } };
+          if (copy.meta) copy.meta.profile = ['https://evil.invalid/Profile/Tampered'];
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new ProfileTamperStore(false, [...SEED, patA2]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const pApp = mr.createNestApplication();
+    await pApp.init();
+    const r = await request(pApp.getHttpServer()).post('/bed-assignments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ba-prof' }).send(body());
+    expect(r.status).toBe(403);
+    await pApp.close();
+  });
+
   it('看板 dependency（C-01 fail-closed）：leaky 下游跨租戶床位 → 403 CROSS-TENANT', async () => {
     const bBed: FhirResource = {
       resourceType: 'Observation', id: 'bed-b', status: 'final',

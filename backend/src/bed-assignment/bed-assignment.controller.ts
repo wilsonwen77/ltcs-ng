@@ -131,10 +131,15 @@ export class BedAssignmentController {
       }
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback integrity mismatch');
     }
-    // 🔴 落地完整性：新建(created=true)時確認「實際落地整個資源」＝我方送出的 prepared
-    //   （防下游保留指紋卻竄改任何材料欄位）。replay 不比對（原紀錄建立時已驗，且未指定
-    //   effectiveDateTime 的 server 預設 now() 於重放會不同、不應誤判）。指紋已確保 replay 內容一致。
-    if (created && !this.materialEqual(authorized, prepared)) {
+    // 🔴 落地完整性（created 與 replay 皆驗）：確認「實際落地整個資源」＝我方 expected
+    //   （防下游保留指紋卻竄改任何材料欄位，含 at-rest 竄改後重放）。
+    //   expected＝prepared；若客戶端未提供 effectiveDateTime（伺服器預設當下），以落地值補入
+    //   expected，避免 replay 因 now() 不同被誤判（指紋已先確保客戶端請求內容一致）。
+    const expected = JSON.parse(JSON.stringify(prepared)) as Record<string, unknown>;
+    if (effRaw === null) {
+      expected.effectiveDateTime = (authorized as { effectiveDateTime?: unknown }).effectiveDateTime;
+    }
+    if (!this.materialEqual(authorized, expected as unknown as FhirResource)) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'bed-assignment readback material mismatch');
     }
     res.status(created ? 201 : 200);
@@ -327,8 +332,13 @@ export class BedAssignmentController {
    */
   private materialCanonical(resource: FhirResource): string {
     const clone = JSON.parse(JSON.stringify(resource)) as Record<string, unknown>;
-    delete clone.id;
-    delete clone.meta;
+    delete clone.id; // 伺服器指派
+    // meta 只排真正由伺服器生成者（versionId/lastUpdated）；保留 profile（竄改須被偵測）＋security。
+    if (clone.meta && typeof clone.meta === 'object') {
+      const meta = clone.meta as Record<string, unknown>;
+      delete meta.versionId;
+      delete meta.lastUpdated;
+    }
     return this.canonicalize(clone);
   }
 
