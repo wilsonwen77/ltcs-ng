@@ -2,17 +2,17 @@ import { BadRequestException } from '@nestjs/common';
 import { FhirResource } from '../tenant/tenant-authz.service';
 import {
   ASSESSMENT_SYSTEM,
-  BARTHEL_CODE,
-  BARTHEL_RANGE,
   CMS_CODE,
   CMS_LEVEL_CODES,
+  NUMERIC_ASSESSMENT_DOMAINS,
 } from './assessment-codes';
 
 /**
  * 🔴 評估值域 runtime 驗證 (資料完整性，對齊 worker-g canonical)：通用 Observation 端點不知評估語意、
  * 可寫入越界/非法值。此函式在寫入管線對「評估 Observation」強制值域，越界/非法 → BadRequestException(400)。
  *
- * - 巴氏(barthel)：數值 0–100；僅允許 valueQuantity.value / valueInteger。
+ * - 數值型評估(barthel/iadl/spmsq/ad8/gds15/eat10/pain)：結構性整數值域(見 NUMERIC_ASSESSMENT_DOMAINS，單一真相)；
+ *   僅允許 valueQuantity.value / valueInteger，越界→400。**只做公開工具已發表上下界，絕無臨床判讀切點**(切點為 L 級 residual、回 Wilson)。
  * - CMS 照顧管理等級(cms)：coded；僅允許 valueCodeableConcept，且碼 ∈ CMSLevel 集(G 實際 10 碼：內容雜湊 CMSLevel-<8hex>)。
  * - fail-closed 白名單：評估碼若帶「非該型別白名單」的 value* 鍵，或取不到可驗證值 → 拒(杜絕藏值繞過)。
  * - 「完全無 value[x]」(pending) 不阻擋(無越界值落地)。本體 + 每個 component 皆驗。
@@ -31,7 +31,8 @@ function validateHolder(code: unknown, holder: Record<string, unknown> | undefin
   if (!Array.isArray(codings) || !holder) return;
   for (const c of codings) {
     if (c?.system !== ASSESSMENT_SYSTEM) continue;
-    if (c.code === BARTHEL_CODE) validateBarthel(holder);
+    const domain = typeof c.code === 'string' ? NUMERIC_ASSESSMENT_DOMAINS[c.code] : undefined;
+    if (domain) validateNumericRange(holder, domain.label, domain.range);
     else if (c.code === CMS_CODE) validateCms(holder);
   }
 }
@@ -43,9 +44,16 @@ function assertSingleValueX(label: string, valueKeys: string[]): void {
   }
 }
 
-/** 巴氏：數值 0–100；白名單 valueQuantity/valueInteger；任何非白名單 value* 或無可驗證值 → 拒。 */
-function validateBarthel(holder: Record<string, unknown>): void {
-  const label = 'Barthel 巴氏量表';
+/**
+ * 數值型評估共用驗證(barthel 及 Lane-G 6 碼同一模型，DRY)：白名單 valueQuantity/valueInteger；
+ * 單一 value[x]；任何非白名單 value* 或無可驗證值 → 拒；越界(結構性上下界)→拒。
+ * **僅結構性值域；不含任何臨床判讀切點。** 值域由呼叫端傳入(NUMERIC_ASSESSMENT_DOMAINS 單一真相)。
+ */
+function validateNumericRange(
+  holder: Record<string, unknown>,
+  label: string,
+  range: { min: number; max: number },
+): void {
   const valueKeys = Object.keys(holder).filter((k) => k.startsWith('value'));
   assertSingleValueX(label, valueKeys);
   const nonWhitelisted = valueKeys.filter((k) => k !== 'valueQuantity' && k !== 'valueInteger');
@@ -60,8 +68,8 @@ function validateBarthel(holder: Record<string, unknown>): void {
     throw new BadRequestException(`${label} 無法由值表述取得可驗證數值(需 valueQuantity.value / valueInteger)`);
   }
   for (const v of nums) {
-    if (v < BARTHEL_RANGE.min || v > BARTHEL_RANGE.max) {
-      throw new BadRequestException(`${label} 值 ${v} 越界 (允許 ${BARTHEL_RANGE.min}–${BARTHEL_RANGE.max})`);
+    if (v < range.min || v > range.max) {
+      throw new BadRequestException(`${label} 值 ${v} 越界 (允許 ${range.min}–${range.max})`);
     }
   }
 }

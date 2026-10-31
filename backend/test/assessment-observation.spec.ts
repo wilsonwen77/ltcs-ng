@@ -4,7 +4,10 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FakeFhirStore, mintToken, TENANT_A, TENANT_B } from './fixtures';
-import { ASSESSMENT_SYSTEM, BARTHEL_CODE, CMS_CODE, CMS_LEVEL_CODES, CMS_LEVEL_SYSTEM } from '../src/assessment/assessment-codes';
+import {
+  ASSESSMENT_SYSTEM, BARTHEL_CODE, CMS_CODE, CMS_LEVEL_CODES, CMS_LEVEL_SYSTEM,
+  IADL_CODE, SPMSQ_CODE, AD8_CODE, GDS15_CODE, EAT10_CODE, PAIN_CODE, NUMERIC_ASSESSMENT_DOMAINS,
+} from '../src/assessment/assessment-codes';
 
 /**
  * Batch3 評估後端驗收 (worker-b)：巴氏量表/CMS 失能等級以標準 FHIR Observation 建「開案後評估」CRUD。
@@ -260,6 +263,84 @@ describe('Batch3 評估 Observation CRUD (共用 FhirController 代理)', () => 
         subject: { reference: 'Patient/pat-A1' },
       };
       expect([200, 201]).toContain((await create(supA(), obs)).status);
+    });
+  });
+
+  // ── Lane-G 6 個公開量表「結構性值域」runtime 驗證 (同 barthel 模型；只做上下界、無臨床切點) ──
+  describe('Lane-G 6 公開量表結構性值域 (越界→拒、邊界放行、負值→拒)', () => {
+    // 數值型評估 Observation 工廠(任意量表碼)：valueQuantity 承載整數總分。
+    const numObs = (code: string, patientRef: string, score: number) => ({
+      resourceType: 'Observation', status: 'final',
+      code: { coding: [{ system: ASSESSMENT_SYSTEM, code }] },
+      subject: { reference: patientRef },
+      valueQuantity: { value: score, unit: 'score' },
+      effectiveDateTime: '2026-10-23',
+    });
+
+    // 6 碼 + 其結構性上下界(由單一真相 NUMERIC_ASSESSMENT_DOMAINS 取 range，交叉核對 dispatch 接線)。
+    const NEW_SCALES: Array<[string, string]> = [
+      ['iadl', IADL_CODE], ['spmsq', SPMSQ_CODE], ['ad8', AD8_CODE],
+      ['gds15', GDS15_CODE], ['eat10', EAT10_CODE], ['pain', PAIN_CODE],
+    ];
+
+    for (const [name, code] of NEW_SCALES) {
+      const { min, max } = NUMERIC_ASSESSMENT_DOMAINS[code].range;
+      it(`🔴 故意違規：${name}=${max + 1}(>${max}) → 拒 400`, async () => {
+        expect((await create(supA(), numObs(code, 'Patient/pat-A1', max + 1))).status).toBe(400);
+      });
+      it(`🔴 故意違規：${name}=-1(<${min}) → 拒 400`, async () => {
+        expect((await create(supA(), numObs(code, 'Patient/pat-A1', -1))).status).toBe(400);
+      });
+      it(`allow：${name} 邊界 ${min} / ${max} 放行`, async () => {
+        expect([200, 201]).toContain((await create(supA(), numObs(code, 'Patient/pat-A1', min))).status);
+        expect([200, 201]).toContain((await create(supA(), numObs(code, 'Patient/pat-A1', max))).status);
+      });
+    }
+
+    // 明列任務指定之代表越界碼(文件化、非僅迴圈)：iadl=9 / spmsq=11 / ad8=9 / gds15=16 / eat10=41 / pain=11。
+    it('🔴 代表越界被擋：iadl=9 / spmsq=11 / ad8=9 / gds15=16 / eat10=41 / pain=11 → 全拒 400', async () => {
+      const cases: Array<[string, number]> = [
+        [IADL_CODE, 9], [SPMSQ_CODE, 11], [AD8_CODE, 9], [GDS15_CODE, 16], [EAT10_CODE, 41], [PAIN_CODE, 11],
+      ];
+      for (const [code, score] of cases) {
+        expect((await create(supA(), numObs(code, 'Patient/pat-A1', score))).status).toBe(400);
+      }
+    });
+
+    it('🔴 繞過防護：iadl 合法 valueQuantity 同時夾帶越界 valueInteger → 仍拒 400', async () => {
+      const obs: any = numObs(IADL_CODE, 'Patient/pat-A1', 4); // valueQuantity 合法
+      obs.valueInteger = 99; // 另塞越界 valueInteger
+      expect((await create(supA(), obs)).status).toBe(400);
+    });
+
+    it('🔴 fail-closed：pain 以 valueString 藏越界值 → 拒 400(不支援表述)', async () => {
+      const obs: any = {
+        resourceType: 'Observation', status: 'final',
+        code: { coding: [{ system: ASSESSMENT_SYSTEM, code: PAIN_CODE }] },
+        subject: { reference: 'Patient/pat-A1' }, valueString: '11',
+      };
+      expect((await create(supA(), obs)).status).toBe(400);
+    });
+
+    it('🔴 繞過防護：component 夾帶越界 gds15 值(16) → 拒 400(遞迴驗 component)', async () => {
+      const obs: any = {
+        resourceType: 'Observation', status: 'final',
+        code: { coding: [{ system: ASSESSMENT_SYSTEM, code: 'panel' }] },
+        subject: { reference: 'Patient/pat-A1' },
+        component: [{ code: { coding: [{ system: ASSESSMENT_SYSTEM, code: GDS15_CODE }] }, valueQuantity: { value: 16 } }],
+      };
+      expect((await create(supA(), obs)).status).toBe(400);
+    });
+
+    it('allow：6 碼評估碼但「完全無 value[x]」(pending) → 不阻擋', async () => {
+      for (const [, code] of NEW_SCALES) {
+        const obs: any = {
+          resourceType: 'Observation', status: 'registered',
+          code: { coding: [{ system: ASSESSMENT_SYSTEM, code }] },
+          subject: { reference: 'Patient/pat-A1' },
+        };
+        expect([200, 201]).toContain((await create(supA(), obs)).status);
+      }
     });
   });
 });
