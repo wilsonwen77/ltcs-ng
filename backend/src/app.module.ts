@@ -44,6 +44,7 @@ import { AppointmentStatsModule } from './appointment-stats/appointment-stats.mo
 import { TransportModule } from './transport/transport.module';
 import { FallStatsModule } from './fall-stats/fall-stats';
 import { WoundStatsModule } from './wound-stats/wound-stats';
+import { ServiceStatsModule } from './service-stats/service-stats';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -51,7 +52,7 @@ import { WoundStatsModule } from './wound-stats/wound-stats';
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule, AppointmentStatsModule, TransportModule, FallStatsModule, WoundStatsModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule, AppointmentStatsModule, TransportModule, FallStatsModule, WoundStatsModule, ServiceStatsModule],
   controllers: [HealthController],
 })
 export class AppModule {}
