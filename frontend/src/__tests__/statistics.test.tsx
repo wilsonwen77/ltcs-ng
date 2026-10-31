@@ -2,18 +2,22 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getFallStatsMonthly } from '../api/fallStats';
 import { getWoundStatsMonthly } from '../api/woundStats';
+import { getServiceStatsMonthly } from '../api/serviceStats';
 import StatisticsPage from '../pages/StatisticsPage';
 
 function response(body: unknown, ok = true, status = 200): Response {
   return { ok, status, json: async () => body } as Response;
 }
 
-/** 依 URL 分流 fall-stats / wound-stats（兩者 mount 同時打）；其餘丟。 */
-function routedStats(fall: () => Response, wound: () => Response) {
+const err503 = () => response({}, false, 503);
+
+/** 依 URL 分流 fall/wound/service-stats（mount 同時打）；未提供者預設 503→頁層退示意。 */
+function routedStats(fall: () => Response, wound: () => Response, service: () => Response = err503) {
   vi.stubGlobal('fetch', vi.fn((input: unknown) => {
     const url = String(input);
     if (url.includes('/fall-stats/monthly')) return Promise.resolve(fall());
     if (url.includes('/wound-stats/monthly')) return Promise.resolve(wound());
+    if (url.includes('/service-stats/monthly')) return Promise.resolve(service());
     return Promise.reject(new Error(`unexpected ${url}`));
   }));
 }
@@ -57,6 +61,23 @@ describe('getFallStatsMonthly / getWoundStatsMonthly（評鑑月統計 API，p0b
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({}, false, 500)));
     await expect(getFallStatsMonthly('2026-10')).rejects.toThrow(/fall-stats: monthly 500/);
   });
+
+  it('service：byActivity 動態解析（只收數值）、distinctPatients、HTTP 錯誤丟', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({
+      month: '2026-10', asOf: '2026-10-31', total: 12,
+      byActivity: { bathing: 5, feeding: 7, weird: 'x' }, distinctPatients: 4,
+    })));
+    const s = await getServiceStatsMonthly('2026-10');
+    expect(s.total).toBe(12);
+    expect(s.byActivity).toEqual({ bathing: 5, feeding: 7 }); // 非數值 weird 濾除
+    expect(s.distinctPatients).toBe(4);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/service-stats/monthly?month=2026-10'),
+      expect.objectContaining({ credentials: 'include' }),
+    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({}, false, 400)));
+    await expect(getServiceStatsMonthly('bad')).rejects.toThrow(/service-stats: monthly 400/);
+  });
 });
 
 describe('StatisticsPage 評鑑視圖＋入住率佔位', () => {
@@ -75,6 +96,18 @@ describe('StatisticsPage 評鑑視圖＋入住率佔位', () => {
     await waitFor(() => expect(screen.getAllByText('即時').length).toBeGreaterThan(0));
     expect(screen.getByText('第一期')).toBeTruthy(); // stage-1 → 中文標籤
     expect(screen.getAllByText('3').length).toBeGreaterThan(0); // fall total
+  });
+
+  it('後端綠：服務量顯示即時數據＋活動中文標籤', async () => {
+    routedStats(
+      () => response({ month: '2026-10', total: 1, byInjuryLevel: { none: 1, minor: 0, major: 0 }, uniquePatients: 1, avgPerPatient: 1 }),
+      () => response({ month: '2026-10', total: 0, byStage: {}, uniquePatients: 0, avgPerPatient: null }),
+      () => response({ month: '2026-10', total: 12, byActivity: { bathing: 5, feeding: 7 }, distinctPatients: 4 }),
+    );
+    render(<StatisticsPage />);
+    expect(await screen.findByText('沐浴')).toBeTruthy(); // bathing → 中文
+    expect(screen.getByText('餵食')).toBeTruthy(); // feeding → 中文
+    expect(screen.getAllByText('12').length).toBeGreaterThan(0); // service total
   });
 
   it('avgPerPatient null → 顯示「—」不誤算', async () => {

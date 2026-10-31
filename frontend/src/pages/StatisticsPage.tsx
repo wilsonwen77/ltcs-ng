@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getFallStatsMonthly, type FallStatsMonthly } from '../api/fallStats';
 import { getWoundStatsMonthly, type WoundStatsMonthly } from '../api/woundStats';
+import { getServiceStatsMonthly, type ServiceStatsMonthly } from '../api/serviceStats';
 import StatCard from '../components/StatCard';
 import Icon from '../components/Icon';
 import { Donut } from '../components/charts';
@@ -21,6 +22,11 @@ const FALL_SAMPLE: FallStatsMonthly = {
 const WOUND_SAMPLE: WoundStatsMonthly = {
   month: '', asOf: '', total: 5, byStage: { 'stage-1': 2, 'stage-2': 2, 'stage-3': 1 }, uniquePatients: 4, avgPerPatient: 1.3,
 };
+const SERVICE_SAMPLE: ServiceStatsMonthly = {
+  month: '', asOf: '', total: 42,
+  byActivity: { bathing: 8, repositioning: 10, feeding: 6, toileting: 7, 'medication-assist': 4, 'vital-signs': 3, 'rehab-assist': 2, escort: 1, companionship: 1 },
+  distinctPatients: 9,
+};
 
 /** 人均件數顯示：null（0 住民）→「—」，否則一位小數。 */
 function avgText(v: number | null): string {
@@ -32,6 +38,7 @@ export default function StatisticsPage() {
   const [month, setMonth] = useState(currentTaipeiMonth());
   const [fall, setFall] = useState<{ data: FallStatsMonthly; live: boolean }>({ data: FALL_SAMPLE, live: false });
   const [wound, setWound] = useState<{ data: WoundStatsMonthly; live: boolean }>({ data: WOUND_SAMPLE, live: false });
+  const [service, setService] = useState<{ data: ServiceStatsMonthly; live: boolean }>({ data: SERVICE_SAMPLE, live: false });
 
   useEffect(() => {
     let alive = true;
@@ -41,13 +48,18 @@ export default function StatisticsPage() {
     getWoundStatsMonthly(month)
       .then((d) => { if (alive) setWound({ data: d, live: true }); })
       .catch(() => { if (alive) setWound({ data: { ...WOUND_SAMPLE, month }, live: false }); });
+    getServiceStatsMonthly(month)
+      .then((d) => { if (alive) setService({ data: d, live: true }); })
+      .catch(() => { if (alive) setService({ data: { ...SERVICE_SAMPLE, month }, live: false }); });
     return () => { alive = false; };
   }, [month]);
 
   const note = (live: boolean) => (live ? t('statistics.live') : t('statistics.sample'));
   const f = fall.data;
   const w = wound.data;
+  const sv = service.data;
   const stageEntries = Object.entries(w.byStage);
+  const activityEntries = Object.entries(sv.byActivity);
 
   return (
     <div className="intake-page dashboard-page statistics-page">
@@ -121,6 +133,29 @@ export default function StatisticsPage() {
           <p className="statcard-note" style={{ marginTop: 8 }}>{note(wound.live)}</p>
         </section>
       </div>
+
+      <h2 style={{ margin: '18px 0 10px', fontSize: '1.05rem' }}>{t('statistics.service.title')}</h2>
+      <section className="card">
+        <div className="list-head"><h2><Icon name="handover" /> {t('statistics.service.title')}</h2></div>
+        <div className="dash-stats">
+          <StatCard icon="handover" tone="blue" label={t('statistics.service.total')} value={String(sv.total)} note={note(service.live)} />
+          <StatCard icon="residents" tone="pink" label={t('statistics.service.distinctPatients')} value={String(sv.distinctPatients)} note={note(service.live)} />
+        </div>
+        <div className="list-head" style={{ marginTop: 6 }}><h3 className="med-detail-sub">{t('statistics.service.byActivity')}</h3></div>
+        {activityEntries.length === 0 ? (
+          <p className="muted">{t('statistics.service.noData')}</p>
+        ) : (
+          <table className="compare-table">
+            <thead><tr><th>{t('statistics.service.activity')}</th><th>{t('statistics.service.count')}</th></tr></thead>
+            <tbody>
+              {activityEntries.map(([activity, count]) => (
+                <tr key={activity}><td>{t(`statistics.service.activities.${activity}`, activity)}</td><td>{count}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="statcard-note" style={{ marginTop: 8 }}>{note(service.live)}</p>
+      </section>
     </div>
   );
 }
