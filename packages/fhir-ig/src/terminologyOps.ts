@@ -698,11 +698,20 @@ export function validateAssessmentQuestionnaireInstance(instance: any): { ok: bo
   const ci = codingArrayIndicatorIssue(instance.code, AT_SYSTEM, "AssessmentType", "code"); if (ci) issues.push(ci);
   const items = Array.isArray(instance.item) ? instance.item : [];
   if (items.length === 0) issues.push(`item required (min 1)`);
-  items.forEach((it: any, i: number) => {
-    if (isBlank(it?.linkId)) issues.push(`item[${i}].linkId required`);
-    if (isBlank(it?.type)) issues.push(`item[${i}].type required`);
-    else if (!QUESTIONNAIRE_ITEM_TYPES.includes(it.type)) issues.push(`item[${i}].type '${it.type}' ∉ R4 item-type`);
-  });
+  // 遞迴走訪每層 item：linkId/type 必填、type∈R4 item-type、que-1(group 須含巢狀 item)——各深度都檢(防巢狀空 group 繞過)。
+  const walk = (arr: any[], path: string): void => {
+    arr.forEach((it: any, i: number) => {
+      const p = `${path}[${i}]`;
+      if (isBlank(it?.linkId)) issues.push(`item${p}.linkId required`);
+      if (isBlank(it?.type)) issues.push(`item${p}.type required`);
+      else if (!QUESTIONNAIRE_ITEM_TYPES.includes(it.type)) issues.push(`item${p}.type '${it.type}' ∉ R4 item-type`);
+      else if (it.type === "group" && (!Array.isArray(it.item) || it.item.length === 0)) issues.push(`item${p} (que-1): type=group 須含巢狀 item`);
+      // item.item 若存在必須是陣列(R4 cardinality 0..*)；非陣列(物件/字串/null)＝畸形，擋下(防繞過遞迴檢查)。
+      if (it?.item !== undefined && it?.item !== null && !Array.isArray(it.item)) issues.push(`item${p}.item 必須是陣列(R4 0..*)`);
+      if (Array.isArray(it?.item) && it.item.length > 0) walk(it.item, `${p}.item`);
+    });
+  };
+  walk(items, "");
   return { ok: issues.length === 0, issues };
 }
 
@@ -1267,6 +1276,40 @@ function run(): number {
   const qrQReal = validateAssessmentResponseInstance(qrNoQ).ok === false;
   const qrQLax = qrNoQ.resourceType === "QuestionnaireResponse" && !!qrNoQ.status;
   log(qrQReal && qrQLax === true, "mutation: 缺 questionnaire 反例→真驗證器擋、放寬版放行(評估填答真鎖)", `real denies=${qrQReal}, lax passes=${qrQLax}`);
+
+  // GB-B3 Batch3 評估量表 canonical：每個 emit 的 Questionnaire 須過 smoke $validate；值域表誠實不變式(公開=有 range、residual=null)。
+  const B3_1_CODES = ["adl", "iadl", "frailty", "physical-fitness", "rehab", "wheelchair"];
+  for (const code of B3_1_CODES) {
+    const q = readJson(resolve(outDir, `Questionnaire-ltcs-${code}.json`));
+    log(validateAssessmentQuestionnaireInstance(q).ok, `B3 Questionnaire-ltcs-${code} 過 smoke $validate (name+status+subjectType+code+item)`, validateAssessmentQuestionnaireInstance(q).issues.join("; "));
+    log(q.meta?.profile?.[0] === `${IG.canonicalBase}/StructureDefinition/LtcsAssessmentQuestionnaire` && q.code?.[0]?.system === AT_SYSTEM && q.code?.[0]?.code === code, `B3 ${code} 綁 LtcsAssessmentQuestionnaire profile + AssessmentType#${code}`);
+  }
+  { const vd = readJson(resolve(outDir, "assessment-value-domains.json"));
+    const byCode: Record<string, any> = {}; for (const s of vd.scales) byCode[s.code] = s;
+    // 護欄不變式：iadl=公開工具→有 scoreRange(0–8)+source public；residual 量表→scoreRange=null+source residual；臨床門檻一律不寫。
+    log(vd.scales.length === 6 && byCode["iadl"].source === "public-instrument-published" && byCode["iadl"].valueType === "int" && byCode["iadl"].scoreRange?.min === 0 && byCode["iadl"].scoreRange?.max === 8 && byCode["iadl"].itemCount === 8, "B3 值域表 iadl=公開 Lawton：min=0/max=8/itemCount=8/valueType=int(結構性、非臨床切點)", JSON.stringify(byCode["iadl"].scoreRange) + " n=" + byCode["iadl"].itemCount);
+    // residual 量表：source residual + scoreRange=null + **valueType=null**(不預設計分契約) + itemCount=null。
+    const residualOk = ["adl", "frailty", "physical-fitness", "rehab", "wheelchair"].every((c) => byCode[c].source === "residual-pending-official" && byCode[c].scoreRange === null && byCode[c].valueType === null && byCode[c].itemCount === null);
+    log(residualOk, "B3 值域表 residual 5 量表全 scoreRange=null+valueType=null+source residual(不預設計分契約)", `residualOk=${residualOk}`);
+    log(vd.scales.every((s: any) => s.clinicalThresholds === "residual-L-level"), "B3 值域表每列臨床判讀門檻=residual-L-level(不寫切點)"); }
+  // residual 量表骨架 item 須為 display(不收答)、非可答/非空 group——遞迴檢查全層。
+  { const allDisplay = (arr: any[]): boolean => arr.every((it: any) => it.type === "display" && (it.item === undefined || it.item === null || (Array.isArray(it.item) && allDisplay(it.item))));
+    const residualDisplayOk = ["adl", "frailty", "physical-fitness", "rehab", "wheelchair"].every((c) => { const q = readJson(resolve(outDir, `Questionnaire-ltcs-${c}.json`)); return allDisplay(q.item ?? []); });
+    log(residualDisplayOk, "B3 residual 量表骨架 item 全為 display(遞迴、不收答、免 que-1)", `displayOk=${residualDisplayOk}`); }
+  // 故意違規 1：空 item(違反 profile item min1)→被擋。
+  { const iadl = readJson(resolve(outDir, "Questionnaire-ltcs-iadl.json"));
+    log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [] }).ok === false, "B3 故意違規: Questionnaire item=[] → 被擋(profile item min1)");
+  // 故意違規 2(que-1 第一層)：type=group 無巢狀 item → 被擋。
+    log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [{ linkId: "g", type: "group" }] }).ok === false, "B3 故意違規: 空 group(第一層,無巢狀) → 被擋(que-1)");
+  // 故意違規 3(que-1 第二層,巢狀繞過)：外層 group 帶內層空 group → 被擋(遞迴 que-1)。
+    log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [{ linkId: "g", type: "group", item: [{ linkId: "g2", type: "group" }] }] }).ok === false, "B3 故意違規: 第二層空 group(巢狀繞過) → 被擋(遞迴 que-1)");
+  // 陰性對照 1：group 帶巢狀合法 item → 放行。
+    log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [{ linkId: "g", type: "group", item: [{ linkId: "g1", type: "display", text: "x" }] }] }).ok, "B3 陰性對照: group 帶巢狀 display → 放行");
+  // 陰性對照 2：兩層合法 group(外 group→內 group→display) → 放行。
+    log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [{ linkId: "g", type: "group", item: [{ linkId: "g2", type: "group", item: [{ linkId: "g3", type: "display", text: "y" }] }] }] }).ok, "B3 陰性對照: 兩層合法 group → 放行");
+  // 故意違規 4：item.item 為非陣列(物件)→被擋(防繞過遞迴)；字串亦擋。
+    log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [{ linkId: "d", type: "display", item: { linkId: "d2", type: "string" } }] }).ok === false, "B3 故意違規: item.item=物件(非陣列) → 被擋");
+    log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [{ linkId: "d", type: "display", item: "x" }] }).ok === false, "B3 故意違規: item.item=字串(非陣列) → 被擋"); }
 
   // GB-MS 備料 2/3 MedicationStatement。
   const msProfile = readJson(resolve(sdDir, "clinical", "StructureDefinition-LtcsMedicationStatement.json"));
