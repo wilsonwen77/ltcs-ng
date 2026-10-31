@@ -1329,10 +1329,10 @@ function run(): number {
     const named = (c: string, mn: number, mx: number, n: number) => by[c] && by[c].scoreRange?.min === mn && by[c].scoreRange?.max === mx && by[c].itemCount === n && by[c].valueType === "int";
     log(named("iadl", 0, 8, 8) && named("spmsq", 0, 10, 10) && named("ad8", 0, 8, 8) && named("gds15", 0, 15, 15) && named("eat10", 0, 40, 10) && named("pain", 0, 10, 1), "B3 公開量表結構性值域抽驗：iadl0–8/8、spmsq0–10/10、ad8 0–8/8、gds15 0–15/15、eat10 0–40/10、pain 0–10/1");
     // 精確集合鎖定(防刪/漏量表假綠)：目前已出批次 B3-1(6)+B3-2(8)=14 的 code 精確集合。
-    const EXPECTED_B3_CODES = ["adl", "iadl", "frailty", "physical-fitness", "rehab", "wheelchair", "spmsq", "ad8", "ad8-early", "gds15", "bsrs", "bsrs-emotion", "cmai", "emotion-problem", "fall-screen", "fall-risk", "pressure-injury-risk", "restraint", "medication-safety", "urinary-catheter-removal", "pain", "eat10", "incontinence", "swallow-function", "oral-health", "wound"];
+    const EXPECTED_B3_CODES = ["adl", "iadl", "frailty", "physical-fitness", "rehab", "wheelchair", "spmsq", "ad8", "ad8-early", "gds15", "bsrs", "bsrs-emotion", "cmai", "emotion-problem", "fall-screen", "fall-risk", "pressure-injury-risk", "restraint", "medication-safety", "urinary-catheter-removal", "pain", "eat10", "incontinence", "swallow-function", "oral-health", "wound", "social-function", "spiritual", "adaptation", "health-habit", "activity-need", "disease-history", "admission-health", "assessment-summary"];
     const exactSet = (codes: string[]): boolean => codes.length === EXPECTED_B3_CODES.length && EXPECTED_B3_CODES.every((c) => codes.includes(c)) && codes.every((c) => EXPECTED_B3_CODES.includes(c));
     const actualCodes = vd.scales.map((s: any) => s.code);
-    log(exactSet(actualCodes), `B3 值域表 code 精確集合=${EXPECTED_B3_CODES.length}(B3-1 6+B3-2 8+B3-3 6+B3-4 6)`, `actual=${actualCodes.length}`);
+    log(exactSet(actualCodes), `B3 值域表 code 精確集合=${EXPECTED_B3_CODES.length}(全 34：B3-1 6+B3-2 8+B3-3 6+B3-4 6+B3-5 8)`, `actual=${actualCodes.length}`);
     // mutation：刪任一 code → 精確集合檢查必失敗(證明非動態長度假綠)。
     log(exactSet(actualCodes.filter((c: string) => c !== "emotion-problem")) === false, "B3 mutation: 刪 emotion-problem → 精確集合檢查被擋(非動態長度假綠)");
     log(exactSet([...actualCodes, "bogus-extra"]) === false, "B3 mutation: 多出 bogus code → 精確集合檢查被擋"); }

@@ -239,8 +239,64 @@ const B3_4: ScaleSpec[] = [
   },
 ];
 
-/** 全部批次的量表 spec（逐批追加；B3-1 + B3-2 + B3-3 + B3-4）。 */
-const ALL_SPECS: ScaleSpec[] = [...B3_1, ...B3_2, ...B3_3, ...B3_4];
+/**
+ * B3-5 社會/靈性/綜合（8 量表，最後一批）。
+ * 全列 residual：皆台灣專屬/綜整/病史型表單，無唯一公開計分工具；題項/值型別/計分待官方 26·28。
+ * disease-history＝病史記錄(非計分)；assessment-summary＝評估總表(綜整);admission-health＝入住綜合評估。
+ */
+const B3_5: ScaleSpec[] = [
+  {
+    code: "social-function", title: "社會功能評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "社會功能評估（MOHW/機構專屬、工具不唯一）；題項、值型別與計分待官方表單，不臆造。",
+    items: [{ linkId: "social-function-skeleton", type: "display", text: "社會功能評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "spiritual", title: "靈性需求評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "靈性需求評估（MOHW/機構專屬）；題項與計分待官方表單，不臆造。",
+    items: [{ linkId: "spiritual-skeleton", type: "display", text: "靈性需求評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "adaptation", title: "適應狀況評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "適應狀況評估（MOHW/機構專屬）；題項與計分待官方表單，不臆造。",
+    items: [{ linkId: "adaptation-skeleton", type: "display", text: "適應狀況評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "health-habit", title: "健康習慣評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "健康習慣評估（MOHW/機構專屬）；題項與計分待官方表單，不臆造。",
+    items: [{ linkId: "health-habit-skeleton", type: "display", text: "健康習慣評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "activity-need", title: "個別化活動需求評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "個別化活動需求評估（MOHW/機構專屬）；題項與計分待官方表單，不臆造。",
+    items: [{ linkId: "activity-need-skeleton", type: "display", text: "個別化活動需求評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "disease-history", title: "疾病史", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "疾病史＝病史記錄（非計分量表）；確切欄位/結構依官方表單，不臆造。臨床診斷另見後端 MODULE-CONDITION。",
+    items: [{ linkId: "disease-history-skeleton", type: "display", text: "疾病史（欄位依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "admission-health", title: "入住健康評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "入住健康評估（綜合評估表、MOHW/機構專屬）；題項、值型別與計分待官方表單，不臆造。",
+    items: [{ linkId: "admission-health-skeleton", type: "display", text: "入住健康評估（題項依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "assessment-summary", title: "評估總表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "評估總表＝各量表綜整（非單一計分）；綜整欄位/結構依官方表單，不臆造。",
+    items: [{ linkId: "assessment-summary-skeleton", type: "display", text: "評估總表（綜整欄位依官方表單；結構骨架、不收答）" }],
+  },
+];
+
+/** 全部批次的量表 spec（逐批追加；B3-1 + B3-2 + B3-3 + B3-4 + B3-5＝34 全量表）。 */
+const ALL_SPECS: ScaleSpec[] = [...B3_1, ...B3_2, ...B3_3, ...B3_4, ...B3_5];
 
 function emitQuestionnaire(s: ScaleSpec): void {
   const q = {
@@ -297,5 +353,5 @@ function emitValueDomains(): void {
 
 for (const s of ALL_SPECS) emitQuestionnaire(s);
 emitValueDomains();
-console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")}｜B3-2：${B3_2.map((s) => s.code).join(",")}｜B3-3：${B3_3.map((s) => s.code).join(",")}｜B3-4：${B3_4.map((s) => s.code).join(",")})`);
+console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")}｜B3-2：${B3_2.map((s) => s.code).join(",")}｜B3-3：${B3_3.map((s) => s.code).join(",")}｜B3-4：${B3_4.map((s) => s.code).join(",")}｜B3-5：${B3_5.map((s) => s.code).join(",")})`);
 console.log(`[generateAssessments] source 標注：public=${ALL_SPECS.filter((s) => s.source === "public-instrument-published").map((s) => s.code).join(",") || "無"}；residual=${ALL_SPECS.filter((s) => s.source === "residual-pending-official").map((s) => s.code).join(",")}`);
