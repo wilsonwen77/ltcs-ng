@@ -34,6 +34,27 @@ export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 /** 佔用時段的生效狀態（衝突檢查對象）：這些狀態視為實際佔用照服員/住民時段。 */
 export const APPOINTMENT_ACTIVE_STATUSES: readonly AppointmentStatus[] = ['proposed', 'booked', 'arrived'];
 
+/**
+ * 時段切格精度（分鐘）：原子鎖票法以固定 15 分格為單位對「照服員×格」「住民×格」各取一張鎖。
+ * 同格視為衝突（近似）；長照服務 ≥30 分，15 分精度足夠（殘留：近似、非逐秒）。
+ */
+export const APPOINTMENT_SLOT_MINUTES = 15;
+
+/** 時段鎖（FHIR Basic）的 code.coding system：辨識此 Basic 為「預約時段鎖」資源。 */
+export const APPOINTMENT_SLOT_LOCK_CODE_SYSTEM =
+  'https://fhir.ltcs-ng.tw/CodeSystem/ltc-appointment-slot-lock';
+
+/**
+ * 時段鎖的決定性唯一鍵 identifier system：value = `${actorRef}:${slotIndex}`
+ * （如 'Practitioner/prac-1:1234567'），搭配 conditionalCreate(ifNoneExist) 達成「同 actor×格」原子互斥。
+ */
+export const APPOINTMENT_SLOT_LOCK_IDENTIFIER_SYSTEM =
+  'https://ltcs-ng.tw/fhir/appointment-slot-lock';
+
+/** 時段鎖的擁有者 identifier system：value = 本預約的 Idempotency-Key，供「自己重放」辨識（擁有者相同＝非衝突）。 */
+export const APPOINTMENT_SLOT_LOCK_OWNER_SYSTEM =
+  'https://ltcs-ng.tw/fhir/appointment-slot-lock-owner';
+
 /** 服務類型白名單（選填；機構常見服務）。 */
 export const APPOINTMENT_SERVICES = [
   'bathing', // 沐浴

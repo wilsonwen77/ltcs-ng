@@ -151,6 +151,21 @@ describe('Appointment（排班／服務預約）endpoint', () => {
     expect(ok.status).toBe(201);
   });
 
+  it('衝突回滾實證：住民(第2 actor)衝突時，照服員(第1 actor)本次已取得的鎖被回滾 → 可再排', async () => {
+    await boot();
+    // 第一筆：pat-A1 + prac-1 09:00-10:00 → 住民 pat-A1 的格被佔
+    expect((await submit(body(), 'rb-1')).status).toBe(201);
+    // 第二筆：不同照服員 prac-9、同住民 pat-A1、重疊 →
+    //   actor 順序[Practitioner/prac-9 先取鎖成功, Patient/pat-A1 衝突] → 409（且回滾 prac-9 本次的鎖）
+    const conflict = await submit(body({ practitionerId: 'prac-9', start: '2026-11-05T09:30:00+08:00', end: '2026-11-05T10:30:00+08:00' }), 'rb-2');
+    expect(conflict.status).toBe(409);
+    expect(JSON.stringify(conflict.body)).toContain('LTCS-APPT-409-TIME-CONFLICT');
+    // 驗回滾：prac-9 同時段、改不同住民 pat-A2（住民不衝突）→
+    //   若 rb-2 替 prac-9 取得的鎖未回滾，本筆會誤判 409；正確回滾則 201。
+    const ok = await submit(body({ practitionerId: 'prac-9', patientId: 'pat-A2', start: '2026-11-05T09:30:00+08:00', end: '2026-11-05T10:30:00+08:00' }), 'rb-3');
+    expect(ok.status).toBe(201);
+  });
+
   it('跨租戶不衝突：租戶 B 同照服員同時段的預約，不擋租戶 A → 201', async () => {
     const bAppt: FhirResource = {
       resourceType: 'Appointment', id: 'appt-b-same-slot',
