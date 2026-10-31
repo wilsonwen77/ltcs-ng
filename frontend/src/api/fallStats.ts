@@ -1,25 +1,29 @@
 // 跌倒率月統計 API（Batch 9 評鑑核心指標）。唯讀 GET /fall-stats/monthly?month=YYYY-MM；
-// 命名沿用 /<模組>-stats/monthly 既定樣式。失敗一律丟，頁層 graceful fallback 退示意值。
-// 最終回應形狀以 p0b 定稿為準；此處防禦性解析，形狀微調成本低。
+// 形狀對齊 p0b 定稿（commit 3f57611）：byInjuryLevel{none,minor,major}、uniquePatients、avgPerPatient number|null。
+// 失敗一律丟，頁層 graceful fallback 退示意值。
 import { API_BASE } from '../config';
 
-export interface FallInjuryBreakdown {
+export interface FallInjuryLevelBreakdown {
   none: number;
   minor: number;
-  severe: number;
+  major: number;
 }
 
 export interface FallStatsMonthly {
   month: string;
   asOf: string;
   total: number;
-  byInjury: FallInjuryBreakdown;
-  distinctPatients: number;
-  avgPerPatient: number;
+  byInjuryLevel: FallInjuryLevelBreakdown;
+  uniquePatients: number;
+  /** 0 住民時後端回 null（避免除以零誤導）。 */
+  avgPerPatient: number | null;
 }
 
 function num(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+function numOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 export async function getFallStatsMonthly(month: string): Promise<FallStatsMonthly> {
@@ -35,13 +39,13 @@ export async function getFallStatsMonthly(month: string): Promise<FallStatsMonth
   } catch {
     throw new Error('fall-stats: monthly 回應無效');
   }
-  const inj = body.byInjury as { none?: unknown; minor?: unknown; severe?: unknown } | undefined;
+  const lvl = body.byInjuryLevel as { none?: unknown; minor?: unknown; major?: unknown } | undefined;
   return {
     month: typeof body.month === 'string' ? body.month : month,
     asOf: typeof body.asOf === 'string' ? body.asOf : '',
     total: num(body.total),
-    byInjury: { none: num(inj?.none), minor: num(inj?.minor), severe: num(inj?.severe) },
-    distinctPatients: num(body.distinctPatients),
-    avgPerPatient: num(body.avgPerPatient),
+    byInjuryLevel: { none: num(lvl?.none), minor: num(lvl?.minor), major: num(lvl?.major) },
+    uniquePatients: num(body.uniquePatients),
+    avgPerPatient: numOrNull(body.avgPerPatient),
   };
 }

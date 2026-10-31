@@ -1,5 +1,5 @@
 // 機構統計／評鑑視圖（Batch 9）。
-// 段1 真接視圖＝評鑑核心指標（跌倒率 /fall-stats、壓瘡率 /wound-stats，月統計）。
+// 真接視圖＝評鑑核心指標（跌倒率 /fall-stats、壓瘡率 /wound-stats 月統計；形狀對齊 p0b 定稿 3f57611）。
 // 入住率/床位占用＝佔位卡（待 p0b 床數普查 census 來源，暫不真接、避免死碼）。
 // 沿用既有 StatCard＋charts（Donut），無第三方；失敗優雅退示意值並明標「示意資料」。
 import { useEffect, useState } from 'react';
@@ -16,11 +16,16 @@ function currentTaipeiMonth(): string {
 }
 
 const FALL_SAMPLE: FallStatsMonthly = {
-  month: '', asOf: '', total: 7, byInjury: { none: 4, minor: 2, severe: 1 }, distinctPatients: 6, avgPerPatient: 1.2,
+  month: '', asOf: '', total: 7, byInjuryLevel: { none: 4, minor: 2, major: 1 }, uniquePatients: 6, avgPerPatient: 1.2,
 };
 const WOUND_SAMPLE: WoundStatsMonthly = {
-  month: '', asOf: '', total: 5, byStage: { stage1: 2, stage2: 2, stage3: 1 }, distinctPatients: 4, avgPerPatient: 1.3,
+  month: '', asOf: '', total: 5, byStage: { 'stage-1': 2, 'stage-2': 2, 'stage-3': 1 }, uniquePatients: 4, avgPerPatient: 1.3,
 };
+
+/** 人均件數顯示：null（0 住民）→「—」，否則一位小數。 */
+function avgText(v: number | null): string {
+  return v == null ? '—' : v.toFixed(1);
+}
 
 export default function StatisticsPage() {
   const { t } = useTranslation();
@@ -69,8 +74,8 @@ export default function StatisticsPage() {
           <div className="list-head"><h2><Icon name="fall" /> {t('statistics.evaluation.fall')}</h2></div>
           <div className="dash-stats">
             <StatCard icon="fall" tone="danger" label={t('statistics.evaluation.total')} value={String(f.total)} note={note(fall.live)} />
-            <StatCard icon="residents" tone="blue" label={t('statistics.evaluation.distinctPatients')} value={String(f.distinctPatients)} note={note(fall.live)} />
-            <StatCard icon="chart" tone="pink" label={t('statistics.evaluation.avgPerPatient')} value={f.avgPerPatient.toFixed(1)} note={note(fall.live)} />
+            <StatCard icon="residents" tone="blue" label={t('statistics.evaluation.uniquePatients')} value={String(f.uniquePatients)} note={note(fall.live)} />
+            <StatCard icon="chart" tone="pink" label={t('statistics.evaluation.avgPerPatient')} value={avgText(f.avgPerPatient)} note={note(fall.live)} />
           </div>
           <div className="dash-donut">
             <Donut
@@ -78,15 +83,15 @@ export default function StatisticsPage() {
               centerTop={String(f.total)}
               centerSub={t('statistics.evaluation.byInjury')}
               segments={[
-                { value: f.byInjury.none, color: 'var(--ok)' },
-                { value: f.byInjury.minor, color: 'var(--warn)' },
-                { value: f.byInjury.severe, color: 'var(--danger)' },
+                { value: f.byInjuryLevel.none, color: 'var(--ok)' },
+                { value: f.byInjuryLevel.minor, color: 'var(--warn)' },
+                { value: f.byInjuryLevel.major, color: 'var(--danger)' },
               ]}
             />
             <div className="dash-leg">
-              <div className="row"><span className="dot" style={{ background: 'var(--ok)' }} />{t('statistics.evaluation.injury.none')}<b>{f.byInjury.none}</b></div>
-              <div className="row"><span className="dot" style={{ background: 'var(--warn)' }} />{t('statistics.evaluation.injury.minor')}<b>{f.byInjury.minor}</b></div>
-              <div className="row"><span className="dot" style={{ background: 'var(--danger)' }} />{t('statistics.evaluation.injury.severe')}<b>{f.byInjury.severe}</b></div>
+              <div className="row"><span className="dot" style={{ background: 'var(--ok)' }} />{t('statistics.evaluation.injury.none')}<b>{f.byInjuryLevel.none}</b></div>
+              <div className="row"><span className="dot" style={{ background: 'var(--warn)' }} />{t('statistics.evaluation.injury.minor')}<b>{f.byInjuryLevel.minor}</b></div>
+              <div className="row"><span className="dot" style={{ background: 'var(--danger)' }} />{t('statistics.evaluation.injury.major')}<b>{f.byInjuryLevel.major}</b></div>
             </div>
           </div>
           <p className="statcard-note" style={{ marginTop: 8 }}>{note(fall.live)}</p>
@@ -97,8 +102,8 @@ export default function StatisticsPage() {
           <div className="list-head"><h2><Icon name="wound" /> {t('statistics.evaluation.wound')}</h2></div>
           <div className="dash-stats">
             <StatCard icon="wound" tone="danger" label={t('statistics.evaluation.total')} value={String(w.total)} note={note(wound.live)} />
-            <StatCard icon="residents" tone="blue" label={t('statistics.evaluation.distinctPatients')} value={String(w.distinctPatients)} note={note(wound.live)} />
-            <StatCard icon="chart" tone="pink" label={t('statistics.evaluation.avgPerPatient')} value={w.avgPerPatient.toFixed(1)} note={note(wound.live)} />
+            <StatCard icon="residents" tone="blue" label={t('statistics.evaluation.uniquePatients')} value={String(w.uniquePatients)} note={note(wound.live)} />
+            <StatCard icon="chart" tone="pink" label={t('statistics.evaluation.avgPerPatient')} value={avgText(w.avgPerPatient)} note={note(wound.live)} />
           </div>
           <div className="list-head" style={{ marginTop: 6 }}><h3 className="med-detail-sub">{t('statistics.evaluation.byStage')}</h3></div>
           {stageEntries.length === 0 ? (
@@ -108,7 +113,7 @@ export default function StatisticsPage() {
               <thead><tr><th>{t('statistics.evaluation.stage')}</th><th>{t('statistics.evaluation.count')}</th></tr></thead>
               <tbody>
                 {stageEntries.map(([stage, count]) => (
-                  <tr key={stage}><td>{stage}</td><td>{count}</td></tr>
+                  <tr key={stage}><td>{t(`statistics.evaluation.stages.${stage}`, stage)}</td><td>{count}</td></tr>
                 ))}
               </tbody>
             </table>

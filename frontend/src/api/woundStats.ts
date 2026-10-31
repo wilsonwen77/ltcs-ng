@@ -1,19 +1,23 @@
 // 壓瘡率月統計 API（Batch 9 評鑑核心指標）。唯讀 GET /wound-stats/monthly?month=YYYY-MM；
-// 與 fall-stats 同形狀，傷害分布改為 NPUAP 分期 byStage（分期鍵依 p0b 定稿、此處動態解析不寫死）。
+// 形狀對齊 p0b 定稿（commit 3f57611）：byStage 七鍵 NPUAP 分期、uniquePatients、avgPerPatient number|null。
+// 分期鍵由後端定（stage-1..4 / unstageable / deep-tissue-injury / healed），前端動態呈現、不臆造。
 import { API_BASE } from '../config';
 
 export interface WoundStatsMonthly {
   month: string;
   asOf: string;
   total: number;
-  /** NPUAP 分期 → 件數；分期鍵由後端定，前端動態呈現、不臆造分期。 */
+  /** NPUAP 分期 → 件數；分期鍵由後端定、前端動態呈現。 */
   byStage: Record<string, number>;
-  distinctPatients: number;
-  avgPerPatient: number;
+  uniquePatients: number;
+  avgPerPatient: number | null;
 }
 
 function num(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+function numOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 export async function getWoundStatsMonthly(month: string): Promise<WoundStatsMonthly> {
@@ -41,7 +45,7 @@ export async function getWoundStatsMonthly(month: string): Promise<WoundStatsMon
     asOf: typeof body.asOf === 'string' ? body.asOf : '',
     total: num(body.total),
     byStage,
-    distinctPatients: num(body.distinctPatients),
-    avgPerPatient: num(body.avgPerPatient),
+    uniquePatients: num(body.uniquePatients),
+    avgPerPatient: numOrNull(body.avgPerPatient),
   };
 }
