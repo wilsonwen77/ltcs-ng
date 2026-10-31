@@ -1277,25 +1277,47 @@ function run(): number {
   const qrQLax = qrNoQ.resourceType === "QuestionnaireResponse" && !!qrNoQ.status;
   log(qrQReal && qrQLax === true, "mutation: 缺 questionnaire 反例→真驗證器擋、放寬版放行(評估填答真鎖)", `real denies=${qrQReal}, lax passes=${qrQLax}`);
 
-  // GB-B3 Batch3 評估量表 canonical：每個 emit 的 Questionnaire 須過 smoke $validate；值域表誠實不變式(公開=有 range、residual=null)。
-  const B3_1_CODES = ["adl", "iadl", "frailty", "physical-fitness", "rehab", "wheelchair"];
-  for (const code of B3_1_CODES) {
-    const q = readJson(resolve(outDir, `Questionnaire-ltcs-${code}.json`));
-    log(validateAssessmentQuestionnaireInstance(q).ok, `B3 Questionnaire-ltcs-${code} 過 smoke $validate (name+status+subjectType+code+item)`, validateAssessmentQuestionnaireInstance(q).issues.join("; "));
-    log(q.meta?.profile?.[0] === `${IG.canonicalBase}/StructureDefinition/LtcsAssessmentQuestionnaire` && q.code?.[0]?.system === AT_SYSTEM && q.code?.[0]?.code === code, `B3 ${code} 綁 LtcsAssessmentQuestionnaire profile + AssessmentType#${code}`);
-  }
+  // GB-B3 Batch3 評估量表 canonical（資料驅動、涵蓋全部已出批次）：每個 emit 的 Questionnaire 過 smoke $validate；值域表誠實不變式。
   { const vd = readJson(resolve(outDir, "assessment-value-domains.json"));
-    const byCode: Record<string, any> = {}; for (const s of vd.scales) byCode[s.code] = s;
-    // 護欄不變式：iadl=公開工具→有 scoreRange(0–8)+source public；residual 量表→scoreRange=null+source residual；臨床門檻一律不寫。
-    log(vd.scales.length === 6 && byCode["iadl"].source === "public-instrument-published" && byCode["iadl"].valueType === "int" && byCode["iadl"].scoreRange?.min === 0 && byCode["iadl"].scoreRange?.max === 8 && byCode["iadl"].itemCount === 8, "B3 值域表 iadl=公開 Lawton：min=0/max=8/itemCount=8/valueType=int(結構性、非臨床切點)", JSON.stringify(byCode["iadl"].scoreRange) + " n=" + byCode["iadl"].itemCount);
-    // residual 量表：source residual + scoreRange=null + **valueType=null**(不預設計分契約) + itemCount=null。
-    const residualOk = ["adl", "frailty", "physical-fitness", "rehab", "wheelchair"].every((c) => byCode[c].source === "residual-pending-official" && byCode[c].scoreRange === null && byCode[c].valueType === null && byCode[c].itemCount === null);
-    log(residualOk, "B3 值域表 residual 5 量表全 scoreRange=null+valueType=null+source residual(不預設計分契約)", `residualOk=${residualOk}`);
-    log(vd.scales.every((s: any) => s.clinicalThresholds === "residual-L-level"), "B3 值域表每列臨床判讀門檻=residual-L-level(不寫切點)"); }
-  // residual 量表骨架 item 須為 display(不收答)、非可答/非空 group——遞迴檢查全層。
-  { const allDisplay = (arr: any[]): boolean => arr.every((it: any) => it.type === "display" && (it.item === undefined || it.item === null || (Array.isArray(it.item) && allDisplay(it.item))));
-    const residualDisplayOk = ["adl", "frailty", "physical-fitness", "rehab", "wheelchair"].every((c) => { const q = readJson(resolve(outDir, `Questionnaire-ltcs-${c}.json`)); return allDisplay(q.item ?? []); });
-    log(residualDisplayOk, "B3 residual 量表骨架 item 全為 display(遞迴、不收答、免 que-1)", `displayOk=${residualDisplayOk}`); }
+    const allDisplay = (arr: any[]): boolean => arr.every((it: any) => it.type === "display" && (it.item === undefined || it.item === null || (Array.isArray(it.item) && allDisplay(it.item))));
+    let allQOk = true, publicOk = true, residualOk = true, thrOk = true, itemsDisplayOk = true;
+    for (const s of vd.scales) {
+      const q = readJson(resolve(outDir, `Questionnaire-ltcs-${s.code}.json`));
+      const v = validateAssessmentQuestionnaireInstance(q);
+      if (!v.ok) { allQOk = false; log(false, `B3 Questionnaire-ltcs-${s.code} 過 smoke $validate`, v.issues.join("; ")); }
+      if (!(q.meta?.profile?.[0] === `${IG.canonicalBase}/StructureDefinition/LtcsAssessmentQuestionnaire` && q.code?.[0]?.system === AT_SYSTEM && q.code?.[0]?.code === s.code)) allQOk = false;
+      if (s.clinicalThresholds !== "residual-L-level") thrOk = false; // 護欄1：臨床門檻一律不寫
+      // 模組不變式：**所有**量表(公開+residual)的 item 皆 display 骨架——答題型別契約一律待官方，不預設(護欄2)。
+      // 防回歸：公開量表若被改回 integer 等可答型別，此處轉紅(Codex R2 揭露 publicOk 僅檢 metadata 的漏洞)。
+      if (!allDisplay(q.item ?? [])) itemsDisplayOk = false;
+      if (s.source === "public-instrument-published") {
+        // 公開：valueType 非 null、scoreRange {min,max} 數值、itemCount>0（結構性，無臨床切點）。
+        if (!(s.valueType && s.scoreRange && typeof s.scoreRange.min === "number" && typeof s.scoreRange.max === "number" && s.itemCount > 0)) publicOk = false;
+      } else if (s.source === "residual-pending-official") {
+        // residual：valueType/scoreRange/itemCount 全 null（護欄2 不預設契約/不臆造）。
+        if (!(s.valueType === null && s.scoreRange === null && s.itemCount === null)) residualOk = false;
+      } else { residualOk = false; } // 未知 source 不允許
+    }
+    log(allQOk, `B3 全 ${vd.scales.length} 量表 Questionnaire 過 smoke + 綁 profile/AssessmentType`);
+    log(thrOk, "B3 值域表每列 clinicalThresholds=residual-L-level(護欄1：不寫臨床切點)");
+    log(publicOk, "B3 公開量表全：valueType 非 null + scoreRange{min,max} + itemCount>0(結構性值域、非切點)");
+    log(residualOk, "B3 residual 量表全：valueType/scoreRange/itemCount=null(護欄2：不預設契約/不臆造)");
+    log(itemsDisplayOk, "B3 全量表 item 皆 display 骨架(答題型別待官方；公開/residual 皆不預設可答契約)");
+    // mutation：把任一公開量表 item 改回可答 integer → itemsDisplayOk 判斷必轉紅(鎖住 R1 Major-2 修法、防回歸)。
+    { const g = readJson(resolve(outDir, "Questionnaire-ltcs-gds15.json")); const mutated = { ...g, item: g.item.map((it: any, i: number) => i === 0 ? { ...it, type: "integer" } : it) };
+      log(allDisplay(mutated.item) === false, "B3 mutation: 公開量表 item 改回 integer → 全 display 檢查被擋(鎖 Major-2、防回歸)"); }
+    // 具名公開量表結構性值域抽驗(已發表事實)：iadl 0–8/8、spmsq 0–10/10、ad8 0–8/8、gds15 0–15/15。
+    const by: Record<string, any> = {}; for (const s of vd.scales) by[s.code] = s;
+    const named = (c: string, mn: number, mx: number, n: number) => by[c] && by[c].scoreRange?.min === mn && by[c].scoreRange?.max === mx && by[c].itemCount === n && by[c].valueType === "int";
+    log(named("iadl", 0, 8, 8) && named("spmsq", 0, 10, 10) && named("ad8", 0, 8, 8) && named("gds15", 0, 15, 15), "B3 公開量表結構性值域抽驗：iadl0–8/8、spmsq0–10/10、ad8 0–8/8、gds15 0–15/15");
+    // 精確集合鎖定(防刪/漏量表假綠)：目前已出批次 B3-1(6)+B3-2(8)=14 的 code 精確集合。
+    const EXPECTED_B3_CODES = ["adl", "iadl", "frailty", "physical-fitness", "rehab", "wheelchair", "spmsq", "ad8", "ad8-early", "gds15", "bsrs", "bsrs-emotion", "cmai", "emotion-problem"];
+    const exactSet = (codes: string[]): boolean => codes.length === EXPECTED_B3_CODES.length && EXPECTED_B3_CODES.every((c) => codes.includes(c)) && codes.every((c) => EXPECTED_B3_CODES.includes(c));
+    const actualCodes = vd.scales.map((s: any) => s.code);
+    log(exactSet(actualCodes), `B3 值域表 code 精確集合=${EXPECTED_B3_CODES.length}(B3-1 6+B3-2 8)`, `actual=${actualCodes.length}`);
+    // mutation：刪任一 code → 精確集合檢查必失敗(證明非動態長度假綠)。
+    log(exactSet(actualCodes.filter((c: string) => c !== "emotion-problem")) === false, "B3 mutation: 刪 emotion-problem → 精確集合檢查被擋(非動態長度假綠)");
+    log(exactSet([...actualCodes, "bogus-extra"]) === false, "B3 mutation: 多出 bogus code → 精確集合檢查被擋"); }
   // 故意違規 1：空 item(違反 profile item min1)→被擋。
   { const iadl = readJson(resolve(outDir, "Questionnaire-ltcs-iadl.json"));
     log(validateAssessmentQuestionnaireInstance({ ...iadl, item: [] }).ok === false, "B3 故意違規: Questionnaire item=[] → 被擋(profile item min1)");

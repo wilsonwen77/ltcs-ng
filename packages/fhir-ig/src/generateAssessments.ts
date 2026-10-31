@@ -52,16 +52,16 @@ const B3_1: ScaleSpec[] = [
   {
     code: "iadl", title: "IADL 量表", valueType: "int", scoreRange: { min: 0, max: 8 }, itemCount: 8,
     source: "public-instrument-published",
-    sourceNote: "Lawton-Brody IADL Scale（1969，公開）：8 功能域、已發表總分 0–8（高分=獨立）。女性常用 8 項、男性常用 5 項(0–5)＝變體，確切計分/變體依官方＝residual。此處僅列 8 域結構與總分上下界，不含臨床判讀切點。",
+    sourceNote: "Lawton-Brody IADL Scale（1969，公開）：8 功能域、已發表總分 0–8（高分=獨立）。女性常用 8 項、男性常用 5 項(0–5)＝變體，確切計分/變體依官方＝residual。此處僅列 8 域結構與總分上下界(值域 metadata)，item 用 display 骨架不預設答題型別契約，不含臨床判讀切點。",
     items: [
-      { linkId: "iadl-telephone", type: "integer", text: "使用電話能力" },
-      { linkId: "iadl-shopping", type: "integer", text: "購物" },
-      { linkId: "iadl-food-prep", type: "integer", text: "備餐" },
-      { linkId: "iadl-housekeeping", type: "integer", text: "家務維持" },
-      { linkId: "iadl-laundry", type: "integer", text: "洗衣" },
-      { linkId: "iadl-transport", type: "integer", text: "交通方式" },
-      { linkId: "iadl-medication", type: "integer", text: "自行服藥" },
-      { linkId: "iadl-finances", type: "integer", text: "處理財務" },
+      { linkId: "iadl-telephone", type: "display", text: "使用電話能力（答題型別/計分依官方表單）" },
+      { linkId: "iadl-shopping", type: "display", text: "購物（答題型別/計分依官方表單）" },
+      { linkId: "iadl-food-prep", type: "display", text: "備餐（答題型別/計分依官方表單）" },
+      { linkId: "iadl-housekeeping", type: "display", text: "家務維持（答題型別/計分依官方表單）" },
+      { linkId: "iadl-laundry", type: "display", text: "洗衣（答題型別/計分依官方表單）" },
+      { linkId: "iadl-transport", type: "display", text: "交通方式（答題型別/計分依官方表單）" },
+      { linkId: "iadl-medication", type: "display", text: "自行服藥（答題型別/計分依官方表單）" },
+      { linkId: "iadl-finances", type: "display", text: "處理財務（答題型別/計分依官方表單）" },
     ],
   },
   {
@@ -90,8 +90,69 @@ const B3_1: ScaleSpec[] = [
   },
 ];
 
-/** 全部批次的量表 spec（逐批追加；目前 B3-1）。 */
-const ALL_SPECS: ScaleSpec[] = [...B3_1];
+/** 公開工具：以已發表「題數」產生結構性 item（通用占位 label，不逐字重製量表題目；確切題項依官方表單）。 */
+function numItems(code: string, n: number, type: ItemType, label: string): { linkId: string; type: ItemType; text: string }[] {
+  return Array.from({ length: n }, (_, i) => ({ linkId: `${code}-q${i + 1}`, type, text: `${label} 第${i + 1}題（題項依官方表單）` }));
+}
+
+/**
+ * B3-2 認知/情緒/精神（8 量表）。
+ * 公開（已發表結構性總分範圍/題數，無臨床切點）：spmsq(0–10,10)、ad8(0–8,8)、gds15(0–15,15)。
+ * residual（工具/變體/計分未定或台灣專屬）：ad8-early、bsrs、bsrs-emotion、cmai、emotion-problem。
+ */
+const B3_2: ScaleSpec[] = [
+  {
+    code: "spmsq", title: "SPMSQ 量表", valueType: "int", scoreRange: { min: 0, max: 10 }, itemCount: 10,
+    source: "public-instrument-published",
+    sourceNote: "SPMSQ（Pfeiffer 1975，公開）：10 題、已發表總分（錯誤題數）0–10。僅結構性題數與上下界，**無臨床判讀切點**（分級＝residual-L-level）。題目確切文字依官方表單。",
+    items: numItems("spmsq", 10, "display", "SPMSQ"),
+  },
+  {
+    code: "ad8", title: "AD8 失智量表", valueType: "int", scoreRange: { min: 0, max: 8 }, itemCount: 8,
+    source: "public-instrument-published",
+    sourceNote: "AD8（Galvin 等，公開）：8 題、已發表總分 0–8。僅結構性題數與上下界，**無臨床切點**。題目文字依官方表單。",
+    items: numItems("ad8", 8, "display", "AD8"),
+  },
+  {
+    code: "gds15", title: "GDS-15 老人憂鬱評估表", valueType: "int", scoreRange: { min: 0, max: 15 }, itemCount: 15,
+    source: "public-instrument-published",
+    sourceNote: "GDS-15（Sheikh & Yesavage，公開）：15 題、已發表總分 0–15。僅結構性題數與上下界，**無臨床切點**（憂鬱分級＝residual-L-level）。題目文字依官方表單。",
+    items: numItems("gds15", 15, "display", "GDS-15"),
+  },
+  {
+    code: "ad8-early", title: "AD8 極早期失智篩檢量表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "台灣「極早期」AD8 篩檢變體；確切題項、題數與計分是否同標準 AD8 待官方表單，不臆造（valueType=null）。",
+    items: [{ linkId: "ad8-early-skeleton", type: "display", text: "AD8 極早期篩檢（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "bsrs", title: "BSRS 量表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "BSRS 版本未定（BSRS-5 心情溫度計 5 題 0–20／完整 BSRS 等變體）；本專案採用版本、題數與計分待官方表單，不臆造。",
+    items: [{ linkId: "bsrs-skeleton", type: "display", text: "BSRS 評估（版本/題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "bsrs-emotion", title: "BSRS 情緒量表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "BSRS 情緒子量表（台灣專屬/變體）；題項與計分待官方表單，不臆造。",
+    items: [{ linkId: "bsrs-emotion-skeleton", type: "display", text: "BSRS 情緒評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "cmai", title: "CMAI 躁動行為評估", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "CMAI（Cohen-Mansfield，公開 29 項 1–7）為已知工具，但總分計分慣例多元（加總/頻率/子量表）且本專案採用版本待官方；為免預設計分契約，valueType/scoreRange=null、待官方確認後再定。",
+    items: [{ linkId: "cmai-skeleton", type: "display", text: "CMAI 躁動行為評估（版本/計分慣例依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "emotion-problem", title: "情緒問題評估", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "情緒問題評估（台灣專屬/機構表單）；題項、值型別與計分待官方，不臆造。",
+    items: [{ linkId: "emotion-problem-skeleton", type: "display", text: "情緒問題評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+];
+
+/** 全部批次的量表 spec（逐批追加；B3-1 + B3-2）。 */
+const ALL_SPECS: ScaleSpec[] = [...B3_1, ...B3_2];
 
 function emitQuestionnaire(s: ScaleSpec): void {
   const q = {
@@ -148,5 +209,5 @@ function emitValueDomains(): void {
 
 for (const s of ALL_SPECS) emitQuestionnaire(s);
 emitValueDomains();
-console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")})`);
+console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")}｜B3-2：${B3_2.map((s) => s.code).join(",")})`);
 console.log(`[generateAssessments] source 標注：public=${ALL_SPECS.filter((s) => s.source === "public-instrument-published").map((s) => s.code).join(",") || "無"}；residual=${ALL_SPECS.filter((s) => s.source === "residual-pending-official").map((s) => s.code).join(",")}`);
