@@ -1354,3 +1354,81 @@ describe('照顧計畫原子交易 真 HAPI 整合 (/careplan/case)', () => {
     expect(r.status).toBe(403); // 主體非 launch → CROSS_PATIENT,交易未送
   }, 60000);
 });
+
+/**
+ * 排班(Appointment)＋交通車(transport)真 HAPI 整合：驗證 searchAll/conditionalCreate/衝突檢查
+ * 在真 HAPI 分區下的端到端行為（FakeFhirStore 無法完全證明的 HAPI 分頁/條件式建立/租戶隔離面）。
+ * 預設 it.skip；整合窗口設 REQUIRE_HAPI=1（且出站認證就緒）才真跑。
+ */
+describe('排班＋交通車 真 HAPI 整合 (Gate#2 延伸)', () => {
+  let app: INestApplication | undefined;
+  let up = false;
+  beforeAll(async () => {
+    if (!REQUIRE_HAPI) return;
+    up = await hapiUp();
+    if (!up) return;
+    await ensurePartition(TENANT_A, 1);
+    await ensurePartition(TENANT_B, 2);
+    process.env.FHIR_BASE_URL = HAPI;
+    const { AppModule } = await import('../src/app.module');
+    const m = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = m.createNestApplication();
+    await app.init();
+    if (!(await hapiWritable(app))) { up = false; /* eslint-disable-next-line no-console */ console.warn('[FAIL-pending] REQUIRE_HAPI 但出站未接線'); }
+  }, 30000);
+  afterAll(async () => app?.close());
+
+  const bear = (t: string) => ({ Authorization: `Bearer ${t}` });
+  const supA = (scope = 'user/*.cruds') => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
+  const supB = (scope = 'user/*.cruds') => mintToken({ tenant: TENANT_B, role: 'supervisor', overrides: { scope } });
+
+  itHapi('排班：A 建預約→讀回；時段衝突→409；重放→200 同筆；B 看板看不到 A', async () => {
+    if (!gateHapi(up, 'appointment real-HAPI')) return;
+    const tag = `${Date.now()}`;
+    const pat = await request(app!.getHttpServer()).post('/fhir/Patient').set(bear(supA())).send({ resourceType: 'Patient', name: [{ text: `APPT-PAT-${tag}` }] });
+    expect([200, 201]).toContain(pat.status);
+    const prac = await request(app!.getHttpServer()).post('/fhir/Practitioner').set(bear(supA())).send({ resourceType: 'Practitioner', name: [{ family: '照', given: ['服'] }] });
+    expect([200, 201]).toContain(prac.status);
+    const base = { patientId: pat.body.id, practitionerId: prac.body.id, start: '2026-11-05T09:00:00+08:00', end: '2026-11-05T10:00:00+08:00', status: 'booked' };
+
+    // 建立 → 201；真 HAPI conditionalCreate 落地。
+    const key = `appt-int-${tag}`;
+    const created = await request(app!.getHttpServer()).post('/appointments').set({ ...bear(supA()), 'Idempotency-Key': key }).send(base);
+    expect(created.status).toBe(201);
+    // 重放同 key → 200 同筆（真 HAPI ifNoneExist）。
+    const replay = await request(app!.getHttpServer()).post('/appointments').set({ ...bear(supA()), 'Idempotency-Key': key }).send(base);
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(created.body.resource.id);
+    // 時段衝突：同照服員重疊、不同 key → 409（真 HAPI searchAll 驅動衝突檢查）。
+    const conflict = await request(app!.getHttpServer()).post('/appointments')
+      .set({ ...bear(supA()), 'Idempotency-Key': `appt-int-c-${tag}` })
+      .send({ ...base, start: '2026-11-05T09:30:00+08:00', end: '2026-11-05T10:30:00+08:00' });
+    expect(conflict.status).toBe(409);
+    // 個案清單讀回看得到。
+    const list = await request(app!.getHttpServer()).get(`/appointments/by-patient?patientId=${pat.body.id}`).set(bear(supA('user/Patient.r user/Appointment.r')));
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBeGreaterThanOrEqual(1);
+    // B 看板看不到 A 的預約（跨租戶隔離，真 HAPI 分區）。
+    const bBoard = await request(app!.getHttpServer()).get('/appointments/board').set(bear(supB('user/Appointment.r')));
+    expect(JSON.stringify(bBoard.body?.entries ?? [])).not.toContain(prac.body.id);
+  }, 90000);
+
+  itHapi('交通車：A 建接送→讀回；重放→200 同筆；B 看板看不到 A', async () => {
+    if (!gateHapi(up, 'transport real-HAPI')) return;
+    const tag = `${Date.now()}`;
+    const pat = await request(app!.getHttpServer()).post('/fhir/Patient').set(bear(supA())).send({ resourceType: 'Patient', name: [{ text: `TRIP-PAT-${tag}` }] });
+    expect([200, 201]).toContain(pat.status);
+    const base = { patientId: pat.body.id, direction: 'pickup', scheduledTime: '2026-11-05T08:00:00+08:00', fromText: '住所', toText: '醫院', status: 'booked' };
+    const key = `trip-int-${tag}`;
+    const created = await request(app!.getHttpServer()).post('/transport-trips').set({ ...bear(supA()), 'Idempotency-Key': key }).send(base);
+    expect(created.status).toBe(201);
+    const replay = await request(app!.getHttpServer()).post('/transport-trips').set({ ...bear(supA()), 'Idempotency-Key': key }).send(base);
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(created.body.resource.id);
+    const list = await request(app!.getHttpServer()).get(`/transport-trips/by-patient?patientId=${pat.body.id}`).set(bear(supA('user/Patient.r user/Basic.r')));
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBeGreaterThanOrEqual(1);
+    const bBoard = await request(app!.getHttpServer()).get('/transport-trips/board').set(bear(supB('user/Basic.r')));
+    expect(JSON.stringify(bBoard.body?.entries ?? [])).not.toContain(pat.body.id);
+  }, 90000);
+});
