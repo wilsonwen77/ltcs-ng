@@ -151,8 +151,52 @@ const B3_2: ScaleSpec[] = [
   },
 ];
 
-/** 全部批次的量表 spec（逐批追加；B3-1 + B3-2）。 */
-const ALL_SPECS: ScaleSpec[] = [...B3_1, ...B3_2];
+/**
+ * B3-3 風險/安全（6 量表）。
+ * 全列 residual：fall-risk/pressure-injury-risk 雖有公開工具(Morse 0–125／Braden 6–23 等)，但台灣 LTC 採用之工具/版本/計分待官方
+ * 26·28 表單、不唯一→不臆造值域；restraint/medication-safety/urinary-catheter-removal 屬 MOHW/機構專屬。臨床門檻一律 residual-L-level。
+ */
+const B3_3: ScaleSpec[] = [
+  {
+    code: "fall-screen", title: "跌倒篩檢量表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "跌倒篩檢工具不唯一（Morse／STRATIFY／Hendrich II 等）；台灣採用之工具、題項與計分待官方 26·28 表單，不臆造。",
+    items: [{ linkId: "fall-screen-skeleton", type: "display", text: "跌倒篩檢（工具/題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "fall-risk", title: "跌倒危險性評估", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "跌倒危險評估：公開工具如 Morse Fall Scale(0–125)、Hendrich II 等；台灣採用之工具/版本/計分待官方，不預設值域（valueType=null）。",
+    items: [{ linkId: "fall-risk-skeleton", type: "display", text: "跌倒危險性評估（工具/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "pressure-injury-risk", title: "壓力性損傷危險評估", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "壓力性損傷危險評估：公開工具如 Braden(6 子項，總分 6–23)、Norton(5–20)等；台灣採用之工具/版本/計分待官方，不預設值域。",
+    items: [{ linkId: "pressure-injury-risk-skeleton", type: "display", text: "壓力性損傷危險評估（工具/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "restraint", title: "約束評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "約束評估（MOHW/機構專屬）之題項、值型別與計分待官方表單，不臆造。約束為人身自由限制、屬 L 級臨床/倫理判斷回 Wilson/合格真人。",
+    items: [{ linkId: "restraint-skeleton", type: "display", text: "約束評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "medication-safety", title: "藥物安全性評估", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "藥物安全性評估（MOHW/機構專屬）之題項、值型別與計分待官方表單，不臆造。",
+    items: [{ linkId: "medication-safety-skeleton", type: "display", text: "藥物安全性評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "urinary-catheter-removal", title: "尿管移除評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "尿管移除評估（MOHW/機構專屬）之題項、值型別與判準待官方表單，不臆造。",
+    items: [{ linkId: "urinary-catheter-removal-skeleton", type: "display", text: "尿管移除評估（題項/判準依官方表單；結構骨架、不收答）" }],
+  },
+];
+
+/** 全部批次的量表 spec（逐批追加；B3-1 + B3-2 + B3-3）。 */
+const ALL_SPECS: ScaleSpec[] = [...B3_1, ...B3_2, ...B3_3];
 
 function emitQuestionnaire(s: ScaleSpec): void {
   const q = {
@@ -209,5 +253,5 @@ function emitValueDomains(): void {
 
 for (const s of ALL_SPECS) emitQuestionnaire(s);
 emitValueDomains();
-console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")}｜B3-2：${B3_2.map((s) => s.code).join(",")})`);
+console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")}｜B3-2：${B3_2.map((s) => s.code).join(",")}｜B3-3：${B3_3.map((s) => s.code).join(",")})`);
 console.log(`[generateAssessments] source 標注：public=${ALL_SPECS.filter((s) => s.source === "public-instrument-published").map((s) => s.code).join(",") || "無"}；residual=${ALL_SPECS.filter((s) => s.source === "residual-pending-official").map((s) => s.code).join(",")}`);
