@@ -44,6 +44,7 @@
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
 |---|---|---|---|---|
 | ADL/IADL/SPMSQ/MMSE/壓損/跌倒…（26·28，36 模組） | Questionnaire + QuestionnaireResponse（SDC 3.0.0）、Observation（分數） | Patient | 每量表一份 Questionnaire；填答→分數→CMS 連動 | M（量多、S/M 批次） |
+| └ Lane-G canonical 進度（AssessmentType 36 碼：barthel/cms 後端已碼；34 待建分 B3-1~B3-5） | `packages/fhir-ig/src/generateAssessments.ts`→`output/Questionnaire-ltcs-*.json`＋`output/assessment-value-domains.json`（值域 dispatch） | — | **B3-1 已交(6：adl,iadl,frailty,physical-fitness,rehab,wheelchair；iadl 公開 0–8，餘 residual；無臨床切點、門檻 L 級回 Wilson；commit 9e81d78)**；B3-2~B3-5 續 | M（三護欄：公開工具結構性值域／台灣專屬 residual／臨床門檻 residual） |
 
 ### Batch 4 — 照護計畫
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
