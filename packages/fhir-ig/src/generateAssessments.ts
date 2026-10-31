@@ -195,8 +195,52 @@ const B3_3: ScaleSpec[] = [
   },
 ];
 
-/** 全部批次的量表 spec（逐批追加；B3-1 + B3-2 + B3-3）。 */
-const ALL_SPECS: ScaleSpec[] = [...B3_1, ...B3_2, ...B3_3];
+/**
+ * B3-4 生理/照護（6 量表）。
+ * 公開：pain(NRS 0–10，後端 MODULE-PAIN 已用；單項 int)、eat10(EAT-10 Belafsky 2008 公開，10 題/總分 0–40)。
+ * residual：incontinence、swallow-function、oral-health、wound(後端 MODULE-WOUND 已用 NPUAP 分期；canonical 層保守 residual 不重複臆造)。
+ */
+const B3_4: ScaleSpec[] = [
+  {
+    code: "pain", title: "疼痛評估", valueType: "int", scoreRange: { min: 0, max: 10 }, itemCount: 1,
+    source: "public-instrument-published",
+    sourceNote: "疼痛數字評定量表 NRS（公開）：單項 0–10。後端 MODULE-PAIN 已以 0–10 valueInteger 承載(值域已確立)。僅結構性總分上下界 0–10，嚴重度判讀分級＝residual-L-level(不寫門檻、回 Wilson)。部位/性質等其他維度依官方表單。",
+    items: [{ linkId: "pain-nrs", type: "display", text: "疼痛強度 NRS 0–10（值域 metadata；部位/性質依官方表單）" }],
+  },
+  {
+    code: "eat10", title: "EAT-10 吞嚥困難評估表", valueType: "int", scoreRange: { min: 0, max: 40 }, itemCount: 10,
+    source: "public-instrument-published",
+    sourceNote: "EAT-10（Belafsky 2008，公開）：10 題、每題 0–4、已發表總分 0–40。僅結構性題數與上下界，**無臨床切點**(異常判讀分級＝residual-L-level、不寫門檻、回 Wilson)。題目文字依官方表單。",
+    items: numItems("eat10", 10, "display", "EAT-10"),
+  },
+  {
+    code: "incontinence", title: "尿失禁評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "尿失禁評估（MOHW/機構專屬、工具不唯一）之題項、值型別與計分待官方表單，不臆造。",
+    items: [{ linkId: "incontinence-skeleton", type: "display", text: "尿失禁評估（題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "swallow-function", title: "吞嚥功能評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "吞嚥功能評估（工具不唯一：GUSS/VFSS/臨床等）；台灣採用之工具、題項與計分待官方表單，不臆造。",
+    items: [{ linkId: "swallow-function-skeleton", type: "display", text: "吞嚥功能評估（工具/題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "oral-health", title: "口腔健康評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "口腔健康評估（公開工具如 OHAT 等，台灣採用版本不唯一）；題項與計分待官方表單，不臆造。",
+    items: [{ linkId: "oral-health-skeleton", type: "display", text: "口腔健康評估（工具/題項/計分依官方表單；結構骨架、不收答）" }],
+  },
+  {
+    code: "wound", title: "傷口評估表", valueType: null, scoreRange: null, itemCount: null,
+    source: "residual-pending-official",
+    sourceNote: "傷口評估（工具不唯一：NPUAP 分期/PUSH 計分等）；後端 MODULE-WOUND 已以 NPUAP 分期(coded)承載，canonical 層保守 residual、不重複臆造分期/計分，待官方表單確認本量表定義。",
+    items: [{ linkId: "wound-skeleton", type: "display", text: "傷口評估（工具/分期/計分依官方表單；結構骨架、不收答）" }],
+  },
+];
+
+/** 全部批次的量表 spec（逐批追加；B3-1 + B3-2 + B3-3 + B3-4）。 */
+const ALL_SPECS: ScaleSpec[] = [...B3_1, ...B3_2, ...B3_3, ...B3_4];
 
 function emitQuestionnaire(s: ScaleSpec): void {
   const q = {
@@ -253,5 +297,5 @@ function emitValueDomains(): void {
 
 for (const s of ALL_SPECS) emitQuestionnaire(s);
 emitValueDomains();
-console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")}｜B3-2：${B3_2.map((s) => s.code).join(",")}｜B3-3：${B3_3.map((s) => s.code).join(",")})`);
+console.log(`[generateAssessments] emitted ${ALL_SPECS.length} Questionnaire canonical + assessment-value-domains.json (B3-1：${B3_1.map((s) => s.code).join(",")}｜B3-2：${B3_2.map((s) => s.code).join(",")}｜B3-3：${B3_3.map((s) => s.code).join(",")}｜B3-4：${B3_4.map((s) => s.code).join(",")})`);
 console.log(`[generateAssessments] source 標注：public=${ALL_SPECS.filter((s) => s.source === "public-instrument-published").map((s) => s.code).join(",") || "無"}；residual=${ALL_SPECS.filter((s) => s.source === "residual-pending-official").map((s) => s.code).join(",")}`);

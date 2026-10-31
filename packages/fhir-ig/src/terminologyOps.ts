@@ -1306,15 +1306,33 @@ function run(): number {
     // mutation：把任一公開量表 item 改回可答 integer → itemsDisplayOk 判斷必轉紅(鎖住 R1 Major-2 修法、防回歸)。
     { const g = readJson(resolve(outDir, "Questionnaire-ltcs-gds15.json")); const mutated = { ...g, item: g.item.map((it: any, i: number) => i === 0 ? { ...it, type: "integer" } : it) };
       log(allDisplay(mutated.item) === false, "B3 mutation: 公開量表 item 改回 integer → 全 display 檢查被擋(鎖 Major-2、防回歸)"); }
+    // 護欄1 硬掃(QF-08、B3-4 Codex Critical/Major)：臨床判讀切點數字不得出現在**任何自由文字**(sourceNote / description / item text，含巢狀 item)。
+    // 比較運算子接數字＝切點樣式；半形 ≥7/<2 與全形 ≥７/＞５ 皆擋；結構性值域用 en-dash 範圍「0–10」無運算子、不命中。
+    // 殘留(Codex R2 標、非阻擋)：中文數字詞「大於七分」等自然語言切點不在正則涵蓋，列 L4 殘留；本專案自由文字由生成器產、不含該型，風險低。
+    const CUTOFF_RE = /[≥≤≧≦<>＜＞]=?\s*[0-9０-９]/;
+    const scanText = (s: any): boolean => typeof s === "string" && CUTOFF_RE.test(s);
+    // 遞迴收集 item(含巢狀 item.item)的 text，防巢狀繞過。
+    const itemTexts = (arr: any[]): string[] => (arr ?? []).flatMap((it: any) => [it?.text, ...(Array.isArray(it?.item) ? itemTexts(it.item) : [])]);
+    let noCutoffOk = true; const cutoffHits: string[] = [];
+    for (const s of vd.scales) {
+      if (scanText(s.sourceNote)) { noCutoffOk = false; cutoffHits.push(`${s.code}.sourceNote`); }
+      const q = readJson(resolve(outDir, `Questionnaire-ltcs-${s.code}.json`));
+      if (scanText(q.description)) { noCutoffOk = false; cutoffHits.push(`${s.code}.description`); }
+      for (const t of itemTexts(q.item)) if (scanText(t)) { noCutoffOk = false; cutoffHits.push(`${s.code}.item.text(遞迴)`); }
+    }
+    log(noCutoffOk, "B3 護欄1 硬掃：全量表 sourceNote/description/item text(遞迴) 無臨床切點數字(半/全形 ≥N/≤N 等)", cutoffHits.length ? `命中:${cutoffHits.join(",")}` : "clean");
+    // mutation：注入半形 ≥7、全形 ≥７、巢狀 item 切點 → 皆命中；結構性範圍「0–10」不誤判。
+    log(scanText("嚴重度 ≥7 為重度") === true && scanText("全形 ≥７ 分") === true && scanText("結構性總分 0–10") === false, "B3 mutation: 注入半形≥7/全形≥７→命中、結構範圍 0–10 不誤判");
+    log(itemTexts([{ text: "a", item: [{ text: "巢狀 ≥7 切點" }] }]).some(scanText) === true, "B3 mutation: 巢狀 item.text 的切點 → 遞迴硬掃命中(防巢狀繞過)");
     // 具名公開量表結構性值域抽驗(已發表事實)：iadl 0–8/8、spmsq 0–10/10、ad8 0–8/8、gds15 0–15/15。
     const by: Record<string, any> = {}; for (const s of vd.scales) by[s.code] = s;
     const named = (c: string, mn: number, mx: number, n: number) => by[c] && by[c].scoreRange?.min === mn && by[c].scoreRange?.max === mx && by[c].itemCount === n && by[c].valueType === "int";
-    log(named("iadl", 0, 8, 8) && named("spmsq", 0, 10, 10) && named("ad8", 0, 8, 8) && named("gds15", 0, 15, 15), "B3 公開量表結構性值域抽驗：iadl0–8/8、spmsq0–10/10、ad8 0–8/8、gds15 0–15/15");
+    log(named("iadl", 0, 8, 8) && named("spmsq", 0, 10, 10) && named("ad8", 0, 8, 8) && named("gds15", 0, 15, 15) && named("eat10", 0, 40, 10) && named("pain", 0, 10, 1), "B3 公開量表結構性值域抽驗：iadl0–8/8、spmsq0–10/10、ad8 0–8/8、gds15 0–15/15、eat10 0–40/10、pain 0–10/1");
     // 精確集合鎖定(防刪/漏量表假綠)：目前已出批次 B3-1(6)+B3-2(8)=14 的 code 精確集合。
-    const EXPECTED_B3_CODES = ["adl", "iadl", "frailty", "physical-fitness", "rehab", "wheelchair", "spmsq", "ad8", "ad8-early", "gds15", "bsrs", "bsrs-emotion", "cmai", "emotion-problem", "fall-screen", "fall-risk", "pressure-injury-risk", "restraint", "medication-safety", "urinary-catheter-removal"];
+    const EXPECTED_B3_CODES = ["adl", "iadl", "frailty", "physical-fitness", "rehab", "wheelchair", "spmsq", "ad8", "ad8-early", "gds15", "bsrs", "bsrs-emotion", "cmai", "emotion-problem", "fall-screen", "fall-risk", "pressure-injury-risk", "restraint", "medication-safety", "urinary-catheter-removal", "pain", "eat10", "incontinence", "swallow-function", "oral-health", "wound"];
     const exactSet = (codes: string[]): boolean => codes.length === EXPECTED_B3_CODES.length && EXPECTED_B3_CODES.every((c) => codes.includes(c)) && codes.every((c) => EXPECTED_B3_CODES.includes(c));
     const actualCodes = vd.scales.map((s: any) => s.code);
-    log(exactSet(actualCodes), `B3 值域表 code 精確集合=${EXPECTED_B3_CODES.length}(B3-1 6+B3-2 8+B3-3 6)`, `actual=${actualCodes.length}`);
+    log(exactSet(actualCodes), `B3 值域表 code 精確集合=${EXPECTED_B3_CODES.length}(B3-1 6+B3-2 8+B3-3 6+B3-4 6)`, `actual=${actualCodes.length}`);
     // mutation：刪任一 code → 精確集合檢查必失敗(證明非動態長度假綠)。
     log(exactSet(actualCodes.filter((c: string) => c !== "emotion-problem")) === false, "B3 mutation: 刪 emotion-problem → 精確集合檢查被擋(非動態長度假綠)");
     log(exactSet([...actualCodes, "bogus-extra"]) === false, "B3 mutation: 多出 bogus code → 精確集合檢查被擋"); }
