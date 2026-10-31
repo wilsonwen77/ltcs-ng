@@ -392,6 +392,7 @@ export class AppointmentController {
       const meta = clone.meta as Record<string, unknown>;
       delete meta.versionId;
       delete meta.lastUpdated;
+      delete meta.source; // 🔴 真 HAPI 自動加 meta.source（伺服器生成、與 id/versionId/lastUpdated 同類）；不 strip 會誤判 material mismatch→403（integration.hapi 實證 LTCS-AUTHZ-014）
     }
     return this.canonicalize(clone);
   }

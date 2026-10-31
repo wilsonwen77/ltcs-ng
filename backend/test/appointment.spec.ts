@@ -200,6 +200,29 @@ describe('Appointment（排班／服務預約）endpoint', () => {
     await pApp.close();
   });
 
+  it('真 HAPI 相容（回歸 LTCS-AUTHZ-014）：下游讀回自動加 meta.source → 仍 201（strip 伺服器生成欄位、不誤判 material mismatch）', async () => {
+    class MetaSourceStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        if (rt === 'Appointment') {
+          const copy = JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
+          copy.meta = { ...(copy.meta as Record<string, unknown> ?? {}), source: '#hapi-generated-abc', versionId: '1', lastUpdated: new Date().toISOString() };
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new MetaSourceStore(false, [...SEED, patA2]);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const sApp = mr.createNestApplication();
+    await sApp.init();
+    const r = await request(sApp.getHttpServer()).post('/appointments')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'ap-metasrc' }).send(body());
+    expect(r.status).toBe(201); // meta.source 被 strip → materialEqual 通過，非假 403
+    await sApp.close();
+  });
+
   it('落地完整性：下游竄改 start 卻保留指紋 → 拒（403）', async () => {
     class StartTamperStore extends FakeFhirStore {
       async read(p: string, rt: string, id: string): Promise<FhirResource> {
