@@ -231,16 +231,25 @@ export class AppointmentController {
     input: { patientId: string; practitionerId: string; start: string; end: string; idempotencyKey: string },
   ): Promise<void> {
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    const bundle = await this.fhir.searchAll(ctx.tenant, 'Appointment', {
-      status: APPOINTMENT_ACTIVE_STATUSES.join(','),
-      [sec.key]: sec.value,
-    });
-    const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    // 🔴 改用 actor 查詢（integration.hapi 實證：真 HAPI 下 `status` 三值逗號 OR ＋ _security 分區組合
+    //   回空＝情況 A，衝突漏偵測→201）。by-patient 已證 `actor`+_security 可靠。分兩次單值查
+    //   （照服員、住民，避免逗號 OR），合併去重；「生效狀態」改在程式層過濾（Fake 與真 HAPI 一致）。
+    const relevant = new Map<string, FhirResource>();
+    for (const actor of [`Practitioner/${input.practitionerId}`, `Patient/${input.patientId}`]) {
+      const bundle = await this.fhir.searchAll(ctx.tenant, 'Appointment', { actor, [sec.key]: sec.value });
+      const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+      for (const entry of this.entriesOf(authorizedBundle)) {
+        const r = entry.resource as FhirResource | undefined;
+        if (r && r.resourceType === 'Appointment' && typeof r.id === 'string') relevant.set(r.id, r);
+      }
+    }
     const newStart = Date.parse(input.start);
     const newEnd = Date.parse(input.end);
-    for (const entry of this.entriesOf(authorizedBundle)) {
-      const r = entry.resource as FhirResource | undefined;
-      if (!r || r.resourceType !== 'Appointment' || !this.isLtcsAppointment(r)) continue;
+    for (const r of relevant.values()) {
+      if (!this.isLtcsAppointment(r)) continue;
+      // 生效狀態才佔時段（cancelled/noshow 不算）；程式層過濾取代原 status 查詢參數。
+      const st = (r as { status?: unknown }).status;
+      if (typeof st !== 'string' || !(APPOINTMENT_ACTIVE_STATUSES as readonly string[]).includes(st)) continue;
       // 排除本冪等鍵自身（重放不應與自己衝突）。
       if (this.hasIdempotencyKey(r, input.idempotencyKey)) continue;
       const exStart = Date.parse(String((r as { start?: unknown }).start ?? ''));
