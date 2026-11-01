@@ -75,9 +75,11 @@ export async function createServiceRecord(input: ServiceRecordInput): Promise<Pr
 }
 
 /** 列個案服務紀錄。失敗一律丟。 */
-export async function listServiceRecords(patientId: string): Promise<ProcedureResource[]> {
+export async function listServiceRecords(patientId: string, activity?: ServiceActivity): Promise<ProcedureResource[]> {
   if (!isOpaquePatientId(patientId)) throw new Error('service-record: 個案識別碼無效');
-  const res = await fetch(`${API_BASE}/service-records/active?patientId=${encodeURIComponent(patientId)}`, {
+  const params = new URLSearchParams({ patientId });
+  if (activity) params.set('activity', activity);
+  const res = await fetch(`${API_BASE}/service-records/active?${params.toString()}`, {
     method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
   });
   const body = (await responseJson(res, 'GET')) as { entries?: unknown };

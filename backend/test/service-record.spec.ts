@@ -119,6 +119,22 @@ describe('ServiceRecord（服務紀錄）endpoint', () => {
     expect(r.body.entries[0].resourceType).toBe('Procedure');
   });
 
+  it('列表可依活動白名單過濾，且未知活動硬擋', async () => {
+    await submit(body({ activity: 'feeding' }), 'filter-1');
+    await submit(body({ activity: 'bathing' }), 'filter-2');
+    const filtered = await list('pat-A1');
+    expect(filtered.body.total).toBe(2);
+    const onlyFeeding = await request(app.getHttpServer())
+      .get('/service-records/active?patientId=pat-A1&activity=feeding')
+      .set({ Authorization: `Bearer ${token()}` });
+    expect(onlyFeeding.status).toBe(200);
+    expect(onlyFeeding.body.total).toBe(1);
+    expect(onlyFeeding.body.entries[0].code.coding[0].code).toBe('feeding');
+    expect((await request(app.getHttpServer())
+      .get('/service-records/active?patientId=pat-A1&activity=unknown-activity')
+      .set({ Authorization: `Bearer ${token()}` })).status).toBe(400);
+  });
+
   it('deny：列表缺 Procedure.r → 403；非法 patientId → 400', async () => {
     expect((await list('pat-A1', 'user/Patient.r')).status).toBe(403);
     expect((await list('../pat-A1')).status).toBe(400);

@@ -116,12 +116,14 @@ export class ServiceRecordController {
   async listActive(
     @Req() req: Request,
     @Query('patientId') patientIdRaw: unknown,
+    @Query('activity') activityRaw: unknown,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ patientId: string; total: number; entries: FhirResource[] }> {
     const ctx = this.ctx(req);
     this.requireScope(ctx, 'Patient', 'r');
     this.requireScope(ctx, 'Procedure', 'r');
     const patientId = this.patientId(patientIdRaw);
+    const activity = activityRaw === undefined || activityRaw === '' ? undefined : this.activity(activityRaw);
 
     if (hasPatientScope(ctx.scopes)) {
       if (!ctx.patient) {
@@ -145,6 +147,7 @@ export class ServiceRecordController {
     const bundle = await this.fhir.search(ctx.tenant, 'Procedure', {
       subject: `Patient/${patientId}`,
       status: 'completed',
+      ...(activity ? { code: `${SERVICE_ACTIVITY_SYSTEM}|${activity}` } : {}),
       [sec.key]: sec.value,
       _sort: '-_lastUpdated',
     });
@@ -154,10 +157,15 @@ export class ServiceRecordController {
     }
     const entries: FhirResource[] = [];
     for (const entry of this.entriesOf(authorizedBundle)) {
-      const r = entry.resource as (FhirResource & { status?: unknown; subject?: { reference?: unknown } }) | undefined;
+      const r = entry.resource as (FhirResource & {
+        status?: unknown;
+        subject?: { reference?: unknown };
+        code?: { coding?: Array<{ system?: unknown; code?: unknown }> };
+      }) | undefined;
       if (!r || r.resourceType !== 'Procedure') continue;
       if (r.status !== 'completed') continue;
       if (r.subject?.reference !== `Patient/${patientId}`) continue;
+      if (activity && !r.code?.coding?.some((c: { system?: unknown; code?: unknown }) => c.system === SERVICE_ACTIVITY_SYSTEM && c.code === activity)) continue;
       entries.push(r);
     }
     res.status(200);

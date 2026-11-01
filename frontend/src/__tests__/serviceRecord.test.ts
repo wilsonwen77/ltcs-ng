@@ -44,4 +44,11 @@ describe('serviceRecord api', () => {
     expect(fetchSpy.mock.calls[0][0]).toMatch(/\/service-records\/active\?patientId=pat-1$/);
     expect(activityOf(rows[0])).toBe('feeding');
   });
+
+  it('listServiceRecords：可帶活動過濾參數', async () => {
+    const fetchSpy = vi.fn().mockResolvedValueOnce(jsonResponse({ total: 1, entries: [procedure('pr-3')] }, 200));
+    vi.stubGlobal('fetch', fetchSpy);
+    await listServiceRecords('pat-1', 'bathing');
+    expect(fetchSpy.mock.calls[0][0]).toMatch(/patientId=pat-1&activity=bathing$/);
+  });
 });

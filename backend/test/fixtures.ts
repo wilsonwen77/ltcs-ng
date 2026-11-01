@@ -310,7 +310,7 @@ export class FakeFhirStore implements IFhirClient {
     );
   }
 
-  /** 一般查詢過濾：identifier=system|value、status=x (供 Flag 等測試)。 */
+  /** 一般查詢過濾：identifier/status/code=system|value (供領域列表測試)。 */
   private applyQueryFilters(items: FhirResource[], query?: FhirQuery): FhirResource[] {
     if (!query) return items;
     let out = items;
@@ -328,6 +328,14 @@ export class FakeFhirStore implements IFhirClient {
       // FHIR 逗號語意＝OR（如 status=final,amended,corrected）；對齊 HAPI，非精確字串比對。
       const allowed = statusRaw.split(',').map((s) => s.trim()).filter((s) => s !== '');
       out = out.filter((r) => allowed.includes((r as { status?: string }).status ?? ''));
+    }
+    const codeRaw = Array.isArray(query.code) ? query.code[0] : query.code;
+    if (codeRaw) {
+      const [system, code] = codeRaw.split('|');
+      out = out.filter((r) =>
+        (((r as { code?: { coding?: Array<{ system?: string; code?: string }> } }).code?.coding) ?? [])
+          .some((coding) => coding.system === system && coding.code === code),
+      );
     }
     return out;
   }
