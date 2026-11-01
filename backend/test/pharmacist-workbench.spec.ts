@@ -97,6 +97,20 @@ describe('Pharmacist workbench CSV preview', () => {
     expect(invalid.status).toBe(400);
   });
 
+  it('accepts only sanitized OCR status and keeps FHIR blocked until review', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/pharmacy-workbench/intake/ocr-status')
+      .set('Authorization', `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/MedicationRequest.r' } })}`)
+      .send({ jobId: 'job-1', state: 'needs-review', sourceHandle: 'a'.repeat(64), textHandle: 'b'.repeat(64), reviewRequired: true, text: '敏感原文不應出現' });
+    expect(response.status).toBe(400);
+    const accepted = await request(app.getHttpServer())
+      .post('/pharmacy-workbench/intake/ocr-status')
+      .set('Authorization', `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/MedicationRequest.r' } })}`)
+      .send({ jobId: 'job-1', state: 'needs-review', sourceHandle: 'a'.repeat(64), textHandle: 'b'.repeat(64), reviewRequired: true });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.fhirWrite).toBe('blocked-until-pharmacist-confirmation');
+  });
+
   it('denies patient-level tokens because CSV is institution scoped', async () => {
     const response = await request(app.getHttpServer())
       .post('/pharmacy-workbench/csv/preview')
