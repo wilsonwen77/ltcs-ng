@@ -81,8 +81,16 @@ async function hapiWritable(app: INestApplication): Promise<boolean> {
       .post('/fhir/Patient')
       .set({ Authorization: `Bearer ${tok}` })
       .send({ resourceType: 'Patient' });
+    if (r.status !== 200 && r.status !== 201) {
+      // Keep the gate fail-closed, but retain the concrete upstream/BFF status so
+      // an unavailable outbound credential is distinguishable from a bad test URL.
+      // eslint-disable-next-line no-console
+      console.warn(`[FAIL-pending] HAPI write probe HTTP ${r.status}: ${JSON.stringify(r.body).slice(0, 300)}`);
+    }
     return r.status === 200 || r.status === 201;
-  } catch {
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.warn(`[FAIL-pending] HAPI write probe error: ${(error as Error).message}`);
     return false;
   }
 }
