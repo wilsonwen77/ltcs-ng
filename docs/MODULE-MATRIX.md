@@ -116,6 +116,7 @@
 - **`facility-service-type` enum＝獨立資料軸**：`home`(居家式)／`community`(社區式)／`residential`(住宿式)／`comprehensive`(綜合式)。
 - 牽動下游：評鑑計分邏輯（分別計分）、適用給付碼（居家喘息 GA09／日照 GA03-04／機構 GA05）、人員配置檢核、額度扣抵。
 - **綜合式＝同機構 ≥2 類型**，須能分別計分。🟢 enum 軸可立即凍結子批（純結構、無金流）。
+- 🟢 後端已接 Organization `serviceTypes`：基礎類型至少一個且不得重複；兩種以上自動寫入 `comprehensive` 標記；非法／空陣列 fail-closed 400。專屬 organization 測試 8/8。尚未把此軸接到評鑑配分、給付碼、人員配置或額度計算。
 
 ### 1.5b 人員六類更正（缺口 1｜Batch 1 人員列；非紅線白名單＋記錄骨架）
 - **更正**：長照人員辦法 L0070045（**115/3/17**）＝**六類**，現行 `personnel.contract.ts` 白名單只 4 類＝過時（註解「官方4類」事實錯誤）。

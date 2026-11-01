@@ -16,10 +16,18 @@ export const ORGANIZATION_PROFILE =
 export const ORGANIZATION_IDEMPOTENCY_SYSTEM =
   'https://ltcs-ng.tw/fhir/organization-idempotency';
 
+/** v2.4 機構服務類型資料軸；comprehensive 由兩個以上基礎類型推導。 */
+export const FACILITY_SERVICE_TYPES = ['home', 'community', 'residential', 'comprehensive'] as const;
+export type FacilityServiceType = (typeof FACILITY_SERVICE_TYPES)[number];
+export const FACILITY_SERVICE_TYPE_EXTENSION =
+  'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type';
+
 /** POST body（便利欄位；伺服器映射為 FHIR Organization）。 */
 export interface SubmitOrganizationBody {
   /** 機構名稱（必填；非個資，照原樣保存）。 */
   name?: unknown;
   /** 上層機構 Organization id（選填；用於機構分支/科室 partOf）。須為本租戶既有 Organization。 */
   partOfId?: unknown;
+  /** v2.4 基礎服務類型；兩種以上會另加 comprehensive 標記。 */
+  serviceTypes?: unknown;
 }

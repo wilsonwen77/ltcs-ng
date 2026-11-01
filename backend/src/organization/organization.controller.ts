@@ -21,6 +21,9 @@ import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service
 import {
   ORGANIZATION_IDEMPOTENCY_SYSTEM,
   ORGANIZATION_PROFILE,
+  FACILITY_SERVICE_TYPES,
+  FACILITY_SERVICE_TYPE_EXTENSION,
+  FacilityServiceType,
   SubmitOrganizationBody,
 } from './organization.contract';
 
@@ -52,6 +55,7 @@ export class OrganizationController {
     const idempotencyKey = this.idempotencyKey(idemHeader);
     const name = this.name(body?.name);
     const partOfId = this.optionalId(body?.partOfId, 'partOfId');
+    const serviceTypes = this.serviceTypes(body?.serviceTypes);
 
     // partOf（若有）須為本租戶既有 Organization（防 dangling／跨租戶）。
     if (partOfId) {
@@ -69,6 +73,9 @@ export class OrganizationController {
       active: true,
       name,
       ...(partOfId ? { partOf: { reference: `Organization/${partOfId}` } } : {}),
+      ...(serviceTypes ? {
+        extension: serviceTypes.map((code) => ({ url: FACILITY_SERVICE_TYPE_EXTENSION, valueCode: code })),
+      } : {}),
     } as FhirResource;
     const prepared = this.writePipeline.prepare(ctx, resource);
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
@@ -152,6 +159,19 @@ export class OrganizationController {
     const id = typeof value === 'string' ? value.trim() : '';
     if (!/^[A-Za-z0-9\-.]{1,64}$/.test(id) || id === '.' || id === '..') throw new BadRequestException(`invalid ${label}`);
     return id;
+  }
+
+  private serviceTypes(value: unknown): FacilityServiceType[] | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (!Array.isArray(value) || value.length === 0) throw new BadRequestException('serviceTypes must be a non-empty array');
+    const base = value.map((item) => {
+      if (typeof item !== 'string' || !(FACILITY_SERVICE_TYPES as readonly string[]).includes(item) || item === 'comprehensive') {
+        throw new BadRequestException('invalid facility service type');
+      }
+      return item as FacilityServiceType;
+    });
+    if (new Set(base).size !== base.length) throw new BadRequestException('serviceTypes must not contain duplicates');
+    return base.length >= 2 ? [...base, 'comprehensive'] : base;
   }
 
   private assertReadback(resource: FhirResource, idempotencyKey: string): void {

@@ -41,6 +41,25 @@ describe('Organization（機構）endpoint', () => {
     expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
 
+  it('v2.4：服務類型 enum 落地；綜合式至少要兩種', async () => {
+    const home = await submit(body({ serviceTypes: ['home'] }), 'o-type-home');
+    expect(home.status).toBe(201);
+    expect(home.body.resource.extension).toContainEqual(expect.objectContaining({
+      url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type', valueCode: 'home',
+    }));
+    const comprehensive = await submit(body({ serviceTypes: ['home', 'community'] }), 'o-type-comprehensive');
+    expect(comprehensive.status).toBe(201);
+    expect(comprehensive.body.resource.extension.filter((x: { url?: string }) =>
+      x.url === 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type')).toHaveLength(3);
+  });
+
+  it('v2.4：服務類型只接受白名單、不可空陣列或重複；comprehensive 不可只有一種', async () => {
+    expect((await submit(body({ serviceTypes: [] }), 'o-type-empty')).status).toBe(400);
+    expect((await submit(body({ serviceTypes: ['home', 'home'] }), 'o-type-dup')).status).toBe(400);
+    expect((await submit(body({ serviceTypes: ['comprehensive'] }), 'o-type-one')).status).toBe(400);
+    expect((await submit(body({ serviceTypes: ['home', 'invalid'] }), 'o-type-bad')).status).toBe(400);
+  });
+
   it('partOf：指向本租戶既有機構 → 201；指向不存在 → 400', async () => {
     const parent = await submit(body(), 'o-parent');
     const child = await submit(body({ name: '附設日照', partOfId: parent.body.resource.id }), 'o-child');

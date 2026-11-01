@@ -18,7 +18,7 @@
 
 | 使用者角色／工作情境 | UI 入口 | 後端 domain／代表 API | FHIR 資源 | 相依批次 | 目前狀態／證據 |
 |---|---|---|---|---|---|
-| 機構管理者／登入與租戶 | `/login`、`/dashboard`、`/personnel`、`/org-roles` | `auth`、`tenant`、`organization`、`personnel`、`practitioner-role` | Practitioner、PractitionerRole、Organization | B0–B1 | 人員頁已同步六類並顯示 lifecycle 狀態；後端生命週期端點已接，正式 Keycloak scope 待驗 |
+| 機構管理者／登入與租戶 | `/login`、`/dashboard`、`/personnel`、`/org-roles` | `auth`、`tenant`、`organization`、`personnel`、`practitioner-role` | Practitioner、PractitionerRole、Organization | B0–B1 | 人員頁已同步六類並顯示 lifecycle 狀態；Organization 已接服務類型 enum；正式 Keycloak scope 待驗 |
 | 照護人員／個案主檔 | `/cases`、`/cases/:id`、`/intake` | `intake`、`fhir`、`dashboard` | Patient、RelatedPerson、EpisodeOfCare | B1–B2 | 已有前端與 API；需持續驗跨租戶／病人界線 |
 | 照護人員／評估與照護計畫 | `/cases/:id/assess`、`/assessment-results`、`/careplan`、`/careplan-view` | `assessment`、`careplan` | Questionnaire、QuestionnaireResponse、Observation、CarePlan、Goal、Task | B3–B4 | canonical 34/34 已登記；28 項題目／臨床門檻仍是 residual |
 | 排班／調度人員 | `/cases/:id/schedule`、`/appointment-board`、`/transport-board` | `appointment`、`appointment-stats`、`transport` | Schedule、Slot、Appointment、Encounter、Location | B5 | 預約衝突已改原子鎖票法；需新鮮整合驗收 |
