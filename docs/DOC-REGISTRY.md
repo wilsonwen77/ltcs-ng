@@ -147,3 +147,5 @@
 補錄（2026-11-01）：`MEDICATION-BATCH6-OCR-REVIEW-ENVELOPE-20261101` — OCR worker 對外交接改用最小 `needs-review` envelope，只含 opaque handles 與摘要，不含 OCR 原文／欄位；`reviewRequired=false` 與非法 handle 皆拒絕。commit `40c00f1`；OCR 定點 28 passed／2 skipped、typecheck 通過。
 
 補錄（2026-11-01）：`TEN-MODULE-WAVE-PLAN-20261101` — 十模組施工波次計畫已建立於 `docs/superpowers/plans/2026-11-01-ten-module-wave-plan.md`；每模組獨立閉環、測試、commit、登記，並排除金流／申報／薪資／法定通報紅線。
+
+補錄（2026-11-01）：`MEDICATION-BATCH6-PHARMACIST-CONFIRM-20261101` — CSV 預覽列新增藥師人工確認；正式藥品主檔查詢成功後才呼叫既有 MedicationStatement command，並以 Patient／server id／active／NHI code readback 驗證後回報成功。commit `32cc347`；前端定點 7/7、typecheck、production build 通過。
