@@ -52,13 +52,13 @@
 | 批次 | 範圍 | 地圖判定 | 主要未閉合項 |
 |---|---|---|---|
 | B0 | FHIR IG、租戶隔離、SMART | 🟡 | 官方 validator、正式 Keycloak scope |
-| B1–B2 | 機構、人員、個案、床位 | 🟡 | 法規角色模型、真 HAPI／跨租戶證據 |
+| B1–B2 | 機構、人員、個案、床位 | 🟢 部分真 HAPI 已驗證 | 法規角色模型、其餘未選取矩陣 |
 | B3 | 34 個評估 canonical | 🟢 結構完成／🟡 臨床未完成 | 28 個官方題項與臨床門檻、官方 L2 |
-| B4 | CarePlan／Goal／Task | 🟡 | 評估到計畫完整串接驗收 |
-| B5 | 排班、交通、交班、安全看板 | 🟡 | 全域批次測試與權限整合 |
-| B6 | 服務、用藥、日常照護 | 🟡 | 真 HAPI、電子簽核、掃碼、OCR 正式邊界 |
+| B4 | CarePlan／Goal／Task | 🟢 部分真 HAPI 已驗證 | 評估到計畫完整串接、其餘矩陣 |
+| B5 | 排班、交通、交班、安全看板 | 🟢 部分真 HAPI 已驗證 | 其餘批次與正式權限整合 |
+| B6 | 服務、用藥、日常照護 | 🟢 部分真 HAPI 已驗證 | 電子簽核、掃碼、OCR 正式部署邊界 |
 | B7–B8 | 金流、申報、薪資、通報 | 🔴 | Wilson 紅線、官方碼表、外部介接，禁止自行完成 |
-| B9 | 統計、報表、評鑑 | 🟡 | 指標定義、跨模組新鮮驗證 |
+| B9 | 統計、報表、評鑑 | 🟢 MeasureReport 真 HAPI 案例已驗證 | 28 個官方評估題項、官方 L2、其餘矩陣 |
 
 ## 6. 法規與人員分類差距
 
@@ -82,9 +82,9 @@
 | 規格來源 | `SPEC-BASELINE.md`、`MODULE-MATRIX.md`、各 SPEC；本檔只做交叉索引 |
 | 進度來源 | `docs/PROGRESS.md`；目前文件日期落後於最新 Git 提交，需更新 |
 | 測試 | 各 domain Jest／frontend Vitest；本檔不把單元綠燈宣稱為正式整合完成 |
-| 真 HAPI | 部分模組已有證據，藥品與完整批次仍待重跑 |
-| OCR 隱私 | 已有 queue／worker 邊界修補；本地來源 producer、artifact key／volume、Redis 保留策略仍待正式證據 |
-| 最終交付 | 尚未形成乾淨工作樹、明確 delivery commit、manifest 與 final gate |
+| 真 HAPI | `backend/test/integration.hapi.spec.ts`：39 passed／1 skipped；skipped 為 Gate6 `$export` 紅線 |
+| OCR 隱私 | `infra/ocr-worker/test/redis-no-phi.integration.test.ts` 真 Redis 1 passed；正式金鑰／volume／部署仍待 |
+| 最終交付 | 工作樹乾淨；仍缺 delivery manifest、QF final gate 與正式部署收據 |
 | Owner | 控制中樞負責地圖與登記；各 lane 對其模組提供測試／整合收據；Wilson 負責 L 級紅線與法規裁決 |
 
 ## 8. 維護規則
