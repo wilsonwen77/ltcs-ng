@@ -7,7 +7,7 @@
   "title": "LTCS-NG 用藥史",
   "status": "draft",
   "experimental": true,
-  "date": "2026-10-27",
+  "date": "2026-10-31",
   "publisher": "LTCS-NG (vendor custom PoC)",
   "fhirVersion": "4.0.1",
   "kind": "resource",
