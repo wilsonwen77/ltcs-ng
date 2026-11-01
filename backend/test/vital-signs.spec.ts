@@ -91,6 +91,19 @@ describe('VitalSigns（生理量測）endpoint', () => {
     }
   });
 
+  it('分類防重複：專屬 glucose Observation 不得混入 vital-signs 清單', async () => {
+    const glucose = await request(app.getHttpServer())
+      .post('/glucoses')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'g-dup-1' })
+      .send({ patientId: 'pat-A1', valueMgdl: 110, timing: 'fasting' });
+    expect(glucose.status).toBe(201);
+
+    const r = await list();
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(0);
+    expect(r.body.entries).toEqual([]);
+  });
+
   it('deny：列表缺 Observation.r → 403', async () => {
     expect((await list('pat-A1', 'user/Patient.r user/Encounter.r')).status).toBe(403);
   });

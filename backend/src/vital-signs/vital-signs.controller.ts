@@ -164,8 +164,16 @@ export class VitalSignsController {
 
   private isVitalSign(resource: FhirResource): boolean {
     const cats = (resource as { category?: Array<{ coding?: Array<{ system?: unknown; code?: unknown }> }> }).category;
-    return Array.isArray(cats) && cats.some((c) =>
+    const hasVitalCategory = Array.isArray(cats) && cats.some((c) =>
       c.coding?.some((x) => x.system === OBSERVATION_CATEGORY_SYSTEM && x.code === VITAL_SIGNS_CATEGORY));
+    if (!hasVitalCategory) return false;
+
+    // category 只表示「生理量測」大類，不能單獨辨識專屬 Observation。
+    // glucose 也使用 vital-signs category，但以自有 CodeSystem/code 表示，避免重複出現在本清單。
+    const codings = (resource as { code?: { coding?: Array<{ system?: unknown; code?: unknown }> } }).code?.coding;
+    return Array.isArray(codings) && codings.some((x) =>
+      x.system === LOINC_SYSTEM
+      && Object.values(VITAL_TYPES).some((definition) => definition.loinc === x.code));
   }
 
   private entriesOf(bundle: FhirResource): Array<{ resource?: FhirResource }> {

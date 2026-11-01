@@ -75,11 +75,11 @@
 | 開藥／用藥護理 | MedicationRequest | Patient、官方藥品主檔、Practitioner | **長照開藥分兩層**（見 research/MEDICATION-ORDERING-LTC）：**Tier1 用藥護理**（護理/藥師開指示藥/常備藥，非醫師處方；🟢 後端+前端已建，careType=nursing/pharmacist-care）；**Tier2 醫師 HCA 簽章處方**（保留，需電子簽核+醫事卡，L 級紅線，未做）。目前無診所系統介接 | M（Tier1）／L（Tier2 簽章） |
 | eMAR 實際給藥 | MedicationAdministration | MedicationRequest、Patient、Practitioner | 留下何時、誰、實際給了什麼。🟢 後端核心已建（medication-administration：綁醫囑＋伺服器驗五對之「對人+對藥」不符即擋＋not-done 必附原因，jest 7/7）。增強待批：掃碼五對、電子簽核（臨床簽章未開發）、管制藥交班盤點 | L（用藥安全） |
 
-> 📋 補錄 4 模組（已 commit+自測、稽核前未進規格表；**🟠 待模組驗收審查＝此批從未經非作者審**。依據 PROGRESS 04:02 (11/1)＋DOC-REGISTRY §通知 AUDIT-UNRECORDED-MODULES-20261101）。皆 Observation 專屬碼、M 級、含冪等+病人隔離+白名單硬擋、唯讀無金流：
-> - 🟠 **排泄照護紀錄（elimination）**：Observation 專屬碼 `elimination-record`；種類＋性狀（Bristol 精神）＋continent/incontinent 白名單；jest 9。待非作者驗收審。
-> - 🟠 **水分攝取（fluid-intake）**：Observation `fluid-intake-record`；valueQuantity mL（UCUM）＋攝取途徑白名單；jest 8。待非作者驗收審。
-> - 🟠 **血糖監測（glucose）**：Observation `glucose-record`；valueQuantity mg/dL＋量測時機白名單；jest 8。待非作者驗收審。（與 Batch6 vital-signs 之血糖欄位關係＝專屬碼區隔，接審時釐清）
-> - 🟠 **翻身擺位/壓瘡預防（reposition）**：Observation `reposition-record`；姿勢＋壓點皮膚檢查白名單；jest 8。壓瘡預防核心紀錄。待非作者驗收審。
+> 📋 補錄 4 模組（已 commit+自測；2026-11-01 Codex 非作者複驗通過）。皆 Observation 專屬碼、M 級、含冪等+病人隔離+白名單硬擋、唯讀無金流：
+> - 🟢 **排泄照護紀錄（elimination）**：Observation 專屬碼 `elimination-record`；種類＋性狀（Bristol 精神）＋continent/incontinent 白名單；jest 9。全量測試通過。
+> - 🟢 **水分攝取（fluid-intake）**：Observation `fluid-intake-record`；valueQuantity mL（UCUM）＋攝取途徑白名單；jest 8。全量測試通過。
+> - 🟢 **血糖監測（glucose）**：Observation `glucose-record`；valueQuantity mg/dL＋量測時機白名單；jest 8；另修正不得混入 vital-signs 清單，新增回歸測試。全量測試通過。
+> - 🟢 **翻身擺位/壓瘡預防（reposition）**：Observation `reposition-record`；姿勢＋壓點皮膚檢查白名單；jest 8。壓瘡預防核心紀錄。全量測試通過。
 
 ### Batch 7 — 請款/申報/政府上傳（🔴 高風險）
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
@@ -101,10 +101,10 @@
 | 評鑑作業（06·19） | Measure + DocumentReference | 全部 | 評鑑指標彙整。**v2.4：四大項（經營管理/專業照護/安全環境[居家式免]/個案權益）、滿分100合格70、多服務類型分別計分任一<70整機構不合格；🟢 自評骨架可做／🟠 配分官方，見 §1.5f（接服務類型軸 §1.5a）** | M |
 | 打卡/操作記錄/疫苗統計（16） | Observation + AuditEvent | 人員 | 打卡留痕、稽核軌跡 | S |
 
-> 📋 補錄 3 統計/儀表板模組（已 commit+自測、稽核前未進規格表；**🟠 待模組驗收審查＝此批從未經非作者審**。依據 PROGRESS 04:02 (11/1)＋DOC-REGISTRY §通知 AUDIT-UNRECORDED-MODULES-20261101）。皆唯讀、不觸金流：
-> - 🟠 **照護總覽彙總（dashboard）**：唯讀 `GET /dashboard/summary`，取 3 專屬碼近 7 日彙總；**patient 層 403**（跨住民彙整限 user/system 層）；不觸金流。待非作者驗收審。
-> - 🟠 **跌倒率月統計（fall-stats）**：唯讀、月統計、無金額（commit 3f57611）；🟠 缺專屬 spec。待非作者驗收審。跌倒率＝評鑑核心指標。
-> - 🟠 **壓瘡率月統計（wound-stats）**：唯讀、月統計、無金額（commit 3f57611）；🟠 缺專屬 spec。待非作者驗收審。壓瘡發生率＝評鑑核心指標。
+> 📋 補錄 3 統計/儀表板模組（已 commit+自測；2026-11-01 Codex 非作者複驗通過）。皆唯讀、不觸金流：
+> - 🟢 **照護總覽彙總（dashboard）**：唯讀 `GET /dashboard/summary`，取 3 專屬碼近 7 日彙總；**patient 層 403**（跨住民彙整限 user/system 層）；不觸金流。全量測試通過。
+> - 🟢 **跌倒率月統計（fall-stats）**：唯讀、月統計、無金額（commit 3f57611）；`batch9-rate-indicators.spec.ts` 覆蓋月份、patient deny、租戶隔離。全量測試通過。
+> - 🟢 **壓瘡率月統計（wound-stats）**：唯讀、月統計、無金額（commit 3f57611）；`batch9-rate-indicators.spec.ts` 覆蓋月份、patient deny、租戶隔離。全量測試通過。
 
 ## 1.5 政府規劃法定軸與缺口折入（v2.4，2026-11-01）
 
