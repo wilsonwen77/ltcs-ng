@@ -33,6 +33,10 @@ const itHapi = REQUIRE_HAPI ? it : it.skip;
 // 缺憑證時真正 it.skip(顯示 ○、非假綠)，有則真跑。
 const itB1Direct = REQUIRE_HAPI && !!process.env.KEYCLOAK_TOKEN_URL && !!process.env.FHIR_CLIENT_ID_A ? it : it.skip;
 
+// Gate5 is a live-environment matrix. Keep it explicitly skipped in ordinary
+// local runs, but make REQUIRE_HAPI=1 an active, fail-closed execution request.
+const describeHapi = REQUIRE_HAPI ? describe : describe.skip;
+
 /** 回傳是否應執行真 HAPI 斷言；需要但未起 → 丟錯讓測試 FAIL(不給假綠)。 */
 function gateHapi(up: boolean, label: string): boolean {
   if (up) return true;
@@ -658,7 +662,7 @@ describe.skip('Gate#6 真 HAPI $export 正向內容隔離 (known 限制：partit
  *   per-tenant client 憑證備妥。屆時移除 .skip 即可真跑(測試碼不用改)。
  * mock 不算活證(控制中心裁示)，故此處僅骨架 + 真 HAPI 硬性要求。
  */
-describe.skip('Gate#5 SMART 非對稱授權六矩陣 (待切換窗口真 HAPI)', () => {
+describeHapi('Gate#5 SMART 非對稱授權六矩陣 (隔離切換窗口)', () => {
   let app: INestApplication | undefined;
   let up = false;
   beforeAll(async () => {
@@ -671,6 +675,10 @@ describe.skip('Gate#5 SMART 非對稱授權六矩陣 (待切換窗口真 HAPI)',
     const m = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = m.createNestApplication();
     await app.init();
+    if (!(await hapiWritable(app))) {
+      up = false;
+      throw new Error('[FAIL] Gate#5 後端出站認證未就緒；不得以未授權 HAPI 呼叫宣稱矩陣通過');
+    }
   }, 30000);
   afterAll(async () => app?.close());
 
