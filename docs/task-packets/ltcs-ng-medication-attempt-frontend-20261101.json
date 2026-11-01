@@ -1,0 +1,19 @@
+{
+  "schemaVersion":"qf-cross-session-task-packet.v1",
+  "packetId":"ltcs-ng-medication-attempt-frontend-20261101-p1",
+  "rootTaskId":"ltcs-ng-program-continuous-20261023",
+  "taskId":"ltcs-ng-medication-attempt-frontend-20261101",
+  "parentTaskId":"ltcs-ng-program-continuous-20261023",
+  "runId":"20261101-1530-medication-attempt-frontend-p1",
+  "controller":{"id":"codex-root","rootSessionId":"codex-root-20261101","commandChannel":"codex-desktop"},
+  "sender":"codex-root","receiver":"medication-attempt-frontend","returnTo":"codex-root",
+  "project":{"projectId":"ltcs-ng","canonicalRoot":"D:/life/ltcs-ng","sourceRevision":"6c94fae","intent":{"path":".claude/intent/ACTIVE.md","sha256":"13D7F5DF989B819080CE1A14BF5F2DBC86DD07FC81E115DBB7CB0622EB7F5DC5"},"policy":{"path":"AGENTS.md","sha256":"8D986FFDE25EF731CB75269E92D7B3D4DA392A5D93910A608464AA5F6C8C2F3F"}},
+  "deliveryTarget":"integrated",
+  "goal":{"outcome":"讓藥品提交前端產生並保存單次 attempt UUID，逾時重試沿用同一鍵並送出 Idempotency-Key。","nonGoals":["不改後端 controller","不改健保碼主檔","不接雲端或申報"],"prohibitions":["不得把 sessionStorage 當安全或冪等證據","不得把病人姓名或身分資料放入鍵值","不得改其他前端模組"],"stopConditions":["後端 writer 衝突","需要改 API 路徑或進入紅線","測試無法證明 A→B→A attempt 邊界"]},
+  "assignment":{"role":"frontend medication attempt-key preparation","allowedTargets":["frontend/src/api/medicationStatement.ts","frontend/src/__tests__/medication-statement.test.tsx"],"parentAllowedTargets":["frontend/src/**"],"forbiddenTargets":["backend/**","infra/**","packages/**","prisma/**","SPEC-BASELINE.md",".claude/intent/ACTIVE.md"],"writer":"medication-attempt-frontend","integrationOwner":"codex-root","authorityRef":".claude/intent/ACTIVE.md#Exact-targets"},
+  "acceptance":[{"id":"A1","behavior":"新提交產生嚴格 UUID v4 attempt key","evidence":"targeted frontend test"},{"id":"A2","behavior":"同一次網路重試沿用同一 Idempotency-Key","evidence":"retry test captures equal headers"},{"id":"A3","behavior":"新的醫療事件產生不同 key，且不把 PII 放入鍵值","evidence":"new-attempt and source inspection tests"},{"id":"A4","behavior":"前端既有 API 測試與 typecheck/build 綠","evidence":"vitest and build output"}],
+  "state":{"completed":["後端既有端點已完成 active 同藥去重，但缺 attempt key"],"incomplete":["前端尚未產生或送出 Idempotency-Key"],"blockers":[],"dependencies":["frontend/src/api/medicationStatement.ts"],"nextAction":"receiver preflight 後 RED→GREEN"},
+  "decisions":[{"id":"D1","status":"accepted","summary":"先完成前端 attempt key，後續再由單一 backend writer 切換後端語義"}],
+  "sources":[{"id":"intent","path":".claude/intent/ACTIVE.md","sha256":"13D7F5DF989B819080CE1A14BF5F2DBC86DD07FC81E115DBB7CB0622EB7F5DC5","required":true,"access":"local"},{"id":"policy","path":"AGENTS.md","sha256":"8D986FFDE25EF731CB75269E92D7B3D4DA392A5D93910A608464AA5F6C8C2F3F","required":true,"access":"local"},{"id":"api","path":"frontend/src/api/medicationStatement.ts","sha256":"06132E903DC0441A8AA5CB950D838EE79FAB10BDCC299E41163393166B5037E5","required":true,"access":"local"},{"id":"tests","path":"frontend/src/__tests__/medication-statement.test.tsx","sha256":"22BAB324803B55662D125D3782A33BCE2D0ABC6110794E3E8A3CF2BB132A2E97","required":true,"access":"local"}],
+  "resources":{"tools":["terminal","apply_patch","vitest"],"concurrencyLimit":1,"retryLimit":2,"cancellationRoute":"codex-root followup/interrupt"}
+}
