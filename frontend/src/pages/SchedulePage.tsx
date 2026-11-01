@@ -43,7 +43,8 @@ export default function SchedulePage() {
     try {
       await submitSchedule(id!, form);
       s.reset();
-      navigate(`/cases/${encodeURIComponent(id!)}`);
+      // 排班確認後直接進床邊服務紀錄；只傳遞完成旗標，不帶個案內容或個資。
+      navigate(`/cases/${encodeURIComponent(id!)}/service-records`, { state: { scheduleCompleted: true } });
     } catch (e2) {
       setErr((e2 as Error).message || t('schedule.errGeneric'));
     } finally {

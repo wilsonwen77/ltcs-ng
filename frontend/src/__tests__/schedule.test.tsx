@@ -26,6 +26,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/cases/:id/schedule" element={<SchedulePage />} />
+        <Route path="/cases/:id/service-records" element={<div data-testid="service-records">service-records</div>} />
         <Route path="/cases/:id" element={<div data-testid="detail">detail</div>} />
         <Route path="/cases" element={<div data-testid="list">list</div>} />
       </Routes>
@@ -158,7 +159,7 @@ describe('SchedulePage 畫面/去敏/導回', () => {
     expect(screen.queryByLabelText('排班表單')).toBeNull();
     expect(screen.queryByText('王大明')).toBeNull();
   });
-  it('頁面層：填妥送出失敗(503) 不導頁；成功導回詳情', async () => {
+  it('頁面層：填妥送出失敗(503) 不導頁；成功後進入床邊服務紀錄', async () => {
     let resp: { ok: boolean; status: number; json: () => Promise<unknown> } = { ok: false, status: 503, json: async () => ({}) };
     const fetchFn = vi.fn(() => Promise.resolve(resp));
     vi.stubGlobal('fetch', fetchFn);
@@ -172,7 +173,7 @@ describe('SchedulePage 畫面/去敏/導回', () => {
     expect(screen.queryByTestId('detail')).toBeNull();
     resp = { ok: true, status: 201, json: async () => ({ created: true, scheduleId: 'sch-9' }) };
     await submit();
-    expect(await screen.findByTestId('detail')).toBeTruthy();
+    expect(await screen.findByTestId('service-records')).toBeTruthy();
   });
 });
 
