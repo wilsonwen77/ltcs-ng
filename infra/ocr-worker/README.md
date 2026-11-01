@@ -90,6 +90,17 @@ npm run build       # tsc → dist/
 | `OCR_COST_REDIS_URL` | redis://ocr-cost-redis:6379 | 成本帳本專用 redis |
 | `PHARMACIST_STATUS_URL` | （compose 內網由 `ltcsng-bff:3001` 注入） | 地端 OCR 完成後回報最小 `needs-review` status；不含原文／fields |
 
+## 藥師瀏覽器→本機 agent 接線（部署前置）
+
+前端 `VITE_OCR_LOCAL_AGENT_URL` 只應指向同一台工作站上的本機 agent（開發預設 `http://127.0.0.1:4317`）。瀏覽器以 `POST /v1/intake` 傳送原始影像／PDF 到本機 agent，並帶 `Content-Type` 與 `X-LTCS-Document-Type`；agent 必須在本機完成 `LocalSourceHandleProducer.produce()` 後，只把 opaque descriptor 入 BullMQ。BFF、Redis、Gemini 不得接收原始位元組。
+
+正式接手前置：
+
+1. 實作／部署只綁 `127.0.0.1` 的 agent listener，加入 OS/工作站認證或一次性本機 token；不得把 token 編入公開前端 bundle。
+2. 僅允許 `image/jpeg`、`image/png`、`image/webp`、`application/pdf`，大小 1–7MB；回應固定 `queued`、`externalProvider=blocked`、`fhirWrite=blocked-until-pharmacist-confirmation`。
+3. 以本機端 CORS allowlist 限定 LTCS 前端 origin，並以真機拍照／處方箋／藥袋各跑一次；失敗時前端必須維持 fail-closed。
+4. 接線完成後補 agent HTTP E2E 證據與部署 manifest；在此之前本模組只算「瀏覽器橋接已建、agent 尚未部署」。
+
 ## 殘留／下一步
 - 🟠 **真 Redis Lua 執行**（含 `ocr-cost-redis` always-fsync 的斷電耐久）待整合環境實測（本輪 mock 驗語義＋配置層保證）。
 - 🔴 Gemini 文字後處理 gateway 尚未實作；必須先完成本機 OCR、姓名/病人編號/身分證字號等欄位移除、殘留檢核與最小化文字契約，才可另案驗證。
