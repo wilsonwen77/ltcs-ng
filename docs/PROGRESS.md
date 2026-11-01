@@ -250,3 +250,5 @@
 補錄（2026-11-02）：`OCR-COMPOSE-BFF-WIRING-20261102`—`infra/docker-compose.yml` 已將 OCR worker 依賴 `ltcsng-bff`，並注入內網 `PHARMACIST_STATUS_URL=http://ltcsng-bff:3001`；`docker compose config --quiet` 通過，commit `dc7ea7c`。正式 TLS／服務認證仍待部署層設定。
 
 補錄（2026-11-02）：`FIVE-MODULE-20-STEP-REGRESSION-20261102`—本輪完成第 20 步批次收斂：隔離 Redis 7＋真 BullMQ＋HTTP BFF status handoff 9/9 通過；前端全量 53 files／522 tests、typecheck、production build 通過；backend build、lint 通過；`docker compose config --quiet` 通過。這些是新鮮回歸證據，不等同正式整批交付；仍保留裝置檔案入口、正式 Redis 5+／TLS／服務認證、五模組後端整合 receipt 與正式 QF manifest gate 等紅項。
+
+補錄（2026-11-02）：`FIVE-MODULE-FINAL-GATE-ATTEMPT-20261102`—依規範嘗試執行 `quality-check.sh`；目前 Git Bash 執行環境無法解析 `C:/Users/Administrator/.claude/scripts/quality-check.sh`，因此 final gate 未取得有效結果，不能把此步升格為通過。此項與 manifest 尚未綁定的新鮮 repositoryControl 一併列為未閉合紅項。

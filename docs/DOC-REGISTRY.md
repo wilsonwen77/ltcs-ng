@@ -191,3 +191,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-BACKEND-BUILD-FIX-20261102` — 修正 OCR registry receipt 型別造成的 TS4053，backend build/lint 與 pharmacist-workbench 8/8 通過，commit `2793bbb`。
 
 補錄（2026-11-02）：`FIVE-MODULE-20-STEP-REGRESSION-20261102` — 第 20 步批次回歸證據：Redis 7＋真 BullMQ＋HTTP BFF status handoff 9/9；前端 53／522、typecheck/build；backend build/lint；compose config 全部通過。正式整批驗收仍未結案，因裝置檔案入口、部署 Redis/TLS/認證、五模組後端整合 receipt 與 QF manifest gate 尚未閉合。
+
+補錄（2026-11-02）：`FIVE-MODULE-FINAL-GATE-ATTEMPT-20261102` — 依規範嘗試執行 executable QF final gate，但當前 Git Bash 無法解析共享腳本路徑，未產生有效 finalGate 結果；不得宣稱交付完成。
