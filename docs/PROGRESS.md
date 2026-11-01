@@ -214,3 +214,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-WAVE-BATCH-ACCEPTANCE-20261102`—Wilson 明確裁定第一波五模組必須整批完成後才對外回報，不分次結案；內部技術 commit 可保留，但不得把單一模組完成當成五模組波次完成。計畫檔已改為批次驗收閘門。
 
 補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-EVIDENCE-20261102`—新增菜單與倉儲前端閉環測試，覆蓋空清單載入與空白/負數輸入阻擋；定點 2/2、typecheck、production build、diff check 通過。commit `5ec7c7c`。此證據只提升菜單／倉儲前端可測性，第一波五模組仍未整批完成；照顧者支持與輔具登錄前端閉環及 Medication OCR durable 查詢仍是未完成項。
+
+補錄（2026-11-02）：`CAREGIVER-SUPPORT-FRONTEND-20261102`—新增照顧者支持 API、個案頁面、個案功能入口與 2 項 API 測試；支援 relatedPersonId、支持類型白名單、備註、列表與錯誤阻擋。定點 2/2、typecheck、production build、diff check 通過，commit `e77febc`。第一波仍未整批完成；Medication OCR durable 查詢與五模組整合驗收仍待施工。

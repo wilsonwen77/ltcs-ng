@@ -157,3 +157,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-WAVE-BATCH-ACCEPTANCE-20261102` — 第一波五模組改採整批交付；五模組全部完成、整合、測試與批次驗收前，不對外宣稱波次完成，也不切換後五模組。
 
 補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-EVIDENCE-20261102` — 菜單與倉儲頁新增前端閉環測試，覆蓋空清單與輸入阻擋；2/2 通過、typecheck/build/diff check 通過，commit `5ec7c7c`。僅為證據補強，不代表五模組波次完成；照顧者支持、輔具登錄前端及 Medication OCR durable 查詢仍待施工。
+
+補錄（2026-11-02）：`CAREGIVER-SUPPORT-FRONTEND-20261102` — 新增照顧者支持 API、個案頁、路由與入口；relatedPersonId 與支持類型交由後端白名單及病人隔離驗證，前端不計價、不推導給付資格。測試 2/2、typecheck/build/diff check 通過，commit `e77febc`。五模組波次仍未整批結案。
