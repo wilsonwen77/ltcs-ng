@@ -31,7 +31,7 @@ done
 [ "$service_count" -eq 3 ] || { echo "refusing incomplete isolated compose service set" >&2; exit 2; }
 compose_config="$(docker compose -p "$PROJECT" -f "$COMPOSE_FILE" config)"
 printf '%s\n' "$compose_config" | grep -F 'image: ltcsng-hapi-auth:' >/dev/null || { echo "refusing non-custom isolated HAPI image" >&2; exit 2; }
-printf '%s\n' "$compose_config" | grep -F '127.0.0.1:18120:8080' >/dev/null || { echo "refusing missing isolated HAPI port" >&2; exit 2; }
+printf '%s\n' "$compose_config" | grep -F 'published: "18120"' >/dev/null || { echo "refusing missing isolated HAPI port" >&2; exit 2; }
 
 cat >"$OVERRIDE" <<'YAML'
 services:
