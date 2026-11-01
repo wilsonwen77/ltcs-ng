@@ -2,6 +2,8 @@
 // PoC 期間後端 BFF 可能未起，預設 auto fallback 到 mock，確保前端單獨可跑。
 
 export const API_BASE: string = (import.meta.env.VITE_API_BASE as string) || '/api';
+/** 本機 OCR agent only；正式瀏覽器不把影像送 BFF/Gemini。未設定時圖片上傳 fail-closed。 */
+export const OCR_LOCAL_AGENT_URL: string = (import.meta.env.VITE_OCR_LOCAL_AGENT_URL as string | undefined) || '';
 
 type MockMode = 'auto' | 'true' | 'false';
 const rawMock = (import.meta.env.VITE_USE_MOCK as string | undefined) || 'auto';

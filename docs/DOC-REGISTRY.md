@@ -211,3 +211,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-QF-FINAL-RECHECK-20261102` — 納入 backend 新鮮證據後重跑 QF gate；Evidence 6，仍保留 4 個正式交付紅項。
 
 補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-REGRESSION-JSON-20261102` — 前端全量 Vitest 新鮮回歸 169 suites／522 tests 全數通過，證據已綁 manifest。
+
+補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-FRONTEND-BRIDGE-20261102` — 藥師紙本圖片／PDF 現在會呼叫設定的本機 OCR agent，未設定或不安全回應拒絕；5/5、typecheck、build 通過。正式 agent 部署仍待完成。

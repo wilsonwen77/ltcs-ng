@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { exportPharmacistCsv, parsePharmacistCsv, type PharmacistCsvResult } from '../api/pharmacistCsv';
 import { getDrug, toBinding } from '../api/medication';
 import { createAndVerifyMedicationStatement } from '../api/medicationStatement';
+import { enqueuePharmacistLocalFile } from '../api/pharmacistLocalAgent';
 
 type WorkbenchMode = 'convenience' | 'vpn';
 
@@ -22,6 +23,7 @@ export default function PharmacistWorkbenchPage() {
   const [csv, setCsv] = useState<PharmacistCsvResult | null>(null);
   const [csvName, setCsvName] = useState('');
   const [reviewState, setReviewState] = useState<Record<number, 'busy' | 'confirmed' | 'error'>>({});
+  const [intakeError, setIntakeError] = useState('');
 
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -31,7 +33,15 @@ export default function PharmacistWorkbenchPage() {
       setCsv(parsePharmacistCsv(await readFileText(file), { deferDrugCodeValidation: true }));
       return;
     }
-    setDocumentName(file.name);
+    setIntakeError('');
+    try {
+      const documentType = file.name.toLowerCase().includes('處方') ? '處方箋' : file.name.toLowerCase().includes('藥袋') ? '藥袋' : '其他紙本';
+      await enqueuePharmacistLocalFile(file, documentType);
+      setDocumentName(file.name);
+    } catch (error) {
+      setDocumentName('');
+      setIntakeError(error instanceof Error ? error.message : '本機 OCR agent 上傳失敗');
+    }
   }
 
   function downloadCsv() {
@@ -90,6 +100,7 @@ export default function PharmacistWorkbenchPage() {
             <input aria-label={t('pharmacistWorkbench.importCsv')} type="file" accept=".csv,text/csv" onChange={onFile} hidden />
           </label>
           {documentName && <span role="status">{t('pharmacistWorkbench.documentReady', { name: documentName })}</span>}
+          {intakeError && <span role="alert" className="alert">{intakeError}</span>}
         </div>
       </section>
 

@@ -270,3 +270,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-QF-FINAL-RECHECK-20261102`—納入 backend 36/36 新鮮證據後重跑正式 gate；Evidence 由 5 升為 6，紅項維持 4 個：repository closure、roundDelta added/frozen、finalGate conditional、P9 partial。沒有把紅結果升格為完成。
 
 補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-REGRESSION-JSON-20261102`—以 Vitest JSON reporter 完成前端全量回歸：169 suites／522 tests，522 passed、0 failed、0 pending；結果讀回後寫入 `docs/evidence/five-module-frontend-regression-20261102.json`，暫存 JSON 報告已刪除。
+
+補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-FRONTEND-BRIDGE-20261102`—修正藥師工作台「選到圖片只顯示檔名」缺口：新增 `enqueuePharmacistLocalFile`，圖片／PDF 僅送設定的 localhost OCR agent，agent 未設定、格式／大小不符或回應不安全一律 fail-closed；CSV 流程不變。定點測試 5/5、typecheck、production build 通過。此為瀏覽器→本機 agent 接線，agent 實際部署與 token／CORS 設定仍列部署殘留。
