@@ -193,3 +193,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-20-STEP-REGRESSION-20261102` — 第 20 步批次回歸證據：Redis 7＋真 BullMQ＋HTTP BFF status handoff 9/9；前端 53／522、typecheck/build；backend build/lint；compose config 全部通過。正式整批驗收仍未結案，因裝置檔案入口、部署 Redis/TLS/認證、五模組後端整合 receipt 與 QF manifest gate 尚未閉合。
 
 補錄（2026-11-02）：`FIVE-MODULE-FINAL-GATE-ATTEMPT-20261102` — 依規範嘗試執行 executable QF final gate，但當前 Git Bash 無法解析共享腳本路徑，未產生有效 finalGate 結果；不得宣稱交付完成。
+
+補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-WIRING-20261102` — 新增五模組專用 QF v8 manifest；以正確 Git Bash 路徑重跑後仍為紅，原因為 re-run command／finalGate／delivery closure 尚未閉合。此紅結果已入帳，未冒稱交付。
