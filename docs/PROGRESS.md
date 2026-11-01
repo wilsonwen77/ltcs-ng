@@ -230,3 +230,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-PAGE-REGRESSION-20261102`—以五模組批次口徑補上照顧者支持與輔具登記個案頁測試，覆蓋空清單、錯誤阻擋與成功回報；定點 2/2、typecheck 通過，commit `2ef71c7`。第一波仍待 OCR 實際裝置橋接與整批驗收。
 
 補錄（2026-11-02）：`MEDICATION-OCR-STATUS-FRONTEND-20261102`—前端新增 `getPharmacistOcrStatus`，只接受合法 jobId、狀態白名單與 FHIR blocked receipt，不回傳或顯示 OCR 原文；測試 3/3、typecheck 通過，commit `c85c5b3`。第一波五模組仍待實際 OCR agent 端到端與整批驗收。
+
+補錄（2026-11-02）：`MEDICATION-OCR-STATUS-HANDOFF-20261102`—OCR worker 新增 `toPharmacistOcrStatusHandoff`，將地端辨識結果轉成 BFF 可接收的 needs-review 最小封包；只含 job／opaque handles／reviewRequired／FHIR blocked，不含原文或 fields。OCR 測試 3/3、typecheck 通過，commit `8c2d3d5`。第一波仍待真實 worker 回報與整批驗收。
