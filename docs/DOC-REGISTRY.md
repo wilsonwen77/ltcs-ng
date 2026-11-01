@@ -215,3 +215,5 @@
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-FRONTEND-BRIDGE-20261102` — 藥師紙本圖片／PDF 現在會呼叫設定的本機 OCR agent，未設定或不安全回應拒絕；5/5、typecheck、build 通過。正式 agent 部署仍待完成。
 
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-DEPLOYMENT-PREFLIGHT-20261102` — 新增 agent URL 範例與接手部署契約，明列認證、CORS、真機 E2E、MIME/大小與隱私邊界；狀態仍為部署前置。
+
+補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-LISTENER-20261102` — OCR worker 新增 opt-in loopback HTTP listener；2/2 contract tests、typecheck/build 通過，未設定 token/port 時停用，正式部署仍待驗收。

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { loadConfig } from './config';
-import { createRedis } from './queue';
+import { createRedis, createQueue } from './queue';
 import { RedisCostGate, RedisLike } from './cost-gate';
 import { buildOcrClient } from './provider-factory';
 import { createOcrWorker } from './worker';
@@ -10,6 +10,7 @@ import { TesseractLocalEngine } from './ocr/tesseract-engine';
 import { resolveModelIntegrity } from './ocr/model-integrity';
 import { createMedicationOcrWorker } from './ocr/pipeline';
 import { reportPharmacistOcrStatus } from './ocr/status-reporter';
+import { createLocalAgentServer } from './local-agent-server';
 
 /** 進入點：組裝 config → Redis → 成本閘 → client → worker，並啟動。 */
 async function main(): Promise<void> {
@@ -44,6 +45,8 @@ async function main(): Promise<void> {
     void artifacts.purgeExpired().catch((error) => console.warn('[ocr-worker] artifact janitor failed', error instanceof Error ? error.message : 'unknown'));
   }, 60_000);
   artifactJanitor.unref?.();
+  let localAgentServer: import('node:http').Server | undefined;
+  let localAgentProducer: LocalSourceHandleProducer | undefined;
 
   // 地端藥品 OCR 管線（task B）：OCR_LOCAL_CPU=1 時啟用 producer.parse→TesseractLocalEngine(chi_tra,地端 CPU)→
   // 結構化+信心分層→加密 artifact 的端到端路徑；否則維持既有 provider（stub/gemini）路徑。影像鎖地端、原文不進 Redis。
@@ -54,6 +57,7 @@ async function main(): Promise<void> {
         const producer = new LocalSourceHandleProducer(registryDir, undefined, {
           sourceRoot: process.env.OCR_SOURCE_ROOT,
         });
+        localAgentProducer = producer;
         // 模型完整性（Codex 整合退修 Major #2）：本機 CPU 模式**必須**驗證模型 sha256，缺少即 fail-closed
         // 拒絕啟動（不再只警告後以未綁定內容的 URL 下載）；僅明示 OCR_ALLOW_UNVERIFIED_MODEL=1（開發）時略過。
         const modelIntegrity = resolveModelIntegrity(process.env);
@@ -76,6 +80,15 @@ async function main(): Promise<void> {
       );
   worker.on('completed', (job) => console.log('[ocr-worker] completed', job.id));
   const statusUrl = process.env.PHARMACIST_STATUS_URL;
+  const localAgentPort = Number(process.env.OCR_LOCAL_AGENT_PORT ?? 0);
+  const localAgentToken = process.env.OCR_LOCAL_AGENT_TOKEN ?? '';
+  if (localCpu && localAgentPort > 0 && localAgentToken && localAgentProducer) {
+    const sourceRoot = process.env.OCR_SOURCE_ROOT || join(cfg.artifactDir, 'sources');
+    const registryDir = process.env.OCR_SOURCE_REGISTRY_DIR || join(cfg.artifactDir, 'source-registry');
+    localAgentServer = createLocalAgentServer({ port: localAgentPort, token: localAgentToken, sourceRoot, registryDir, queue: createQueue(cfg.queueName, connection), allowOrigin: process.env.OCR_LOCAL_AGENT_ALLOW_ORIGIN });
+    await new Promise<void>((resolve, reject) => { localAgentServer!.once('error', reject); localAgentServer!.listen(localAgentPort, '127.0.0.1', () => resolve()); });
+    console.log('[ocr-worker] local agent listener 啟用（loopback only；原圖不進 BFF/Redis）');
+  }
   if (localCpu && statusUrl) {
     worker.on('completed', (job, result) => {
       if (!result || typeof result !== 'object' || !('reviewRequired' in result) || (result as { reviewRequired?: unknown }).reviewRequired !== true) return;
@@ -89,6 +102,7 @@ async function main(): Promise<void> {
   const shutdown = async () => {
     console.log('[ocr-worker] 關閉中…');
     await worker.close();
+    if (localAgentServer) await new Promise<void>((resolve) => localAgentServer!.close(() => resolve()));
     clearInterval(artifactJanitor);
     await connection.quit();
     await costConnection.quit();

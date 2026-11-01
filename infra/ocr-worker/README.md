@@ -89,6 +89,9 @@ npm run build       # tsc → dist/
 | `OCR_COST_SAFETY_FACTOR` | 2 | 估價安全係數 |
 | `OCR_COST_REDIS_URL` | redis://ocr-cost-redis:6379 | 成本帳本專用 redis |
 | `PHARMACIST_STATUS_URL` | （compose 內網由 `ltcsng-bff:3001` 注入） | 地端 OCR 完成後回報最小 `needs-review` status；不含原文／fields |
+| `OCR_LOCAL_AGENT_PORT` | 空（停用） | 設定後只在 `127.0.0.1` 啟動瀏覽器上傳 listener；正式部署須另設 token |
+| `OCR_LOCAL_AGENT_TOKEN` | 空（停用） | 至少 24 字元的本機 agent token；不得放入公開前端 bundle |
+| `OCR_LOCAL_AGENT_ALLOW_ORIGIN` | 空 | 選填，限制本機 agent CORS origin |
 
 ## 藥師瀏覽器→本機 agent 接線（部署前置）
 

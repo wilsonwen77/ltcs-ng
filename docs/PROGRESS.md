@@ -274,3 +274,5 @@
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-FRONTEND-BRIDGE-20261102`—修正藥師工作台「選到圖片只顯示檔名」缺口：新增 `enqueuePharmacistLocalFile`，圖片／PDF 僅送設定的 localhost OCR agent，agent 未設定、格式／大小不符或回應不安全一律 fail-closed；CSV 流程不變。定點測試 5/5、typecheck、production build 通過。此為瀏覽器→本機 agent 接線，agent 實際部署與 token／CORS 設定仍列部署殘留。
 
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-DEPLOYMENT-PREFLIGHT-20261102`—補上 `frontend/.env.example` 的 `VITE_OCR_LOCAL_AGENT_URL` 與 OCR README 的部署接手契約，明列 localhost binding、認證、CORS、MIME/大小、真機 E2E 與不得送 BFF/Gemini 的前置條件；這是部署準備，不宣稱 agent 已上線。
+
+補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-LISTENER-20261102`—OCR worker 新增 opt-in loopback listener：`POST /v1/intake` 以 token、MIME、7MB、job/tenant 白名單驗證，原始位元組只落 `OCR_SOURCE_ROOT`，BullMQ 只收到 opaque descriptor；HTTP contract 2/2、typecheck/build 通過。未設定 `OCR_LOCAL_AGENT_PORT/TOKEN` 時保持停用，正式 token/CORS/真機 E2E 仍待部署驗收。
