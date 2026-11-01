@@ -3,10 +3,10 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { mintToken, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
 import { ASSESSMENT_SYSTEM, BARTHEL_CODE } from '../src/assessment/assessment-codes';
-import { createHash } from 'crypto';
+import { randomUUID } from 'crypto';
 import { MedicationMasterService } from '../src/medication/medication-master.service';
 import {
-  MEDICATION_STATEMENT_DEDUPE_SYSTEM,
+  MEDICATION_STATEMENT_ATTEMPT_SYSTEM,
   MEDICATION_STATEMENT_PROFILE,
 } from '../src/medication-statement/medication-statement.controller';
 import { NHI_DRUG_CODE_SYSTEM } from '../src/medication/medication.contract';
@@ -387,7 +387,7 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
     expect(search.body.total ?? (search.body.entry ?? []).length).toBe(1);
   }, 40000);
 
-  itHapi('MedicationStatement 真 HAPI：首建／重放／8 併發／跨租戶皆維持單一 active', async () => {
+  itHapi('MedicationStatement 真 HAPI：同 attempt 首建／重放／8 併發／跨租戶均不重複', async () => {
     if (!gateHapi(up, 'MedicationStatement conditional create')) return;
     const aTok = mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/*.cruds' } });
     const bTok = mintToken({ tenant: TENANT_B, role: 'supervisor', overrides: { scope: 'user/*.cruds' } });
@@ -401,23 +401,27 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
       expect([200, 201]).toContain(response.status);
       return response.body.id as string;
     };
-    const submit = (token: string, patientId: string) => request(app!.getHttpServer())
-      .post('/medication/statements').set(headers(token)).send({ patientId, nhiCode });
+    const submit = (token: string, patientId: string, attemptKey: string) => request(app!.getHttpServer())
+      .post('/medication/statements')
+      .set({ ...headers(token), 'Idempotency-Key': attemptKey })
+      .send({ patientId, nhiCode });
 
     const patientA = await createPatient(aTok, `MED-IDEM-A-${Date.now()}`);
-    const first = await submit(aTok, patientA);
-    const replay = await submit(aTok, patientA);
+    const firstAttempt = randomUUID();
+    const first = await submit(aTok, patientA, firstAttempt);
+    const replay = await submit(aTok, patientA, firstAttempt);
     expect(first.status).toBe(201);
     expect(replay.status).toBe(200);
     expect(replay.body.resource.id).toBe(first.body.resource.id);
 
     const concurrentPatient = await createPatient(aTok, `MED-IDEM-CC-${Date.now()}`);
-    const results = await Promise.all(Array.from({ length: 8 }, () => submit(aTok, concurrentPatient)));
+    const concurrentAttempt = randomUUID();
+    const results = await Promise.all(Array.from({ length: 8 }, () => submit(aTok, concurrentPatient, concurrentAttempt)));
     const ok = results.filter((response) => response.status === 200 || response.status === 201);
     expect(ok.length).toBeGreaterThanOrEqual(1);
     expect(results.filter((response) => response.body?.created === true).length).toBeLessThanOrEqual(1);
     expect(new Set(ok.map((response) => response.body.resource?.id)).size).toBe(1);
-    const retry = await submit(aTok, concurrentPatient);
+    const retry = await submit(aTok, concurrentPatient, concurrentAttempt);
     expect(retry.status).toBe(200);
     const landedId = retry.body.resource.id as string;
     const search = await request(app!.getHttpServer())
@@ -432,7 +436,7 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
     // 跨租戶拒絕：tenant-B 合法 token 對 tenant-A 病人 patientA 送資料。
     // 參照完整性/隱私：他租戶病人在 /tenant-B 不可見 → 403 或 404 皆為合格 fail-closed 拒絕
     // (404 不洩漏他租戶病人存在，較 403 更隱私保守；integrationOwner 裁定 2026-10-28，整合期交 Codex 複審)。
-    const crossTenant = await submit(bTok, patientA);
+    const crossTenant = await submit(bTok, patientA, firstAttempt);
     expect([403, 404]).toContain(crossTenant.status);
     // 🔴 零落地(安全性質，非只看拒絕碼)：該次 tenant-B 寫入未在 tenant-B 分區產生任何 MedicationStatement。
     const bLeak = await request(app!.getHttpServer())
@@ -448,7 +452,7 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
     expect((aAfter.body.entry ?? []).length).toBe(1);
 
     const patientB = await createPatient(bTok, `MED-IDEM-B-${Date.now()}`);
-    const bFirst = await submit(bTok, patientB);
+    const bFirst = await submit(bTok, patientB, firstAttempt);
     expect(bFirst.status).toBe(201);
     expect(bFirst.body.resource.id).not.toBe(first.body.resource.id);
   }, 60000);
@@ -488,11 +492,11 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
       .send({ resourceType: 'Patient', name: [{ text: `MED-DUP-${Date.now()}` }] });
     expect([200, 201]).toContain(patient.status);
     const patientId = patient.body.id as string;
-    const dedupe = createHash('sha256').update(`${TENANT_A}\u0000${patientId}\u0000${nhiCode}`).digest('hex');
+    const attemptKey = randomUUID();
     const duplicate = {
       resourceType: 'MedicationStatement',
       meta: { profile: [MEDICATION_STATEMENT_PROFILE] },
-      identifier: [{ system: MEDICATION_STATEMENT_DEDUPE_SYSTEM, value: dedupe }],
+      identifier: [{ system: MEDICATION_STATEMENT_ATTEMPT_SYSTEM, value: attemptKey }],
       status: 'active', subject: { reference: `Patient/${patientId}` },
       medicationCodeableConcept: { coding: [{ system: NHI_DRUG_CODE_SYSTEM, code: nhiCode }] },
     };
@@ -503,13 +507,14 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
     let total = 0;
     for (let attempt = 0; attempt < 20 && total < 2; attempt += 1) {
       const found = await request(app!.getHttpServer())
-        .get(`/fhir/MedicationStatement?identifier=${encodeURIComponent(`${MEDICATION_STATEMENT_DEDUPE_SYSTEM}|${dedupe}`)}&status=active`)
+        .get(`/fhir/MedicationStatement?identifier=${encodeURIComponent(`${MEDICATION_STATEMENT_ATTEMPT_SYSTEM}|${attemptKey}`)}&status=active`)
         .set(headers);
       total = found.body.total ?? (found.body.entry ?? []).length;
       if (total < 2) await new Promise((resolve) => setTimeout(resolve, 250));
     }
     expect(total).toBe(2);
-    const response = await request(app!.getHttpServer()).post('/medication/statements').set(headers)
+    const response = await request(app!.getHttpServer()).post('/medication/statements')
+      .set({ ...headers, 'Idempotency-Key': attemptKey })
       .send({ patientId, nhiCode });
     expect(response.status).toBe(503);
   }, 60000);

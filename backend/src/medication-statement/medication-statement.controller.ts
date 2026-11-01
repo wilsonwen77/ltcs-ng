@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Headers,
@@ -26,8 +27,12 @@ import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service
 
 export const MEDICATION_STATEMENT_PROFILE =
   'https://fhir.ltcs-ng.tw/StructureDefinition/LtcsMedicationStatement';
-export const MEDICATION_STATEMENT_DEDUPE_SYSTEM =
-  'https://ltcs-ng.tw/fhir/medication-statement-active-dedupe';
+export const MEDICATION_STATEMENT_ATTEMPT_SYSTEM =
+  'https://fhir.ltcs-ng.tw/identifier/medication-statement-attempt';
+
+const UUID_V4_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const BUSINESS_BODY_FIELDS = new Set(['patientId', 'nhiCode']);
 
 interface SubmitMedicationStatementBody {
   patientId?: unknown;
@@ -48,6 +53,7 @@ export class MedicationStatementController {
   async createActive(
     @Req() req: Request,
     @Body() body: SubmitMedicationStatementBody | undefined,
+    @Headers('idempotency-key') idempotencyKeyRaw: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
     const ctx = this.ctx(req);
@@ -55,8 +61,10 @@ export class MedicationStatementController {
     this.requireScope(ctx, 'MedicationStatement', 'r');
     this.requireScope(ctx, 'MedicationStatement', 'c');
 
-    const patientId = this.patientId(body?.patientId);
-    const nhiCode = this.nhiCode(body?.nhiCode);
+    this.assertBusinessBody(body);
+    const attemptKey = this.attemptKey(idempotencyKeyRaw);
+    const patientId = this.patientId(body.patientId);
+    const nhiCode = this.nhiCode(body.nhiCode);
     if (!this.medicationMaster.isReady()) {
       throw new ServiceUnavailableException({
         code: 'LTCS-MED-503-MASTER-UNAVAILABLE',
@@ -89,23 +97,23 @@ export class MedicationStatementController {
       this.tenantAuthz.enforcePatientScope(authorizedPatient, ctx.patient);
     }
 
-    // 伺服器衍生 opaque 去重鍵：caller 無法用自訂 id/identifier 竄改去重邊界。
-    const dedupe = createHash('sha256')
-      .update(`${ctx.tenant}\u0000${patientId}\u0000${nhiCode}`)
-      .digest('hex');
+    // Attempt UUID 由 caller 每次新提交產生；去重邊界由 identifier + subject + tenant 三者共同限定。
+    // UUID 本身不含病人或藥碼，不得用 body 的 identifier/subject/system 取代。
     const resource = {
       resourceType: 'MedicationStatement',
       meta: { profile: [MEDICATION_STATEMENT_PROFILE] },
-      identifier: [{ system: MEDICATION_STATEMENT_DEDUPE_SYSTEM, value: dedupe }],
+      identifier: [{ system: MEDICATION_STATEMENT_ATTEMPT_SYSTEM, value: attemptKey }],
       status: 'active',
       subject: { reference: `Patient/${patientId}` },
       medicationCodeableConcept: { coding },
     } as FhirResource;
     const prepared = this.writePipeline.prepare(ctx, resource);
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    const ifNoneExist =
-      `identifier=${MEDICATION_STATEMENT_DEDUPE_SYSTEM}|${dedupe}`
-      + `&status=active&${sec.key}=${sec.value}`;
+    const condition = new URLSearchParams();
+    condition.set('identifier', `${MEDICATION_STATEMENT_ATTEMPT_SYSTEM}|${attemptKey}`);
+    condition.set('subject', `Patient/${patientId}`);
+    condition.set(sec.key, sec.value);
+    const ifNoneExist = condition.toString();
     const { resource: landed, created } = await this.fhir.conditionalCreate(
       ctx.tenant,
       'MedicationStatement',
@@ -123,13 +131,27 @@ export class MedicationStatementController {
 
     // 不信任 conditional-create 的回傳內容；以實際落地 id 再讀一次，才回覆前端成功。
     const readback = await this.fhir.read(ctx.tenant, 'MedicationStatement', landedId);
-    const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
-    if (hasPatientScope(ctx.scopes) && ctx.patient) {
-      this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
+    let authorized: FhirResource;
+    try {
+      authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
+      if (hasPatientScope(ctx.scopes) && ctx.patient) {
+        authorized = this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
+      }
+    } catch {
+      throw this.readbackMismatch('tenant or patient authorization mismatch');
     }
-    this.assertReadback(authorized, patientId, nhiCode, dedupe);
+    this.assertReadbackEnvelope(authorized, patientId, attemptKey);
+    if (!this.hasExactNhiCode(authorized, nhiCode)) {
+      if (!created) {
+        throw new ConflictException({
+          code: 'LTCS-MED-409-IDEMPOTENCY-CONFLICT',
+          message: '同一 Idempotency-Key 已用於不同的用藥提交內容',
+        });
+      }
+      throw this.readbackMismatch('medication code mismatch after create');
+    }
     res.status(created ? 201 : 200);
-    return { created, resource: authorized };
+    return { attemptId: attemptKey, created, resource: authorized };
   }
 
   /**
@@ -242,27 +264,65 @@ export class MedicationStatementController {
     return code;
   }
 
-  private assertReadback(resource: FhirResource, patientId: string, nhiCode: string, dedupe: string): void {
+  private assertBusinessBody(body: SubmitMedicationStatementBody | undefined): asserts body is SubmitMedicationStatementBody {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new BadRequestException({
+        code: 'LTCS-MED-400-BODY',
+        message: '請提供 patientId 與 nhiCode 業務欄位',
+      });
+    }
+    const unexpected = Object.keys(body).filter((key) => !BUSINESS_BODY_FIELDS.has(key));
+    if (unexpected.length > 0) {
+      throw new BadRequestException({
+        code: 'LTCS-MED-400-BODY-INJECTION',
+        message: `不接受由 caller 指定的 FHIR 欄位: ${unexpected.join(', ')}`,
+      });
+    }
+  }
+
+  private attemptKey(value: unknown): string {
+    const key = typeof value === 'string' ? value.trim() : '';
+    if (!UUID_V4_PATTERN.test(key)) {
+      throw new BadRequestException({
+        code: 'LTCS-MED-400-IDEMPOTENCY-KEY',
+        message: 'Idempotency-Key 必須是 UUID v4',
+      });
+    }
+    return key.toLowerCase();
+  }
+
+  private assertReadbackEnvelope(resource: FhirResource, patientId: string, attemptKey: string): void {
     const row = resource as FhirResource & {
       status?: unknown;
       subject?: { reference?: unknown };
       identifier?: Array<{ system?: unknown; value?: unknown }>;
-      medicationCodeableConcept?: { coding?: Array<{ system?: unknown; code?: unknown }> };
     };
-    const identifierOk = row.identifier?.some(
-      (item) => item.system === MEDICATION_STATEMENT_DEDUPE_SYSTEM && item.value === dedupe,
-    );
-    const codeOk = row.medicationCodeableConcept?.coding?.some(
-      (item) => item.system === NHI_DRUG_CODE_SYSTEM && item.code === nhiCode,
-    );
+    const managedIdentifiers = row.identifier?.filter(
+      (item) => item.system === MEDICATION_STATEMENT_ATTEMPT_SYSTEM,
+    ) ?? [];
+    const identifierOk = managedIdentifiers.length === 1 && managedIdentifiers[0].value === attemptKey;
     if (
       row.resourceType !== 'MedicationStatement'
       || row.status !== 'active'
       || row.subject?.reference !== `Patient/${patientId}`
       || !identifierOk
-      || !codeOk
     ) {
-      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'conditional create readback mismatch');
+      throw this.readbackMismatch('conditional create readback envelope mismatch');
     }
+  }
+
+  private hasExactNhiCode(resource: FhirResource, nhiCode: string): boolean {
+    const coding = (resource as {
+      medicationCodeableConcept?: { coding?: Array<{ system?: unknown; code?: unknown }> };
+    }).medicationCodeableConcept?.coding;
+    const managedCoding = coding?.filter((item) => item.system === NHI_DRUG_CODE_SYSTEM) ?? [];
+    return managedCoding.length === 1 && managedCoding[0].code === nhiCode;
+  }
+
+  private readbackMismatch(detail: string): ServiceUnavailableException {
+    return new ServiceUnavailableException({
+      code: 'LTCS-MED-503-READBACK-MISMATCH',
+      message: `用藥紀錄落地回讀驗證失敗: ${detail}`,
+    });
   }
 }

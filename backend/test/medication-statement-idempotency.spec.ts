@@ -12,6 +12,9 @@ const candidate = {
   form: '錠劑', dose: '5', doseUnit: 'mg', manufacturer: 'manufacturer',
   atcCode: '', atcLabel: '', highAlert: null, controlled: false,
 };
+const candidateB = { ...candidate, nhiCode: 'B200000002', nameZh: '第二測試藥' };
+const ATTEMPT_A = '123e4567-e89b-42d3-a456-426614174000';
+const ATTEMPT_B = '123e4567-e89b-42d3-a456-426614174001';
 
 const body = (patientId = 'pat-A1', code = candidate.nhiCode) => ({
   patientId,
@@ -31,7 +34,7 @@ describe('MedicationStatement conditional create endpoint', () => {
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .overrideProvider(MedicationMasterService).useValue({
         isReady: () => true,
-        getByCode: (code: string) => code === candidate.nhiCode ? candidate : undefined,
+        getByCode: (code: string) => code === candidate.nhiCode ? candidate : code === candidateB.nhiCode ? candidateB : undefined,
       })
       .compile();
     app = moduleRef.createNestApplication();
@@ -40,10 +43,29 @@ describe('MedicationStatement conditional create endpoint', () => {
 
   afterEach(async () => app?.close());
 
-  const submit = (payload: Record<string, unknown> = body(), scope?: string) => request(app.getHttpServer())
-    .post('/medication/statements')
-    .set({ Authorization: `Bearer ${token(scope)}` })
-    .send(payload);
+  const submit = (
+    payload: Record<string, unknown> = body(),
+    scope?: string,
+    attemptKey: string | null = ATTEMPT_A,
+  ) => {
+    const pending = request(app.getHttpServer())
+      .post('/medication/statements')
+      .set({ Authorization: `Bearer ${token(scope)}` });
+    if (attemptKey !== null) pending.set('Idempotency-Key', attemptKey);
+    return pending.send(payload);
+  };
+
+  it('requires a UUID v4 Idempotency-Key and rejects malformed keys', async () => {
+    const missing = await submit(body(), undefined, null);
+    expect(missing.status).toBe(400);
+    expect(missing.body.code).toBe('LTCS-MED-400-IDEMPOTENCY-KEY');
+
+    for (const invalid of ['not-a-uuid', '123e4567-e89b-12d3-a456-426614174000', '123e4567-e89b-42d3-c456-426614174000']) {
+      const response = await submit(body(), undefined, invalid);
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe('LTCS-MED-400-IDEMPOTENCY-KEY');
+    }
+  });
 
   it('creates once and returns the same resource on replay across independent requests', async () => {
     const readSpy = jest.spyOn(store, 'read');
@@ -70,23 +92,49 @@ describe('MedicationStatement conditional create endpoint', () => {
   it('parses the frontend application/json command media type through the real Nest HTTP adapter', async () => {
     const response = await request(app.getHttpServer())
       .post('/medication/statements')
-      .set({ Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' })
+      .set({
+        Authorization: `Bearer ${token()}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': ATTEMPT_A,
+      })
       .send(JSON.stringify(body()));
     expect(response.status).toBe(201);
     expect(response.body.resource.subject.reference).toBe('Patient/pat-A1');
   });
 
-  it('fails closed when the persisted readback does not match the requested patient', async () => {
+  it.each([
+    ['resource type', (resource: any) => ({ ...resource, resourceType: 'Observation' })],
+    ['patient', (resource: any) => ({ ...resource, subject: { reference: 'Patient/pat-B1' } })],
+    ['tenant', (resource: any) => ({ ...resource, meta: { ...resource.meta, security: [{ system: 'x', code: 'tenant-B' }] } })],
+    ['attempt identifier', (resource: any) => ({ ...resource, identifier: [] })],
+    ['ambiguous attempt identifier', (resource: any) => ({
+      ...resource,
+      identifier: [...(resource.identifier ?? []), { system: resource.identifier?.[0]?.system, value: ATTEMPT_B }],
+    })],
+    ['medication code', (resource: any) => ({
+      ...resource,
+      medicationCodeableConcept: { coding: [{ system: NHI_DRUG_CODE_SYSTEM, code: candidateB.nhiCode }] },
+    })],
+    ['ambiguous medication code', (resource: any) => ({
+      ...resource,
+      medicationCodeableConcept: {
+        coding: [
+          ...(resource.medicationCodeableConcept?.coding ?? []),
+          { system: NHI_DRUG_CODE_SYSTEM, code: candidateB.nhiCode },
+        ],
+      },
+    })],
+  ])('returns 503 when persisted readback has a mismatched %s', async (_label, mutate) => {
     const originalRead = store.read.bind(store);
     jest.spyOn(store, 'read').mockImplementation(async (partition, resourceType, id) => {
       const resource = await originalRead(partition, resourceType, id);
       if (resourceType !== 'MedicationStatement') return resource;
-      return { ...resource, subject: { reference: 'Patient/pat-B1' } };
+      return mutate(resource);
     });
 
     const response = await submit();
-    expect(response.status).toBe(403);
-    expect(response.body.code).toBeDefined();
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe('LTCS-MED-503-READBACK-MISMATCH');
   });
 
   it('concurrent identical submissions converge to one active resource', async () => {
@@ -98,15 +146,29 @@ describe('MedicationStatement conditional create endpoint', () => {
     expect(found.total).toBe(1);
   });
 
-  it('uses an opaque server-derived identifier and tenant security in the atomic condition', async () => {
+  it('creates a distinct statement for a new attempt key even when patient and medication are unchanged', async () => {
+    const first = await submit(body(), undefined, ATTEMPT_A);
+    const nextEvent = await submit(body(), undefined, ATTEMPT_B);
+    expect(first.status).toBe(201);
+    expect(nextEvent.status).toBe(201);
+    expect(nextEvent.body.resource.id).not.toBe(first.body.resource.id);
+  });
+
+  it('returns 409 when the same attempt key is reused with different payload', async () => {
+    expect((await submit(body('pat-A1', candidate.nhiCode), undefined, ATTEMPT_A)).status).toBe(201);
+    const conflict = await submit(body('pat-A1', candidateB.nhiCode), undefined, ATTEMPT_A);
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe('LTCS-MED-409-IDEMPOTENCY-CONFLICT');
+  });
+
+  it('uses the opaque attempt identifier plus patient and tenant in the atomic condition', async () => {
     const response = await submit();
     expect(response.status).toBe(201);
     const identifiers = response.body.resource.identifier as Array<{ system?: string; value?: string }>;
-    const dedupe = identifiers.find((identifier) => identifier.system?.includes('medication-statement-active-dedupe'));
-    expect(dedupe?.value).toMatch(/^[a-f0-9]{64}$/);
-    expect(dedupe?.value).not.toContain('pat-A1');
+    const dedupe = identifiers.find((identifier) => identifier.system?.includes('medication-statement-attempt'));
+    expect(dedupe?.value).toBe(ATTEMPT_A);
     expect(store.lastConditionalCreate?.ifNoneExist).toContain('identifier=');
-    expect(store.lastConditionalCreate?.ifNoneExist).toContain('status=active');
+    expect(store.lastConditionalCreate?.ifNoneExist).toContain('subject=Patient%2Fpat-A1');
     expect(store.lastConditionalCreate?.ifNoneExist).toContain('_security=');
   });
 
@@ -130,22 +192,24 @@ describe('MedicationStatement conditional create endpoint', () => {
     expect(found.total).toBe(0);
   });
 
-  it('denies fake code, malformed patient id and caller-supplied resource fields', async () => {
+  it('denies fake code and malformed patient id', async () => {
     const fake = await submit(body('pat-A1', 'FAKE'));
     expect(fake.status).toBe(400);
     expect(fake.body.code).toBe('LTCS-MED-400-UNKNOWN-NHI-CODE');
     expect((await submit(body('../pat-A1'))).status).toBe(400);
-    const injected = await submit({
-      ...body(),
-      status: 'entered-in-error',
-      id: 'caller-id',
-      subject: { reference: 'Patient/pat-B1' },
-      medicationCodeableConcept: { coding: [{ system: 'https://evil.example/codes', code: 'EVIL' }] },
-    });
-    expect(injected.status).toBe(201);
-    expect(injected.body.resource.status).toBe('active');
-    expect(injected.body.resource.id).not.toBe('caller-id');
-    expect(injected.body.resource.subject.reference).toBe('Patient/pat-A1');
+  });
+
+  it.each([
+    ['subject', { subject: { reference: 'Patient/pat-B1' } }],
+    ['identifier', { identifier: [{ system: 'https://evil.example/id', value: 'x' }] }],
+    ['meta', { meta: { security: [{ system: 'x', code: 'tenant-B' }] } }],
+    ['FHIR coding', { medicationCodeableConcept: { coding: [{ system: 'https://evil.example/codes', code: 'EVIL' }] } }],
+  ])('rejects caller-supplied %s instead of silently ignoring it', async (_label, injected) => {
+    const response = await submit({ ...body(), ...injected });
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('LTCS-MED-400-BODY-INJECTION');
+    const found = await store.search(TENANT_A, 'MedicationStatement', { status: 'active' });
+    expect(found.total).toBe(0);
   });
 
   it('patient scope cannot create for another patient in the same tenant', async () => {
@@ -156,10 +220,10 @@ describe('MedicationStatement conditional create endpoint', () => {
       overrides: { scope: 'patient/Patient.r patient/MedicationStatement.cr' },
     });
     const own = await request(app.getHttpServer()).post('/medication/statements')
-      .set({ Authorization: `Bearer ${scoped}` }).send(body('pat-A1'));
+      .set({ Authorization: `Bearer ${scoped}`, 'Idempotency-Key': ATTEMPT_A }).send(body('pat-A1'));
     expect(own.status).toBe(201);
     const other = await request(app.getHttpServer()).post('/medication/statements')
-      .set({ Authorization: `Bearer ${scoped}` }).send(body('pat-B1'));
+      .set({ Authorization: `Bearer ${scoped}`, 'Idempotency-Key': ATTEMPT_B }).send(body('pat-B1'));
     expect(other.status).toBe(403);
   });
 
