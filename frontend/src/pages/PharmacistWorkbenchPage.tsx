@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exportPharmacistCsv, parsePharmacistCsv, type PharmacistCsvResult } from '../api/pharmacistCsv';
+import { getDrug, toBinding } from '../api/medication';
+import { createAndVerifyMedicationStatement } from '../api/medicationStatement';
 
 type WorkbenchMode = 'convenience' | 'vpn';
 
@@ -19,13 +21,14 @@ export default function PharmacistWorkbenchPage() {
   const [documentName, setDocumentName] = useState('');
   const [csv, setCsv] = useState<PharmacistCsvResult | null>(null);
   const [csvName, setCsvName] = useState('');
+  const [reviewState, setReviewState] = useState<Record<number, 'busy' | 'confirmed' | 'error'>>({});
 
   async function onFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
     if (file.type === 'text/csv' || file.name.toLowerCase().endsWith('.csv')) {
       setCsvName(file.name);
-      setCsv(parsePharmacistCsv(await readFileText(file)));
+      setCsv(parsePharmacistCsv(await readFileText(file), { deferDrugCodeValidation: true }));
       return;
     }
     setDocumentName(file.name);
@@ -40,6 +43,20 @@ export default function PharmacistWorkbenchPage() {
     anchor.download = 'pharmacist-records.csv';
     anchor.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function confirmMedication(index: number) {
+    const row = csv?.rows[index];
+    if (!row?.patientId || !row.drugCode) return;
+    setReviewState((current) => ({ ...current, [index]: 'busy' }));
+    try {
+      const drug = await getDrug(row.drugCode);
+      if (!drug) throw new Error('正式藥品主檔查無此健保碼');
+      await createAndVerifyMedicationStatement(row.patientId, toBinding(drug));
+      setReviewState((current) => ({ ...current, [index]: 'confirmed' }));
+    } catch {
+      setReviewState((current) => ({ ...current, [index]: 'error' }));
+    }
   }
 
   return (
@@ -88,6 +105,15 @@ export default function PharmacistWorkbenchPage() {
       {csv && <section className="card pharmacist-csv-preview" aria-label="CSV 預覽">
         <div className="card-heading"><h2>CSV 預覽</h2><span className="muted">{csvName}</span></div>
         {csv.errors.length > 0 ? <div className="alert" role="alert">{csv.errors.join('；')}</div> : <p role="status">{t('pharmacistWorkbench.csvReady', { count: csv.rows.length })}</p>}
+        {csv.errors.length === 0 && csv.rows.length > 0 && <div className="pharmacist-review-list">
+          {csv.rows.map((row, index) => {
+            const state = reviewState[index];
+            return <div className="pharmacist-review-row" key={`${row.patientId}-${row.drugCode}-${index}`}>
+              <span>{row.patientId} · {row.drugCode || '未填藥碼'}</span>
+              {state === 'confirmed' ? <span role="status">已確認並完成 readback</span> : <button type="button" className="btn-primary" disabled={!row.drugCode || state === 'busy'} onClick={() => void confirmMedication(index)}>{state === 'busy' ? '確認中…' : state === 'error' ? '重試確認' : '人工確認並寫入'}</button>}
+            </div>;
+          })}
+        </div>}
         <button type="button" className="btn-text" disabled={csv.rows.length === 0 || csv.errors.length > 0} onClick={downloadCsv}>{t('pharmacistWorkbench.exportCsv')}</button>
       </section>}
     </div>

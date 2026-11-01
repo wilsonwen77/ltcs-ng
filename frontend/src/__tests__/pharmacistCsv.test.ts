@@ -23,4 +23,10 @@ describe('pharmacist CSV safety contract', () => {
     expect(parsed.rows).toEqual([]);
     expect(parsed.errors).toContain('row 2: column count mismatch');
   });
+
+  it('可延後藥碼查驗到人工確認，但不跳過伺服器查驗', () => {
+    const parsed = parsePharmacistCsv('patientId,documentType,drugCode\npat-1,藥袋,NHI-001', { deferDrugCodeValidation: true });
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows[0].drugCode).toBe('NHI-001');
+  });
 });
