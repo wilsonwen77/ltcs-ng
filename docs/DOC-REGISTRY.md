@@ -199,3 +199,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-RECHECK-20261102` — manifest 修正後再次實跑 gate；紅項已收斂為 command 安全邊界、證據新鮮度、roundDelta 綁定與 finalGate conditional，未把紅結果升格為完成。
 
 補錄（2026-11-02）：`FIVE-MODULE-SMOKE-VERIFIER-20261102` — 新增專案內可重跑 smoke verifier，檢查五模組檔案與 OCR／compose 紅線接線；本機 15 項檢查通過，正式交付仍待 gate 紅項閉合。
+
+補錄（2026-11-02）：`FIVE-MODULE-QF-PATH-FIX-20261102` — 修正 manifest ROOT 路徑解析，加入 evidence-local wrapper；兩種入口均通過 15 項 smoke checks，正式 gate 紅項已由 10 降至 8。

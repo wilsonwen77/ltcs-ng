@@ -258,3 +258,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-RECHECK-20261102`—修正 manifest 的時間、baseline SHA、closure 欄位與回歸覆蓋描述後再次執行 gate；現在剩下的拒絕集中在 repo-relative command、證據新鮮度、roundDelta 綁定與 finalGate conditional，已排除原始 schema／路徑格式錯誤。
 
 補錄（2026-11-02）：`FIVE-MODULE-SMOKE-VERIFIER-20261102`—新增 `scripts/five-module-gate-smoke.mjs`，可重跑檢查五模組關鍵頁面／測試檔、OCR 本機隱私接線與 compose BFF status binding；本機輸出 `ok:true, modules:5, checks:15`。此 smoke gate 只驗證程式範圍，不替代正式部署與 QF final gate。
+
+補錄（2026-11-02）：`FIVE-MODULE-QF-PATH-FIX-20261102`—確認 QF checker 以 manifest 所在 `docs/evidence` 作為 ROOT，新增 manifest-local wrapper 並讓 smoke verifier 以自身檔案位置解析專案根；wrapper 與 root 執行均輸出 `ok:true, modules:5, checks:15`。正式 gate 錯誤由 10 項降為 8 項，剩餘為 MT3 狀態、證據新鮮度、roundDelta、finalGate/P9 與 repository closure。
