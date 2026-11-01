@@ -9,6 +9,7 @@ import { LocalSourceHandleProducer } from './producer/source-handle';
 import { TesseractLocalEngine } from './ocr/tesseract-engine';
 import { resolveModelIntegrity } from './ocr/model-integrity';
 import { createMedicationOcrWorker } from './ocr/pipeline';
+import { reportPharmacistOcrStatus } from './ocr/status-reporter';
 
 /** 進入點：組裝 config → Redis → 成本閘 → client → worker，並啟動。 */
 async function main(): Promise<void> {
@@ -74,6 +75,15 @@ async function main(): Promise<void> {
         artifacts,
       );
   worker.on('completed', (job) => console.log('[ocr-worker] completed', job.id));
+  const statusUrl = process.env.PHARMACIST_STATUS_URL;
+  if (localCpu && statusUrl) {
+    worker.on('completed', (job, result) => {
+      if (!result || typeof result !== 'object' || !('reviewRequired' in result) || (result as { reviewRequired?: unknown }).reviewRequired !== true) return;
+      const sourceHandle = job.data.source.kind === 'local-file' ? job.data.source.handle : '';
+      void reportPharmacistOcrStatus(statusUrl, result as import('./ocr/pipeline').MedicationOcrStoredResult, sourceHandle)
+        .catch((error) => console.warn('[ocr-worker] pharmacist status 回報失敗', error instanceof Error ? error.message : 'unknown'));
+    });
+  }
   worker.on('failed', (job, err) => console.warn('[ocr-worker] failed', job?.id, err?.name, err?.message));
 
   const shutdown = async () => {
