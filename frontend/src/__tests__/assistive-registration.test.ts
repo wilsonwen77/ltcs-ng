@@ -1,0 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { registerAssistiveDevice } from '../api/assistiveDeviceRegistration';
+afterEach(() => vi.restoreAllMocks());
+describe('assistive registration api', () => { it('blocks unsafe patient id', async () => { const f = vi.spyOn(globalThis, 'fetch'); await expect(registerAssistiveDevice({ patientId: '../x', deviceType: 'walker', applicationStatus: 'requested' })).rejects.toThrow(); expect(f).not.toHaveBeenCalled(); }); it('maps Basic readback id', async () => { vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ resource: { id: 'basic-1' } }), { status: 201 })); await expect(registerAssistiveDevice({ patientId: 'pat-1', deviceType: 'walker', applicationStatus: 'requested' })).resolves.toBe('basic-1'); }); });

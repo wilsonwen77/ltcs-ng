@@ -133,6 +133,7 @@ export const zhHant = {
     pain: '疼痛評估',
     devices: '輔具使用',
     caregiverSupport: '照顧者支持',
+    assistiveDeviceRegistration: '輔具登記',
     recentAssessment: '最近評估 {{date}}',
     basicsTitle: '基本資料',
     historyTitle: '病史摘要',
@@ -1267,6 +1268,9 @@ export const zhHant = {
       'case-management': '個案管理', 'skills-training': '照顧技巧訓練', 'home-guidance': '居家指導', 'respite-support': '喘息支持',
       'support-group': '支持團體', counselling: '諮詢／心理支持', 'temporary-relief': '臨時替代照顧', 'phone-care': '電話關懷',
     },
+  },
+  assistiveRegistration: {
+    title: '輔具登記', intro: '記錄輔具申請與資產狀態；不處理金額、額度或申報。', add: '送出輔具登記', adding: '送出中…', added: '輔具登記已送出。', failed: '送出失敗，請稍後再試。', typeLabel: '輔具類別', statusLabel: '申請狀態', assetLabel: '資產編號（選填）', statuses: { requested: '已申請', 'under-review': '審查中', approved: '已核准', active: '使用中', rejected: '已拒絕', closed: '已結案' },
   },
   medicationAdmin: {
     title: '給藥核對（eMAR）',
