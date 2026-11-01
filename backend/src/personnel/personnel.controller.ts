@@ -6,6 +6,7 @@ import {
   Headers,
   Inject,
   Post,
+  Param,
   Query,
   Req,
   Res,
@@ -27,6 +28,9 @@ import {
   EMPLOYMENT_RELATIONS,
   EmploymentRelation,
   LtcPersonnelCategory,
+  PERSONNEL_LIFECYCLE_EVENTS,
+  PersonnelLifecycleBody,
+  PersonnelLifecycleEvent,
   PERSONNEL_IDEMPOTENCY_SYSTEM,
   PRACTITIONER_PROFILE,
   SubmitPersonnelBody,
@@ -117,6 +121,54 @@ export class PersonnelController {
     return { created, resource: authorized };
   }
 
+  /**
+   * v2.4：離職／死亡須在事件日起 30 日內登錄。只更新本租戶既有 Practitioner，
+   * 並以 active=false＋生命週期 extensions 留痕；不刪除歷史資料。
+   */
+  @Post(':id/lifecycle')
+  async updateLifecycle(
+    @Req() req: Request,
+    @Param('id') idRaw: string,
+    @Body() body: PersonnelLifecycleBody | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Practitioner', 'r');
+    this.requireScope(ctx, 'Practitioner', 'u');
+    const id = this.resourceId(idRaw);
+    const event = this.lifecycleEvent(body?.event);
+    const eventDate = this.lifecycleEventDate(body?.eventDate);
+    const current = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Practitioner', id), ctx.tenant);
+    if (current.resourceType !== 'Practitioner') {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'personnel lifecycle target mismatch');
+    }
+    const existing = Array.isArray((current as { extension?: unknown }).extension)
+      ? (current as unknown as { extension: Array<Record<string, unknown>> }).extension
+      : [];
+    const extension = existing.filter((item) =>
+      item.url !== LTC_PERSONNEL_EXTENSIONS.lifecycleEvent
+      && item.url !== LTC_PERSONNEL_EXTENSIONS.lifecycleEventDate,
+    );
+    const updated = this.writePipeline.prepare(ctx, {
+      ...current,
+      active: false,
+      extension: [
+        ...extension,
+        { url: LTC_PERSONNEL_EXTENSIONS.lifecycleEvent, valueCode: event },
+        { url: LTC_PERSONNEL_EXTENSIONS.lifecycleEventDate, valueDate: eventDate },
+      ],
+    } as FhirResource);
+    const landed = await this.fhir.update(ctx.tenant, 'Practitioner', id, updated);
+    const readback = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Practitioner', id), ctx.tenant);
+    const row = readback as { resourceType?: unknown; active?: unknown; extension?: Array<Record<string, unknown>> };
+    if (row.resourceType !== 'Practitioner' || row.active !== false || !row.extension?.some((x) =>
+      x.url === LTC_PERSONNEL_EXTENSIONS.lifecycleEvent && x.valueCode === event)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'personnel lifecycle readback mismatch');
+    }
+    res.status(200);
+    return { resource: readback, updated: landed.id === id };
+  }
+
   /** 列本租戶人員（可選類別過濾）。唯讀：Practitioner.r。嚴格只回本租戶 Practitioner。 */
   @Get()
   async listPersonnel(
@@ -160,7 +212,7 @@ export class PersonnelController {
     return (req as unknown as Record<string, SmartContext>)[SMART_CONTEXT_KEY];
   }
 
-  private requireScope(ctx: SmartContext, resourceType: string, operation: 'r' | 'c'): void {
+  private requireScope(ctx: SmartContext, resourceType: string, operation: 'r' | 'c' | 'u'): void {
     if (!scopesAllow(ctx.scopes, resourceType, operation)) {
       throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, `need ${resourceType}.${operation}`);
     }
@@ -184,6 +236,32 @@ export class PersonnelController {
       throw new BadRequestException('invalid category (長照人員類別白名單外)');
     }
     return value as LtcPersonnelCategory;
+  }
+
+  private lifecycleEvent(value: unknown): PersonnelLifecycleEvent {
+    if (typeof value !== 'string' || !PERSONNEL_LIFECYCLE_EVENTS.includes(value as PersonnelLifecycleEvent)) {
+      throw new BadRequestException('invalid personnel lifecycle event');
+    }
+    return value as PersonnelLifecycleEvent;
+  }
+
+  private lifecycleEventDate(value: unknown): string {
+    const date = this.isoDate(value, 'eventDate');
+    const eventMs = Date.parse(`${date}T00:00:00Z`);
+    const today = new Date();
+    const todayMs = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    const ageDays = Math.floor((todayMs - eventMs) / 86_400_000);
+    if (ageDays < 0 || ageDays > 30) {
+      throw new BadRequestException('personnel lifecycle event must be reported within 30 days');
+    }
+    return date;
+  }
+
+  private resourceId(value: unknown): string {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9\-.]{1,64}$/.test(value) || value === '.' || value === '..') {
+      throw new BadRequestException('invalid personnel id');
+    }
+    return value;
   }
 
   private employmentRelation(value: unknown, category: LtcPersonnelCategory): EmploymentRelation {

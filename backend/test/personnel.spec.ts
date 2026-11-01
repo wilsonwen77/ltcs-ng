@@ -11,6 +11,11 @@ const body = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const token = (scope = 'user/Practitioner.cr') => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
+const utcDateDaysAgo = (days: number): string => {
+  const value = new Date();
+  value.setUTCDate(value.getUTCDate() - days);
+  return value.toISOString().slice(0, 10);
+};
 
 describe('Personnel（機構人員）endpoint', () => {
   let app: INestApplication;
@@ -108,6 +113,37 @@ describe('Personnel（機構人員）endpoint', () => {
     expect((await submit(body({
       category: 'care-service', continuingEducationPoints: -1,
     }), 'life-2')).status).toBe(400);
+  });
+
+  it('v2.4：離職／死亡異動在 30 日內更新 Practitioner.active 與生命週期 extension', async () => {
+    const created = await submit(body({ category: 'care-service' }), 'lifecycle-1');
+    expect(created.status).toBe(201);
+    const id = created.body.resource.id as string;
+
+    const departure = await request(app.getHttpServer())
+      .post(`/personnel/${id}/lifecycle`)
+      .set({ Authorization: `Bearer ${token('user/Practitioner.ru')}` })
+      .send({ event: 'departure', eventDate: utcDateDaysAgo(10) });
+    expect(departure.status).toBe(200);
+    expect(departure.body.resource.active).toBe(false);
+    expect(departure.body.resource.extension).toContainEqual(expect.objectContaining({
+      url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event',
+      valueCode: 'departure',
+    }));
+  });
+
+  it('v2.4：超過 30 日、未來日期或非法事件 → 400；缺 update scope → 403', async () => {
+    const created = await submit(body(), 'lifecycle-2');
+    const id = created.body.resource.id as string;
+    const endpoint = (payload: Record<string, unknown>, scope = 'user/Practitioner.ru') =>
+      request(app.getHttpServer())
+        .post(`/personnel/${id}/lifecycle`)
+        .set({ Authorization: `Bearer ${token(scope)}` })
+        .send(payload);
+    expect((await endpoint({ event: 'death', eventDate: utcDateDaysAgo(31) })).status).toBe(400);
+    expect((await endpoint({ event: 'death', eventDate: utcDateDaysAgo(-1) })).status).toBe(400);
+    expect((await endpoint({ event: 'unknown', eventDate: utcDateDaysAgo(1) })).status).toBe(400);
+    expect((await endpoint({ event: 'death', eventDate: utcDateDaysAgo(1) }, 'user/Practitioner.r')).status).toBe(403);
   });
 
   it('licenseNo 選填映射為 qualification.identifier', async () => {

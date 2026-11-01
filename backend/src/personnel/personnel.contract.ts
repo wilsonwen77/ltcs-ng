@@ -23,6 +23,8 @@ export const LTC_PERSONNEL_EXTENSIONS = {
   continuingEducationPoints: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-continuing-education-points',
   registeredOrganization: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-registered-organization',
   renewalWindowStart: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-renewal-window-start',
+  lifecycleEvent: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event',
+  lifecycleEventDate: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event-date',
 } as const;
 
 /** v2.4 六類（《長期照顧服務人員訓練認證繼續教育及登錄辦法》）。 */
@@ -38,6 +40,9 @@ export type LtcPersonnelCategory = (typeof LTC_PERSONNEL_CATEGORIES)[number];
 
 export const EMPLOYMENT_RELATIONS = ['internal', 'external-reference'] as const;
 export type EmploymentRelation = (typeof EMPLOYMENT_RELATIONS)[number];
+
+export const PERSONNEL_LIFECYCLE_EVENTS = ['departure', 'death'] as const;
+export type PersonnelLifecycleEvent = (typeof PERSONNEL_LIFECYCLE_EVENTS)[number];
 
 /** POST body（便利欄位；伺服器映射為 FHIR Practitioner）。 */
 export interface SubmitPersonnelBody {
@@ -58,4 +63,10 @@ export interface SubmitPersonnelBody {
   continuingEducationPoints?: unknown;
   /** 登錄單位（單一 Organization reference）。 */
   registeredOrganizationId?: unknown;
+}
+
+/** 離職／死亡 30 日內異動（伺服器以收到時間核對，不信任客戶端報到時間）。 */
+export interface PersonnelLifecycleBody {
+  event?: unknown;
+  eventDate?: unknown;
 }

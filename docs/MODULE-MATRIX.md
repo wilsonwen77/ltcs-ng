@@ -32,7 +32,7 @@
 |---|---|---|---|---|
 | 機構基本資料/系統設定（09·1A·2A） | Organization、Location（機構/房間/床位實體層） | Batch 0 | 建租戶機構樹、Location 階層；read/search 綠 | M |
 | 代碼表（29 碼表／09 服務項目·國例假日·片語） | **30 CodeSystem + 30 ValueSet**（Lane-G 已產） | Batch 0 | $lookup/$validate-code/$expand 綠 | S ✅已產 |
-| 人員/角色/督導（04·15·25） | Practitioner、PractitionerRole、Organization（督導關係） | 機構 | 建**機構內部員工**+角色+督導所屬；**v2.4 六類白名單**（L0070045 民國115/3/17，含 community-integrated-case-management＋announced-other 動態碼＋internal/external 軸＋資格生命週期，見 §1.5b）。照管師預設外部參照。🟢 後端已建：personnel（六類建立/列表＋資格生命週期 extensions，jest 11/11）＋organization（jest 6/6）＋practitioner-role（jest 8/8）。授權仍走每筆租戶標籤、不靠機構階層；照服員↔個案沿用 CareTeam。前端 UI、30日離職/死亡通報流程待後續批次 | M |
+| 人員/角色/督導（04·15·25） | Practitioner、PractitionerRole、Organization（督導關係） | 機構 | 建**機構內部員工**+角色+督導所屬；**v2.4 六類白名單**（L0070045 民國115/3/17，含 community-integrated-case-management＋announced-other 動態碼＋internal/external 軸＋資格生命週期，見 §1.5b）。照管師預設外部參照。🟢 後端已建：personnel（六類建立/列表＋資格 extensions＋`POST /personnel/:id/lifecycle` 30日內離職/死亡異動，jest 13/13）＋organization（jest 6/6）＋practitioner-role（jest 8/8）。授權仍走每筆租戶標籤、不靠機構階層；照服員↔個案沿用 CareTeam。前端 UI、排班撤派與政府通報外送待後續 | M |
 
 ### Batch 2 — 個案/住民主檔
 | 模組群 | 對應 FHIR | 相依 | 驗收 | 風險 |
