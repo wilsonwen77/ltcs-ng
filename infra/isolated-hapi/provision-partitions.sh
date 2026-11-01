@@ -7,9 +7,26 @@ set -euo pipefail
 PROJECT="${COMPOSE_PROJECT_NAME:-ltcsng-isohapi}"
 COMPOSE_FILE="${COMPOSE_FILE:-infra/isolated-hapi/docker-compose.isolated.yml}"
 BASE_URL="${HAPI_BASE_URL:-http://127.0.0.1:18120/fhir}"
+case "$PROJECT" in ltcsng-isohapi) ;; *) echo "refusing non-isolated compose project: $PROJECT" >&2; exit 2 ;; esac
+case "$COMPOSE_FILE" in *isolated-hapi/docker-compose.isolated.yml) ;; *) echo "refusing non-isolated compose file: $COMPOSE_FILE" >&2; exit 2 ;; esac
+case "$BASE_URL" in http://127.0.0.1:18120/fhir|http://localhost:18120/fhir) ;; *) echo "refusing non-isolated HAPI URL: $BASE_URL" >&2; exit 2 ;; esac
 OVERRIDE="$(mktemp)"
-cleanup() { rm -f "$OVERRIDE"; }
+RESPONSE_FILE="$(mktemp)"
+stock_active=0
+cleanup() {
+  if [ "$stock_active" -eq 1 ]; then
+    echo "[provision] failure/interruption: restoring custom HAPI" >&2
+    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" stop iso-hapi >/dev/null 2>&1 || true
+    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" up -d iso-hapi >/dev/null 2>&1 || echo "[provision] RED: custom HAPI restore failed" >&2
+  fi
+  rm -f "$OVERRIDE" "$RESPONSE_FILE"
+}
 trap cleanup EXIT
+
+expected_services="$(docker compose -p "$PROJECT" -f "$COMPOSE_FILE" config --services)"
+for service in $expected_services; do
+  case "$service" in iso-hapi|iso-pg|iso-keycloak) ;; *) echo "refusing unexpected compose service: $service" >&2; exit 2 ;; esac
+done
 
 cat >"$OVERRIDE" <<'YAML'
 services:
@@ -22,6 +39,7 @@ YAML
 echo "[provision] stopping custom HAPI (isolated project only)"
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" stop iso-hapi >/dev/null 2>&1 || true
 echo "[provision] starting stock HAPI for partition setup"
+stock_active=1
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" up -d iso-hapi >/dev/null
 
 for _ in $(seq 1 90); do
@@ -32,14 +50,15 @@ curl -fsS "$BASE_URL/metadata" >/dev/null
 
 create_partition() {
   local name="$1" id="$2" status
-  status="$(curl -sS -o /tmp/ltcsng-partition-response.json -w '%{http_code}' \
+  status="$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' \
     -X POST "$BASE_URL/DEFAULT/\$partition-management-create-partition" \
     -H 'Content-Type: application/fhir+json' \
     --data "{\"resourceType\":\"Parameters\",\"parameter\":[{\"name\":\"id\",\"valueInteger\":$id},{\"name\":\"name\",\"valueCode\":\"$name\"}]}" )"
   case "$status" in
     200|201|204|409) echo "[provision] $name: HTTP $status" ;;
-    *) echo "[provision] $name failed: HTTP $status" >&2; cat /tmp/ltcsng-partition-response.json >&2 || true; exit 1 ;;
+    *) echo "[provision] $name failed: HTTP $status" >&2; cat "$RESPONSE_FILE" >&2 || true; exit 1 ;;
   esac
+  curl -fsS "$BASE_URL/$name/metadata" >/dev/null || { echo "[provision] $name metadata verification failed" >&2; exit 1; }
 }
 
 create_partition tenant-A 1
@@ -48,4 +67,5 @@ create_partition tenant-B 2
 echo "[provision] switching back to custom HAPI image"
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" stop iso-hapi >/dev/null
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" up -d iso-hapi >/dev/null
+stock_active=0
 echo "[provision] complete; run integration tests with HAPI_PARTITIONS_PREPROVISIONED=1"
