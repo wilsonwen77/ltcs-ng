@@ -246,3 +246,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-BACKEND-BUILD-FIX-20261102`—批次交付前 backend build 發現 OCR registry 私有型別造成 TS4053，已修正公開 receipt 型別；backend build、lint 通過，pharmacist-workbench 8/8 通過，commit `2793bbb`。此修正已納入第一波批次證據。
 
 補錄（2026-11-02）：`FIVE-MODULE-SECRET-SCAN-20261102`—以 rg 掃描工作樹（排除 node_modules/dist/lock）未發現 API key／private key 型態；此為掃描證據，不取代正式 manifest secret scan。
+
+補錄（2026-11-02）：`OCR-COMPOSE-BFF-WIRING-20261102`—`infra/docker-compose.yml` 已將 OCR worker 依賴 `ltcsng-bff`，並注入內網 `PHARMACIST_STATUS_URL=http://ltcsng-bff:3001`；`docker compose config --quiet` 通過，commit `dc7ea7c`。正式 TLS／服務認證仍待部署層設定。

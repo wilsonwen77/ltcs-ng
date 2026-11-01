@@ -186,4 +186,6 @@
 
 補錄（2026-11-02）：`FIVE-MODULE-BATCH-REGRESSION-20261102` — 前端 53／522、backend lint、OCR worker 18／85 passed／3 skipped 均有新鮮證據；skipped 不升格為通過，第一波五模組整批驗收仍待完成。
 
+補錄（2026-11-02）：`OCR-COMPOSE-BFF-WIRING-20261102` — compose 已把 OCR worker 的 `PHARMACIST_STATUS_URL` 接到內網 BFF，並加上 BFF 啟動相依；compose config 驗證通過，commit `dc7ea7c`。
+
 補錄（2026-11-02）：`FIVE-MODULE-BACKEND-BUILD-FIX-20261102` — 修正 OCR registry receipt 型別造成的 TS4053，backend build/lint 與 pharmacist-workbench 8/8 通過，commit `2793bbb`。
