@@ -234,3 +234,5 @@
 補錄（2026-11-02）：`MEDICATION-OCR-STATUS-HANDOFF-20261102`—OCR worker 新增 `toPharmacistOcrStatusHandoff`，將地端辨識結果轉成 BFF 可接收的 needs-review 最小封包；只含 job／opaque handles／reviewRequired／FHIR blocked，不含原文或 fields。OCR 測試 3/3、typecheck 通過，commit `8c2d3d5`。第一波仍待真實 worker 回報與整批驗收。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REGRESSION-20261102`—OCR worker 全量回歸 16 test files、82 passed、3 skipped；typecheck 通過。skipped 為環境依賴的真 Redis／模型條件，未計入通過；第一波五模組仍待真 Redis worker 回報與整批驗收。
+
+補錄（2026-11-02）：`FIVE-MODULE-OCR-REAL-REDIS-20261102`—發現既有 6379 Redis 3.0.504 不符合 BullMQ Redis >=5 要求；未修改既有服務，啟動隔離 Redis 7 容器於 16379 重跑 `medication-pipeline` 與 `redis-no-phi.integration`，8/8 passed、typecheck 通過，容器已停止。第一波仍待 BFF durable status 真回報與整批驗收。

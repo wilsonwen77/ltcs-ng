@@ -177,3 +177,5 @@
 補錄（2026-11-02）：`MEDICATION-OCR-STATUS-HANDOFF-20261102` — OCR worker 增加最小 status handoff adapter，固定 needs-review 與 FHIR blocked；測試 3/3、typecheck 通過，commit `8c2d3d5`。真實 Redis／worker 回報仍待整批驗收。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REGRESSION-20261102` — OCR worker 全量回歸 16 files／82 passed／3 skipped；skipped 不計入通過，保留真 Redis／模型環境依賴殘留。
+
+補錄（2026-11-02）：`FIVE-MODULE-OCR-REAL-REDIS-20261102` — 舊 Redis 3.0.504 因 BullMQ 版本門檻不合格；以隔離 Redis 7 容器 16379 重跑真 BullMQ pipeline／privacy boundary，8/8 passed，typecheck 通過，容器已停止。正式環境 Redis 版本升級仍是部署殘留。
