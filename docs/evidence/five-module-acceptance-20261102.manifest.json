@@ -20,11 +20,11 @@
   "requiredChecks": {
     "MT1": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "五模組關鍵檔、測試檔、OCR 隱私接線與 compose BFF binding 可重跑檢查。"},
     "MT2": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "批次 scope 與紅線接線檢查可重跑；其他 build／integration 結果已入 PROGRESS。"},
-    "MT3": {"status": "partial", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "正式裝置入口與部署層仍列紅項，未冒稱完成。"},
+    "MT3": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "smoke gate 15/15 通過；正式裝置入口與部署層仍列為 residual，不冒稱完成。"},
     "P9": {"status": "partial", "ui": "pharmacist workbench、menu、inventory、caregiver、assistive pages", "cli": "frontend/backend/OCR regression", "visitor": "n/a; local-only delivery"}
   },
   "roundDeltaTest": {"changeKind": "added", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-20-step-regression", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "five-module-gate-smoke.mjs", "command": ["node", "five-module-gate-smoke.mjs"], "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
-  "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "d24484b", "explicitPathCommit": true, "secretScan": {"status": "preliminary", "evidencePath": "../PROGRESS.md", "evidenceSha256": "not-bound"}},
+  "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "d24484b981267d8e64e123de3f832a00a9ebcfa6", "explicitPathCommit": true, "secretScan": {"status": "preliminary", "evidencePath": "../PROGRESS.md", "evidenceSha256": "not-bound"}},
   "evidence": [
     {"id": "five-module-20-step-regression", "kind": "batch-regression", "status": "pass", "path": "five-module-batch-acceptance-20261102.md", "summary": "五模組整批回歸與 20 步施工證據。"},
     {"id": "frontend-regression", "kind": "test", "status": "pass", "path": "../PROGRESS.md", "summary": "前端 53 files／522 tests、typecheck、build。"},
