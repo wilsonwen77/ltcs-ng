@@ -70,6 +70,33 @@ describe('Pharmacist workbench CSV preview', () => {
     expect(result.errors).toContain('row 2: drugCode registry unavailable');
   });
 
+  it('registers only a short-lived local OCR handle and blocks cloud/FHIR side effects', async () => {
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const response = await request(app.getHttpServer())
+      .post('/pharmacy-workbench/intake/register')
+      .set('Authorization', `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/MedicationRequest.r' } })}`)
+      .send({ documentType: '處方箋', source: { kind: 'local-file', handle: 'a'.repeat(64), mimeType: 'image/jpeg', bytes: 1024, expiresAt } });
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe('needs-review');
+    expect(response.body.externalProvider).toBe('blocked');
+    expect(response.body.fhirWrite).toBe('blocked-until-pharmacist-confirmation');
+    expect(response.body.source.path).toBeUndefined();
+  });
+
+  it('rejects paths, PII payloads, invalid handles and patient scopes for paper intake', async () => {
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const denied = await request(app.getHttpServer())
+      .post('/pharmacy-workbench/intake/register')
+      .set('Authorization', `Bearer ${mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/MedicationRequest.r' } })}`)
+      .send({ documentType: '藥袋', patientName: '王小明', source: { kind: 'local-file', handle: '../etc/passwd', path: 'C:\\secret.jpg', mimeType: 'image/jpeg', bytes: 1024, expiresAt } });
+    expect(denied.status).toBe(403);
+    const invalid = await request(app.getHttpServer())
+      .post('/pharmacy-workbench/intake/register')
+      .set('Authorization', `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/MedicationRequest.r' } })}`)
+      .send({ documentType: '藥袋', source: { kind: 'local-file', handle: 'bad', mimeType: 'image/jpeg', bytes: 1024, expiresAt } });
+    expect(invalid.status).toBe(400);
+  });
+
   it('denies patient-level tokens because CSV is institution scoped', async () => {
     const response = await request(app.getHttpServer())
       .post('/pharmacy-workbench/csv/preview')
