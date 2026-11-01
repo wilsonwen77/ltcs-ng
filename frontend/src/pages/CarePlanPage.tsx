@@ -40,7 +40,8 @@ export default function CarePlanPage() {
     try {
       await submitCarePlan(id!, form); // 後端 /careplan/case 原子建立；非冪等（F1，不送 Idempotency-Key）
       cp.reset();
-      navigate(`/cases/${encodeURIComponent(id!)}`);
+      // 照護計畫落地後接續排班；只傳遞完成旗標，不把表單內容或個資帶入路由狀態。
+      navigate(`/cases/${encodeURIComponent(id!)}/schedule`, { state: { carePlanCompleted: true } });
     } catch {
       // 🔴 不洩技術訊息：後端 403 BUNDLE_SHAPE_REJECTED/CROSS_PATIENT、503 等一律顯示通用錯誤（fail-closed）。
       setErr(t('careplan.errGeneric'));

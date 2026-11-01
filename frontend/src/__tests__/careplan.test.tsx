@@ -35,6 +35,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/cases/:id/careplan" element={<CarePlanPage />} />
+        <Route path="/cases/:id/schedule" element={<div data-testid="schedule">schedule</div>} />
         <Route path="/cases/:id" element={<div data-testid="detail">detail</div>} />
         <Route path="/cases" element={<div data-testid="list">list</div>} />
       </Routes>
@@ -210,7 +211,7 @@ describe('CarePlanPage 畫面/去敏/導回', () => {
     fireEvent.click(screen.getByRole('button', { name: '移除活動 1' }));
     expect(screen.queryByLabelText('活動 1')).toBeNull();
   });
-  it('頁面層：填妥送出失敗(503) 不導頁、不洩技術訊息；成功導回詳情', async () => {
+  it('頁面層：填妥送出失敗(503) 不導頁、不洩技術訊息；成功後進入排班', async () => {
     let resp: { ok: boolean; status: number; json: () => Promise<unknown> } = { ok: false, status: 503, json: async () => ({}) };
     const fetchFn = vi.fn(() => Promise.resolve(resp));
     vi.stubGlobal('fetch', fetchFn);
@@ -233,7 +234,7 @@ describe('CarePlanPage 畫面/去敏/導回', () => {
     }
     resp = { ok: true, status: 201, json: async () => ({ created: true, carePlanId: 'cp-9' }) };
     await submit();
-    expect(await screen.findByTestId('detail')).toBeTruthy(); // 成功導回詳情
+    expect(await screen.findByTestId('schedule')).toBeTruthy(); // 直接接續下一流程
   });
 
   it('🔴 F2 真 fail-open 正解：2xx 但 created:false → 顯通用錯誤、表單值保留、未 reset、不導頁', async () => {
