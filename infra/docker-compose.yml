@@ -202,12 +202,17 @@ services:
       # 缺模型或 sha 不符 → 模型完整性 fail-closed（LTCS-OCR-029/031），不靜默退 stub/gemini。
       OCR_MODEL_SHA256: '{"eng":"ed350f3752f81ee8f38769edc14d92d997dababe23b565c59879372cc46a2468","chi_tra":"67a4357a69810bf1596e801cd95299e073030cacb0899e78d9923d2fa1185704"}'
       OCR_ARTIFACT_DIR: /var/lib/ltcs-ocr/artifacts
+      # 上傳端與 OCR worker 共享的本機來源 volume；registry 僅存 metadata。
+      OCR_SOURCE_ROOT: /var/lib/ltcs-ocr/sources
+      OCR_SOURCE_REGISTRY_DIR: /var/lib/ltcs-ocr/source-registry
       OCR_ARTIFACT_KEY: ${OCR_ARTIFACT_KEY:-}  # 必須由 secret/env 提供 32-byte base64；空值拒絕啟動
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}    # 無預設、不落 yaml；控制中樞放 infra/.env
     restart: unless-stopped
     volumes:
       - ocrartifacts:/var/lib/ltcs-ocr/artifacts
+      - ocrsources:/var/lib/ltcs-ocr/sources:ro
+      - ocrsourceregistry:/var/lib/ltcs-ocr/source-registry
       # 已 provision 的本機語言模型唯讀掛載（.ocr-models gitignore、非 repo）；缺檔→辨識時 fail-closed。
       - ./ocr-worker/.ocr-models:/app/.ocr-models:ro
 
@@ -217,3 +222,5 @@ volumes:
   keycloakdata:
   ocrcostdata:
   ocrartifacts:
+  ocrsources:
+  ocrsourceregistry:

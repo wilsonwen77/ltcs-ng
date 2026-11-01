@@ -32,6 +32,8 @@
 | `OCR_CONCURRENCY` | 否 | `2` | worker 併發 |
 | `OCR_ARTIFACT_DIR` | 否 | `/var/lib/ltcs-ocr/artifacts` | 加密 OCR artifact 目錄；只掛載本機短效 volume |
 | `OCR_ARTIFACT_KEY` | **是** | （無） | base64 的 32-byte AES-256-GCM 金鑰；缺少即拒絕 worker 啟動，勿寫入 repo |
+| `OCR_SOURCE_ROOT` | compose 預設 `/var/lib/ltcs-ocr/sources` | 本機來源根目錄 | 設定後 handle 只能由此掛載目錄內檔案產生；避免註冊 worker 可讀的任意路徑 |
+| `OCR_SOURCE_REGISTRY_DIR` | compose 預設 `/var/lib/ltcs-ocr/source-registry` | handle registry | 只存 64hex handle 對應的 metadata（路徑/MIME/大小/TTL），不存影像或 OCR 全文 |
 
 > 金鑰注入範例（控制中樞做）：於 `infra/.env` 加一行 `GEMINI_API_KEY=xxxx` 與 `OCR_PROVIDER=gemini`；compose 以 `${GEMINI_API_KEY:-}` 帶入。`infra/.env` 已被 root `.gitignore` 的 `.env` 規則忽略。
 
@@ -44,6 +46,7 @@ enqueue ──> Redis(BullMQ, AOF) ──> ltcsng-ocr-worker
 ```
 - 可靠性：BullMQ `attempts:3` + 指數 backoff；`jobId` 去重冪等；成本/未配置錯誤標記 `UnrecoverableError`（不重試、不重複外呼）。
 - 邊界：worker 無對外主機埠（純消費者）；內網 `redis:6379`；非 root 執行。
+- 部署接線：`ocrsources` 是上傳端與 worker 共用的來源 volume（worker 唯讀），`ocrsourceregistry` 另存 sidecar metadata；`LocalSourceHandleProducer.produce()` 產生實際 64hex handle，消費時 `parse()` 重新檢查檔案、大小、MIME 與 15 分鐘 TTL。Redis 只收到 handle/摘要。
 
 ## 佇列契約
 - Queue：`ocr-jobs`；Job：`{ jobId, tenant, source: { kind: 'local-file', handle, mimeType, bytes, expiresAt } }`；Result：`OcrStoredResult`（只含 `textHandle`，見 `src/ocr-client.ts`）。base64/URI 會在入列前拒絕。

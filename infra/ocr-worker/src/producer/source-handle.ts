@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { access, chmod, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { constants as FS } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { OcrSource } from '../ocr-client';
 
 /**
@@ -24,6 +24,16 @@ export const MAX_SOURCE_BYTES = 7_000_000;
 export const MAX_SOURCE_TTL_MS = 15 * 60 * 1000;
 const HANDLE_RE = /^[a-f0-9]{64}$/;
 const MIME_SET: ReadonlySet<string> = new Set(SOURCE_MIME_TYPES);
+
+function isInsideRoot(root: string, candidate: string): boolean {
+  // Windows realpath may expand an 8.3 path and has case-insensitive semantics.
+  // Normalize only for the containment comparison; the sidecar keeps the
+  // canonical path returned by realpath for deterministic consumption.
+  const fold = process.platform === 'win32' ? (value: string) => value.toLowerCase() : (value: string) => value;
+  const r = fold(resolve(root)).replace(/[\\/]$/, '');
+  const c = fold(resolve(candidate));
+  return c !== r && (c.startsWith(`${r}/`) || c.startsWith(`${r}\\`));
+}
 
 export class SourceHandleError extends Error {
   constructor(readonly code: string, message: string) {
@@ -58,21 +68,30 @@ export interface ProduceOptions {
   now?: () => number;
 }
 
+export interface SourceHandleProducerOptions {
+  /** Restrict registered files to the explicitly mounted OCR source volume. */
+  sourceRoot?: string;
+  /** Test hook for permission hardening. */
+  chmod?: (path: string, mode: number) => Promise<void>;
+}
+
 /**
  * 本機來源 handle 產生器/解析器。綁定一個 registry 目錄（sidecar 存放處）。
  */
 export class LocalSourceHandleProducer {
   private readonly registryDir: string;
+  private readonly sourceRoot?: string;
   private readonly now: () => number;
   private readonly chmodFn: (path: string, mode: number) => Promise<void>;
 
   constructor(
     registryDir: string,
     now: () => number = () => Date.now(),
-    opts: { chmod?: (path: string, mode: number) => Promise<void> } = {},
+    opts: SourceHandleProducerOptions = {},
   ) {
     if (!registryDir) throw new SourceHandleError('LTCS-OCR-024', 'registry 目錄不可為空');
     this.registryDir = registryDir;
+    this.sourceRoot = opts.sourceRoot ? resolve(opts.sourceRoot) : undefined;
     this.now = now;
     this.chmodFn = opts.chmod ?? chmod; // 可注入（測試 chmod 失敗注入）；預設 node:fs/promises chmod
   }
@@ -95,18 +114,31 @@ export class LocalSourceHandleProducer {
     }
     const clock = opts.now ?? this.now;
 
+    const resolvedPath = resolve(realPath);
+    if (this.sourceRoot && !isInsideRoot(this.sourceRoot, resolvedPath)) {
+      throw new SourceHandleError('LTCS-OCR-027', `來源不在 OCR_SOURCE_ROOT 內：${realPath}`);
+    }
+
     // 證明來源檔存在、可讀、為一般檔（fail-closed）。只 stat/access，不讀內容。
     let info;
+    let canonicalPath: string;
     try {
-      info = await stat(realPath);
+      canonicalPath = await realpath(resolvedPath);
+      info = await stat(canonicalPath);
     } catch {
-      throw new SourceHandleError('LTCS-OCR-020', `來源檔不存在：${realPath}`);
+      throw new SourceHandleError('LTCS-OCR-020', `來源檔不存在：${resolvedPath}`);
     }
-    if (!info.isFile()) throw new SourceHandleError('LTCS-OCR-020', `來源非一般檔：${realPath}`);
+    if (this.sourceRoot) {
+      const canonicalRoot = await realpath(this.sourceRoot).catch(() => this.sourceRoot!);
+      if (!isInsideRoot(canonicalRoot, canonicalPath)) {
+        throw new SourceHandleError('LTCS-OCR-027', `來源 symlink 不在 OCR_SOURCE_ROOT 內：${realPath}`);
+      }
+    }
+    if (!info.isFile()) throw new SourceHandleError('LTCS-OCR-020', `來源非一般檔：${canonicalPath}`);
     try {
-      await access(realPath, FS.R_OK);
+      await access(canonicalPath, FS.R_OK);
     } catch {
-      throw new SourceHandleError('LTCS-OCR-020', `來源檔不可讀（權限）：${realPath}`);
+      throw new SourceHandleError('LTCS-OCR-020', `來源檔不可讀（權限）：${canonicalPath}`);
     }
     const bytes = info.size;
     if (!Number.isInteger(bytes) || bytes <= 0 || bytes > MAX_SOURCE_BYTES) {
@@ -117,7 +149,7 @@ export class LocalSourceHandleProducer {
     // 64 hex【隨機】handle：與內容無關聯＝無法由 handle 反推原文。
     const handle = randomBytes(32).toString('hex');
 
-    const sidecar: Sidecar = { realPath, mimeType: opts.mimeType, bytes, expiresAt };
+    const sidecar: Sidecar = { realPath: resolvedPath, mimeType: opts.mimeType, bytes, expiresAt };
     try {
       await mkdir(this.registryDir, { recursive: true, mode: 0o700 });
       const p = this.sidecarPath(handle);
@@ -168,11 +200,18 @@ export class LocalSourceHandleProducer {
     }
     // 重新證明來源檔仍存在、為一般檔、仍可讀、且大小未變（消費時點可能被刪/換空檔/換超大/改權限，Codex Major 1）。
     let info;
+    let canonicalPath: string;
     try {
-      info = await stat(sidecar.realPath);
+      canonicalPath = await realpath(sidecar.realPath);
+      info = await stat(canonicalPath);
     } catch {
       await rm(this.sidecarPath(handle), { force: true });
       throw new SourceHandleError('LTCS-OCR-020', `來源檔已不存在：${sidecar.realPath}`);
+    }
+    const canonicalRoot = this.sourceRoot ? await realpath(this.sourceRoot).catch(() => this.sourceRoot!) : undefined;
+    if (canonicalRoot && !isInsideRoot(canonicalRoot, canonicalPath)) {
+      await rm(this.sidecarPath(handle), { force: true });
+      throw new SourceHandleError('LTCS-OCR-027', '來源 symlink 已離開 OCR_SOURCE_ROOT');
     }
     if (!info.isFile()) throw new SourceHandleError('LTCS-OCR-020', `來源非一般檔：${sidecar.realPath}`);
     try {

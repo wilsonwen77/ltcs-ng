@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +18,25 @@ async function tmp(): Promise<string> {
 }
 
 describe('LocalSourceHandleProducer — 來源 handle 產生/解析 + retention（隱私邊界）', () => {
+  it('部署邊界：設定 sourceRoot 時只允許掛載來源目錄內檔案', async () => {
+    const dir = await tmp();
+    try {
+      const sourceRoot = join(dir, 'sources');
+      const outside = join(dir, 'outside.jpg');
+      await mkdir(sourceRoot, { recursive: true });
+      await writeFile(outside, 'outside');
+      const producer = new LocalSourceHandleProducer(join(dir, 'registry'), undefined, { sourceRoot });
+      await expect(producer.produce(outside, { mimeType: 'image/jpeg' })).rejects.toThrow(/LTCS-OCR-027/);
+      const inside = join(sourceRoot, 'inside.jpg');
+      await writeFile(inside, 'inside');
+      const source = await producer.produce(inside, { mimeType: 'image/jpeg' });
+      const resolved = await producer.parse(source.handle);
+      expect(resolved.realPath).toBe(inside);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('C1 allow：有效本機來源 → 產生 64hex handle、descriptor 欄位正確、parse 可解析回 metadata', async () => {
     const dir = await tmp();
     const src = join(dir, 'source.jpg');

@@ -50,7 +50,9 @@ async function main(): Promise<void> {
   const worker = localCpu
     ? (() => {
         const registryDir = process.env.OCR_SOURCE_REGISTRY_DIR || join(cfg.artifactDir, 'source-registry');
-        const producer = new LocalSourceHandleProducer(registryDir);
+        const producer = new LocalSourceHandleProducer(registryDir, undefined, {
+          sourceRoot: process.env.OCR_SOURCE_ROOT,
+        });
         // 模型完整性（Codex 整合退修 Major #2）：本機 CPU 模式**必須**驗證模型 sha256，缺少即 fail-closed
         // 拒絕啟動（不再只警告後以未綁定內容的 URL 下載）；僅明示 OCR_ALLOW_UNVERIFIED_MODEL=1（開發）時略過。
         const modelIntegrity = resolveModelIntegrity(process.env);
