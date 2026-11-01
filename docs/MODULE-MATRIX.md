@@ -103,8 +103,8 @@
 
 > 📋 補錄 3 統計/儀表板模組（已 commit+自測；2026-11-01 Codex 非作者複驗通過）。皆唯讀、不觸金流：
 > - 🟢 **照護總覽彙總（dashboard）**：唯讀 `GET /dashboard/summary`，取 3 專屬碼近 7 日彙總；**patient 層 403**（跨住民彙整限 user/system 層）；不觸金流。全量測試通過。
-> - 🟢 **跌倒率月統計（fall-stats）**：唯讀、月統計、無金額（commit 3f57611）；`batch9-rate-indicators.spec.ts` 覆蓋月份、patient deny、租戶隔離。全量測試通過。
-> - 🟢 **壓瘡率月統計（wound-stats）**：唯讀、月統計、無金額（commit 3f57611）；`batch9-rate-indicators.spec.ts` 覆蓋月份、patient deny、租戶隔離。全量測試通過。
+> - 🟢 **跌倒率月統計（fall-stats）**：唯讀、月統計、無金額（原始功能 commit 3f57611；fail-safe 測試補強 commit 3ad8631）；`batch9-rate-indicators.spec.ts` 覆蓋月份、patient deny、租戶隔離與非法值排除。全量測試通過。
+> - 🟢 **壓瘡率月統計（wound-stats）**：唯讀、月統計、無金額（原始功能 commit 3f57611；fail-safe 測試補強 commit 3ad8631）；`batch9-rate-indicators.spec.ts` 覆蓋月份、patient deny、租戶隔離與非法值排除。全量測試通過。
 
 ## 1.5 政府規劃法定軸與缺口折入（v2.4，2026-11-01）
 
