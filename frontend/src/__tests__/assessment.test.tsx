@@ -160,6 +160,22 @@ describe('FB3-2/FB3-3 submitAssessment 去敏 + fail-closed', () => {
   });
 });
 
+describe('Task 2 開案→評估跨頁帶入', () => {
+  it('只帶入開案表已有的評估欄位，避免使用者重新輸入', () => {
+    render(
+      <MemoryRouter initialEntries={[{
+        pathname: '/cases/pat-1/assess',
+        state: { intakeAssessment: { cmsLevel: '第4級', disabilityDegree: '重度' } },
+      }]}>
+        <Routes><Route path="/cases/:id/assess" element={<AssessmentPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect((screen.getByLabelText('進食') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('CMS 失能等級') as HTMLSelectElement).value).toBe('第4級');
+    expect((screen.getByLabelText('身障程度') as HTMLSelectElement).value).toBe('重度');
+  });
+});
+
 describe('AssessmentPage 畫面/即時驗證/去敏守衛', () => {
   it('渲染巴氏 10 項與失能、送出鈕', () => {
     renderAt('/cases/pat-1/assess');

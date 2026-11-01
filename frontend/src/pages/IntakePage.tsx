@@ -60,7 +60,15 @@ export default function IntakePage() {
       idemKey.current = newIdempotencyKey(); // 成功才換鍵
       reset();
       // patientId 已於 submitIntake 驗為 opaque；導頁再 encodeURIComponent 防禦。
-      navigate(`/cases/${encodeURIComponent(result.patientId)}`);
+      // 開案後直接進評估；只攜帶已在開案表明確填寫、且不含姓名/識別資訊的評估欄位。
+      navigate(`/cases/${encodeURIComponent(result.patientId)}/assess`, {
+        state: {
+          intakeAssessment: {
+            cmsLevel: form.cmsLevel,
+            disabilityDegree: form.disabilityDegree,
+          },
+        },
+      });
     } catch (e2) {
       // fail-closed：顯示失敗、不導向、不留假個案；鍵不換（重試沿用，後端冪等去重）。
       setErr((e2 as Error).message || t('intake.errGeneric'));

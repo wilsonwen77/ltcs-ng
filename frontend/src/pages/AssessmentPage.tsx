@@ -1,8 +1,8 @@
 // Batch3 開案後評估：巴氏量表(10 項) + CMS 失能等級 + 身障程度，綁個案(route :id)。
 // 🔴 去敏：route id 須 opaque（非真名）才作業；不顯示/不送真名；id 進 URL 前 encodeURIComponent。
 // 🔴 PROD fail-closed：送出失敗不假成功、不導回。沿用 intake 的 FieldSection/Fields/即時驗證模式。
-import { useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { isOpaquePatientId } from '../api/fhir';
@@ -18,6 +18,7 @@ import { SelectField } from '../components/intake/Fields';
 
 export default function AssessmentPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { form, errors, isValid, total, setBarthel, setField, reset } = useAssessmentForm();
@@ -34,6 +35,19 @@ export default function AssessmentPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const idemKey = useRef(newIdempotencyKey());
+
+  // 開案→評估只接受受控 enum；不把自由文字、姓名或任何識別資訊帶入下一頁。
+  useEffect(() => {
+    const state = location.state as { intakeAssessment?: { cmsLevel?: unknown; disabilityDegree?: unknown } } | null;
+    const next = state?.intakeAssessment;
+    if (!next) return;
+    if (typeof next.cmsLevel === 'string' && (CMS_LEVELS as readonly string[]).includes(next.cmsLevel)) {
+      setField('cmsLevel', next.cmsLevel as (typeof CMS_LEVELS)[number]);
+    }
+    if (typeof next.disabilityDegree === 'string' && (DISABILITY_DEGREES as readonly string[]).includes(next.disabilityDegree)) {
+      setField('disabilityDegree', next.disabilityDegree as (typeof DISABILITY_DEGREES)[number]);
+    }
+  }, [location.state, setField]);
 
   // 🔴 去敏守衛：非 opaque id（可能是真名）→ 直接 replace 導回清單，將真名從 URL 清除（不回顯）。
   if (!isOpaquePatientId(id)) {

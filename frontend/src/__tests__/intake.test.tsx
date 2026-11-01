@@ -333,7 +333,7 @@ describe('F1/F2 IntakePage 渲染/即時驗證/去敏', () => {
     expect(keyOf(3)).not.toBe(keyOf(2)); // 成功後換新鍵（防下一案沿用舊鍵）
   });
 
-  it('成功導向 URL 只含 opaque patientId、不含姓名（Codex R3 m2）', async () => {
+  it('成功直接進入評估 URL 只含 opaque patientId、不含姓名（Task 2）', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve({ ok: true, status: 201, json: async () => ({ created: true, caseId: 'pat-9', patientId: 'pat-9', displayName: '王大明' }) })),
@@ -348,7 +348,7 @@ describe('F1/F2 IntakePage 渲染/即時驗證/去敏', () => {
       fireEvent.submit(screen.getByLabelText('個案入案表單'));
     });
     const path = screen.getByTestId('loc').textContent ?? '';
-    expect(path).toBe('/cases/pat-9');
+    expect(path).toBe('/cases/pat-9/assess');
     expect(path).not.toContain('王'); // 真名不進 URL
   });
 });
