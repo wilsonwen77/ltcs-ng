@@ -22,6 +22,7 @@ export const zhHant = {
     navHome: '首頁',
     navCases: '個案',
     navMedication: '藥品',
+    navPharmacistWorkbench: '藥師工作台',
     navPersonnel: '人員',
     navInventory: '倉儲',
     navMenu: '菜單',
