@@ -12,6 +12,7 @@ describe('pharmacist local OCR agent bridge', () => {
     const { enqueuePharmacistLocalFile: enqueue } = await import('../api/pharmacistLocalAgent');
     await expect(enqueue(new File(['x'], 'paper.jpg', { type: 'image/jpeg' }), '其他紙本')).rejects.toThrow('不安全');
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls[0]?.[1]).toMatchObject({ headers: { 'Content-Type': 'image/jpeg', 'X-LTCS-Document-Type': 'other' } });
     fetchSpy.mockRestore();
     vi.unstubAllEnvs();
   });
