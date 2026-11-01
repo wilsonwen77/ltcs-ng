@@ -88,6 +88,7 @@ npm run build       # tsc → dist/
 | `GEMINI_OUTPUT_USD_PER_1K` | 0.0008 | output 保守單價（高於官方） |
 | `OCR_COST_SAFETY_FACTOR` | 2 | 估價安全係數 |
 | `OCR_COST_REDIS_URL` | redis://ocr-cost-redis:6379 | 成本帳本專用 redis |
+| `PHARMACIST_STATUS_URL` | （compose 內網由 `ltcsng-bff:3001` 注入） | 地端 OCR 完成後回報最小 `needs-review` status；不含原文／fields |
 
 ## 殘留／下一步
 - 🟠 **真 Redis Lua 執行**（含 `ocr-cost-redis` always-fsync 的斷電耐久）待整合環境實測（本輪 mock 驗語義＋配置層保證）。
