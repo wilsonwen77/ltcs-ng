@@ -268,3 +268,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-BACKEND-REGRESSION-20261102`—以 Jest 原生 JSON reporter 重新執行五個 backend suite：5 suites／36 tests，36 passed、0 failed、0 pending；結果讀回後寫入 `docs/evidence/five-module-backend-regression-20261102.json`，暫存報告與測試產生的 registry 已清理。
 
 補錄（2026-11-02）：`FIVE-MODULE-QF-FINAL-RECHECK-20261102`—納入 backend 36/36 新鮮證據後重跑正式 gate；Evidence 由 5 升為 6，紅項維持 4 個：repository closure、roundDelta added/frozen、finalGate conditional、P9 partial。沒有把紅結果升格為完成。
+
+補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-REGRESSION-JSON-20261102`—以 Vitest JSON reporter 完成前端全量回歸：169 suites／522 tests，522 passed、0 failed、0 pending；結果讀回後寫入 `docs/evidence/five-module-frontend-regression-20261102.json`，暫存 JSON 報告已刪除。

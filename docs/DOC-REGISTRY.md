@@ -209,3 +209,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-BACKEND-REGRESSION-20261102` — 五個 backend suite 以 JSON reporter 完成新鮮回歸：36/36 通過、0 failed、0 pending；證據已綁 manifest。
 
 補錄（2026-11-02）：`FIVE-MODULE-QF-FINAL-RECHECK-20261102` — 納入 backend 新鮮證據後重跑 QF gate；Evidence 6，仍保留 4 個正式交付紅項。
+
+補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-REGRESSION-JSON-20261102` — 前端全量 Vitest 新鮮回歸 169 suites／522 tests 全數通過，證據已綁 manifest。
