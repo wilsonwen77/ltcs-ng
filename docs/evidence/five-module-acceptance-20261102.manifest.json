@@ -24,7 +24,7 @@
     "P9": {"status": "partial", "ui": "pharmacist workbench、menu、inventory、caregiver、assistive pages", "cli": "frontend/backend/OCR regression", "visitor": "n/a; local-only delivery"}
   },
   "roundDeltaTest": {"changeKind": "strengthened", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-20-step-regression", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "five-module-batch-acceptance-20261102.md", "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
-  "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "5de509e997ac6cb41fa74ee63dd5614a98edaa55", "explicitPathCommit": true, "secretScan": {"status": "preliminary", "evidencePath": "../PROGRESS.md", "evidenceSha256": "not-bound"}},
+  "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "fccc15e", "explicitPathCommit": true, "secretScan": {"status": "preliminary", "evidencePath": "../PROGRESS.md", "evidenceSha256": "not-bound"}},
   "evidence": [
     {"id": "five-module-20-step-regression", "kind": "batch-regression", "status": "pass", "path": "five-module-batch-acceptance-20261102.md", "summary": "五模組整批回歸與 20 步施工證據。"},
     {"id": "frontend-regression", "kind": "test", "status": "pass", "path": "../PROGRESS.md", "summary": "前端 53 files／522 tests、typecheck、build。"},
@@ -37,7 +37,7 @@
     {"severity": "red", "id": "R-OCR-PROD", "description": "正式 Redis 5+、TLS、服務認證尚未綁定。", "next": "由 infra 在核准變更窗完成部署設定。"},
     {"severity": "red", "id": "R-FINAL-GATE", "description": "manifest 尚未取得 exit 0 final gate。", "next": "更新 delivery commit 與 secret evidence 後重跑。"}
   ],
-  "closureAudit": {"required": true, "worktreeStatus": "manifest 新增前 clean；待本檔提交後重綁 delivery commit。", "untrackedArtifacts": "本 manifest 尚未提交；提交後重新綁定 delivery commit。", "legacyManifests": "不改寫既有舊 manifest。", "blockedManifests": "舊 manifest 仍維持 pending-final-gate，不升格。", "deploymentStatus": "LOCAL ONLY / NOT DEPLOYED", "residualDisposition": "Critical 0／Major 0；Red 3 保留", "nextAction": "補裝置入口、部署設定與 machine-readable secret evidence 後重跑 final gate。", "waitingOnWilsonCount": 0},
+  "closureAudit": {"required": true, "worktreeStatus": "manifest 已以 explicit-path commit fccc15e 提交；目前工作樹乾淨。", "untrackedArtifacts": "無本批未追蹤交付檔。", "legacyManifests": "不改寫既有舊 manifest。", "blockedManifests": "舊 manifest 仍維持 pending-final-gate，不升格。", "deploymentStatus": "LOCAL ONLY / NOT DEPLOYED", "residualDisposition": "Critical 0／Major 0；Red 3 保留", "nextAction": "補裝置入口、部署設定與 machine-readable secret evidence 後重跑 final gate。", "waitingOnWilsonCount": 0},
   "finalGate": {"status": "conditional", "updatedAt": "2026-11-02T05:20:00+08:00", "command": "bash ~/.claude/scripts/quality-check.sh --manifest docs/evidence/five-module-acceptance-20261102.manifest.json"},
   "selfAssessment": {"green": "五模組程式與回歸證據已集中。", "yellow": "正式環境未部署。", "orange": "secret scan 尚未綁定 machine-readable hash。", "red": "裝置入口、部署設定、final gate 未閉合。", "p9": "UI 與 CLI 證據存在；無外部 visitor。", "fourSide": "上：baseline/delivery commits；下：測試與 diff；左：working tree；右：部署／final gate。"}
 }
