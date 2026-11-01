@@ -16,7 +16,7 @@ export async function enqueuePharmacistLocalFile(file: File, documentType: Local
   if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) throw new Error('紙本格式不支援');
   const res = await fetch(`${OCR_LOCAL_AGENT_URL.replace(/\/$/, '')}/v1/intake`, {
     method: 'POST',
-    headers: { 'Content-Type': file.type, 'X-LTCS-Document-Type': documentType },
+    headers: { 'Content-Type': file.type, 'X-LTCS-Document-Type': documentType === '藥袋' ? 'medication-bag' : documentType === '處方箋' ? 'prescription' : 'other' },
     body: file,
   });
   if (!res.ok) throw new Error(`本機 OCR agent 回應 ${res.status}`);
