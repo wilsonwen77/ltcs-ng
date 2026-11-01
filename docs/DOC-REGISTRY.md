@@ -205,3 +205,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-QF-IMMUTABLE-COMMIT-20261102` — deliveryCommit 已綁完整 immutable hash；正式 gate 紅項收斂至 repository closure、roundDelta、finalGate 與 P9，仍未宣稱交付。
 
 補錄（2026-11-02）：`FIVE-MODULE-SECRET-SCAN-MACHINE-20261102` — 新增可機讀 secret scan 證據，五模組交付範圍無 credential-shaped matches；manifest evidence 數升為 5，正式 gate 仍保留 4 個紅項。
+
+補錄（2026-11-02）：`FIVE-MODULE-BACKEND-REGRESSION-20261102` — 五個 backend suite 以 JSON reporter 完成新鮮回歸：36/36 通過、0 failed、0 pending；證據已綁 manifest。
