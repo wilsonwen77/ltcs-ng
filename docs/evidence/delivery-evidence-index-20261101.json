@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "qf-delivery-evidence-index.v1",
+  "project": "ltcs-ng",
+  "deliveryTarget": "artifact",
+  "status": "pending-final-gate",
+  "baseline": "7b0c9232eedeeb0b6ee864207041c61e812058a7",
+  "head": "a0578862631d1a270f937a8771330e2f81677ffb",
+  "greenEvidence": [
+    "docs/evidence/hapi-batch5-20261101.md",
+    "docs/evidence/hapi-batch6-20261101.md",
+    "docs/evidence/hapi-batch9-20261101.md",
+    "docs/evidence/ocr-redis-no-phi-20261101.md",
+    "backend/test/integration.hapi.spec.ts: 39 passed / 1 skipped / 0 failed",
+    "backend/test/batch9-rate-indicators.spec.ts: 14 passed",
+    "backend/test/glucose.spec.ts: 8 passed",
+    "backend/test/vital-signs.spec.ts: 8 passed"
+  ],
+  "residuals": [
+    {"id": "R-GATE6", "severity": "red", "status": "skipped", "owner": "Wilson/infra", "nextAction": "decide partition-aware bulk export or keep disabled"},
+    {"id": "R-FINAL-GATE", "severity": "red", "status": "not-run", "owner": "control-center", "nextAction": "run executable QF final gate with manifest"},
+    {"id": "R-OCR-PROD", "severity": "orange", "status": "not-released", "owner": "infra", "nextAction": "bind production key/volume/backup under approved change window"},
+    {"id": "R-OFFICIAL-CODES", "severity": "red", "status": "blocked", "owner": "Wilson", "nextAction": "supply official code, amount and reporting originals"}
+  ],
+  "repositoryControl": {
+    "workingTree": "clean-at-creation",
+    "secretScan": "not-bound-in-this-draft",
+    "finalGate": "not-run"
+  }
+}
