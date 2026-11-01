@@ -49,6 +49,7 @@ import AppointmentBoardPage from './pages/AppointmentBoardPage';
 import CaseTransportPage from './pages/CaseTransportPage';
 import TransportBoardPage from './pages/TransportBoardPage';
 import StatisticsPage from './pages/StatisticsPage';
+import PharmacistWorkbenchPage from './pages/PharmacistWorkbenchPage';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session, loading } = useApp();
@@ -116,6 +117,7 @@ export default function App() {
                 <Route path="/appointment-board" element={<AppointmentBoardPage />} />
                 <Route path="/transport-board" element={<TransportBoardPage />} />
                 <Route path="/statistics" element={<StatisticsPage />} />
+                <Route path="/pharmacy-workbench" element={<PharmacistWorkbenchPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AppShell>
