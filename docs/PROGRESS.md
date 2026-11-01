@@ -238,3 +238,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REAL-REDIS-20261102`—發現既有 6379 Redis 3.0.504 不符合 BullMQ Redis >=5 要求；未修改既有服務，啟動隔離 Redis 7 容器於 16379 重跑 `medication-pipeline` 與 `redis-no-phi.integration`，8/8 passed、typecheck 通過，容器已停止。第一波仍待 BFF durable status 真回報與整批驗收。
 
 補錄（2026-11-02）：`MEDICATION-OCR-BFF-STATUS-REPORTER-20261102`—OCR worker 在 `PHARMACIST_STATUS_URL` 設定時，完成地端 OCR 後以 HTTP 回報 BFF durable status；只送 needs-review、opaque handles 與 FHIR blocked，不送原文／fields。status reporter 5/5、typecheck 通過，commit `53b2884`。尚待隔離 BFF HTTP server＋Redis worker 同時實跑，正式環境仍需 Redis 5+。
+
+補錄（2026-11-02）：`MEDICATION-OCR-STATUS-E2E-20261102`—以隔離 Redis 7＋真 BullMQ worker＋本機 HTTP BFF receiver 完成端到端測試；worker 消費來源 handle、產生加密 artifact、回報 needs-review status，BFF 收到資料不含 text／fields。定點 1/1、typecheck 通過，commit `0b8104d`。正式部署仍需 Redis 5+ 與實際 BFF URL／TLS 設定。
