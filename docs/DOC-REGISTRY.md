@@ -217,3 +217,5 @@
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-DEPLOYMENT-PREFLIGHT-20261102` — 新增 agent URL 範例與接手部署契約，明列認證、CORS、真機 E2E、MIME/大小與隱私邊界；狀態仍為部署前置。
 
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-LISTENER-20261102` — OCR worker 新增 opt-in loopback HTTP listener；2/2 contract tests、typecheck/build 通過，未設定 token/port 時停用，正式部署仍待驗收。
+
+補錄（2026-11-02）：`FIVE-MODULE-OCR-FULL-REGRESSION-20261102` — OCR worker 全量 19 files／87 passed／3 skipped／0 failed；skipped 不升格，證據已寫入 manifest。

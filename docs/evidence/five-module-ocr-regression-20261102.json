@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "vitest-summary.v1",
+  "scope": ["infra/ocr-worker"],
+  "command": "npm test -- --run",
+  "status": "pass-with-skips",
+  "numTotalTestFiles": 19,
+  "numPassedTestFiles": 19,
+  "numTotalTests": 90,
+  "numPassedTests": 87,
+  "numFailedTests": 0,
+  "numSkippedTests": 3,
+  "note": "Three environment-dependent tests remain skipped; skipped is not promoted to pass. Local agent HTTP 2/2 and real Redis/BFF status E2E are included.",
+  "capturedAt": "2026-11-02T05:38:00+08:00"
+}

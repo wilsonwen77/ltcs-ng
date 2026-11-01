@@ -276,3 +276,5 @@
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-DEPLOYMENT-PREFLIGHT-20261102`—補上 `frontend/.env.example` 的 `VITE_OCR_LOCAL_AGENT_URL` 與 OCR README 的部署接手契約，明列 localhost binding、認證、CORS、MIME/大小、真機 E2E 與不得送 BFF/Gemini 的前置條件；這是部署準備，不宣稱 agent 已上線。
 
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-LISTENER-20261102`—OCR worker 新增 opt-in loopback listener：`POST /v1/intake` 以 token、MIME、7MB、job/tenant 白名單驗證，原始位元組只落 `OCR_SOURCE_ROOT`，BullMQ 只收到 opaque descriptor；HTTP contract 2/2、typecheck/build 通過。未設定 `OCR_LOCAL_AGENT_PORT/TOKEN` 時保持停用，正式 token/CORS/真機 E2E 仍待部署驗收。
+
+補錄（2026-11-02）：`FIVE-MODULE-OCR-FULL-REGRESSION-20261102`—OCR worker 全量回歸 19 files／90 tests：87 passed、0 failed、3 skipped；local agent 2/2、真 Redis/BFF status E2E 通過，skipped 仍保留環境依賴紅／橘項，不升格。
