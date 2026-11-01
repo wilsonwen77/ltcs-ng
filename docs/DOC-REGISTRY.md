@@ -221,3 +221,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-OCR-FULL-REGRESSION-20261102` — OCR worker 全量 19 files／87 passed／3 skipped／0 failed；skipped 不升格，證據已寫入 manifest。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REDIS7-RECHECK-20261102` — 隔離 Redis 7 重跑後 19 files／89 passed／1 skipped／0 failed；只剩 Windows symlink 權限環境案例。
+
+補錄（2026-11-02）：`FIVE-MODULE-OCR-EVIDENCE-SEMANTICS-20261102` — evidence status 校正為整條命令 exit 0 的 pass，JSON note 保留 Windows symlink skipped；不升格 skipped 個案。

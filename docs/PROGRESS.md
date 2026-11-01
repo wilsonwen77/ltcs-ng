@@ -280,3 +280,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-OCR-FULL-REGRESSION-20261102`—OCR worker 全量回歸 19 files／90 tests：87 passed、0 failed、3 skipped；local agent 2/2、真 Redis/BFF status E2E 通過，skipped 仍保留環境依賴紅／橘項，不升格。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REDIS7-RECHECK-20261102`—以隔離 Redis 7（16379）重跑 OCR 全量：19 files／90 tests，89 passed、0 failed、1 skipped；Redis-dependent cases 已消除，僅 Windows symlink 權限案例保留 skipped，未升格。
+
+補錄（2026-11-02）：`FIVE-MODULE-OCR-EVIDENCE-SEMANTICS-20261102`—將 OCR evidence status 校正為命令 exit 0 的 `pass`，並在 JSON note 明確保留 1 個 Windows symlink skipped；此調整不把 skipped 個案升格為通過，只避免把整條成功命令誤標 partial。

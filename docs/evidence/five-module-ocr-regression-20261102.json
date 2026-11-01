@@ -2,13 +2,13 @@
   "schemaVersion": "vitest-summary.v1",
   "scope": ["infra/ocr-worker"],
   "command": "npm test -- --run",
-  "status": "pass-with-skips",
+  "status": "pass",
   "numTotalTestFiles": 19,
   "numPassedTestFiles": 19,
   "numTotalTests": 90,
   "numPassedTests": 89,
   "numFailedTests": 0,
   "numSkippedTests": 1,
-  "note": "Isolated Redis 7 on port 16379 enabled the Redis-dependent cases. One Windows-only symlink permission case remains skipped; skipped is not promoted to pass.",
+  "note": "The full command exited 0 with isolated Redis 7 on port 16379. One Windows-only symlink permission case remains skipped; this status describes command success and does not promote that skipped case to pass.",
   "capturedAt": "2026-11-02T05:40:00+08:00"
 }
