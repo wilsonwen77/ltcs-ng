@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "local-agent-e2e.v1",
+  "status": "pass",
+  "capturedAt": "2026-11-02T07:32:00+08:00",
+  "environment": "isolated workstation; Redis 7 on 127.0.0.1:16379",
+  "checks": {
+    "listener": "127.0.0.1:4317",
+    "validIntakeStatus": 202,
+    "invalidTokenStatus": 401,
+    "sourceBytesStoredLocally": 11,
+    "queuePayloadContainsRawBytes": false,
+    "queuePayloadContainsOpaqueHandle": true,
+    "fhirWrite": "blocked-until-pharmacist-confirmation",
+    "externalProvider": "blocked"
+  },
+  "notes": "The worker was run with a development-only unverified-model override and a synthetic truncated image; OCR processing failure is expected after intake. This evidence proves the HTTP/privacy boundary only, not production deployment or true device UX."
+}

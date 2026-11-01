@@ -288,3 +288,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-OCR-EVIDENCE-SEMANTICS-20261102`—將 OCR evidence status 校正為命令 exit 0 的 `pass`，並在 JSON note 明確保留 1 個 Windows symlink skipped；此調整不把 skipped 個案升格為通過，只避免把整條成功命令誤標 partial。
 
 補錄（2026-11-02）：`FIVE-MODULE-RESIDUAL-TRUTH-RECHECK-20261102`—重新檢視 compose、local-agent listener 與 manifest 後，將 R-DEVICE-ENTRY 從「尚未接線」校正為「listener 已實作／測試通過，但正式工作站尚未啟用 token/CORS 並完成真機 E2E」；同步修正 selfAssessment 的 deployment evidence 描述。QF final gate 仍維持 conditional，未升格交付。
+
+補錄（2026-11-02）：`FIVE-MODULE-LOCAL-AGENT-ISOLATED-E2E-20261102`—在隔離 Redis 7 與本機 OCR worker listener 實跑 HTTP intake：合法 token／MIME 回 202，錯 token 回 401；Redis job 只含 opaque handle，原始 11 bytes 僅落本機來源目錄。使用開發限定的 unverified-model override 與合成截斷影像，故只證明隱私／接線邊界，不升格正式部署或真機 UX。

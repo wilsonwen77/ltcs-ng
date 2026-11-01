@@ -229,3 +229,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-OCR-EVIDENCE-SEMANTICS-20261102` — evidence status 校正為整條命令 exit 0 的 pass，JSON note 保留 Windows symlink skipped；不升格 skipped 個案。
 
 補錄（2026-11-02）：`FIVE-MODULE-RESIDUAL-TRUTH-RECHECK-20261102` — 重新核對 compose 與 local-agent listener，將 manifest 的裝置入口殘留改為「已實作／未正式啟用與真機驗證」，並保留 deployment／finalGate 紅項；未升格交付。
+
+補錄（2026-11-02）：`FIVE-MODULE-LOCAL-AGENT-ISOLATED-E2E-20261102` — 隔離 Redis 7＋本機 listener 實測 202／401、opaque handle 與本機 source boundary；證據已寫入 `five-module-local-agent-e2e-20261102.json`，不代表 production 或真機 UX 完成。
