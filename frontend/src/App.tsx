@@ -44,6 +44,7 @@ import CaseChargeItemPage from './pages/CaseChargeItemPage';
 import CaseRestraintPage from './pages/CaseRestraintPage';
 import CasePainPage from './pages/CasePainPage';
 import CaseDevicePage from './pages/CaseDevicePage';
+import CaseCaregiverSupportPage from './pages/CaseCaregiverSupportPage';
 import CaseAppointmentPage from './pages/CaseAppointmentPage';
 import AppointmentBoardPage from './pages/AppointmentBoardPage';
 import CaseTransportPage from './pages/CaseTransportPage';
@@ -104,6 +105,7 @@ export default function App() {
                 <Route path="/cases/:id/restraints" element={<CaseRestraintPage />} />
                 <Route path="/cases/:id/pain" element={<CasePainPage />} />
                 <Route path="/cases/:id/devices" element={<CaseDevicePage />} />
+                <Route path="/cases/:id/caregiver-support" element={<CaseCaregiverSupportPage />} />
                 <Route path="/cases/:id/appointments" element={<CaseAppointmentPage />} />
                 <Route path="/cases/:id/transport" element={<CaseTransportPage />} />
                 <Route path="/medication" element={<MedicationPage />} />

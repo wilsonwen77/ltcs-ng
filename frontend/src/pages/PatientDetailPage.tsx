@@ -36,6 +36,7 @@ const CARE_LINKS: { seg: string; key: string; icon: IconName; tone: string }[] =
   { seg: 'immunizations', key: 'cases.immunizations', icon: 'immunization', tone: 'care' },
   { seg: 'handovers', key: 'cases.handovers', icon: 'handover', tone: 'care' },
   { seg: 'devices', key: 'cases.devices', icon: 'device', tone: 'care' },
+  { seg: 'caregiver-support', key: 'cases.caregiverSupport', icon: 'careplan', tone: 'care' },
   { seg: 'charge-items', key: 'cases.chargeItems', icon: 'charge', tone: 'ops' },
   { seg: 'bed-assignments', key: 'cases.bedAssignments', icon: 'residents', tone: 'ops' },
   { seg: 'appointments', key: 'cases.appointments', icon: 'calendar', tone: 'care' },
