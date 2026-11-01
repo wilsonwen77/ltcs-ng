@@ -196,3 +196,5 @@
 ## 六、關鍵教訓(已入紀錄)
 - **作者不可驗自己高風險工作**：PoC 代理自寫 happy-path 測試過綠≠安全；非作者 Codex 跑碼即破。異質審查必要。(QF-06)
 - 完成宣稱需非作者複核；我方「C-01已證明」已修正為退修。
+
+補錄（2026-11-01）：`MEDICATION-BATCH6-CSV-MASTER-GATE-20261101`（Batch 6 foundation）—藥師 CSV 預覽後端注入 `MedicationMasterService`，僅在伺服器藥品主檔已就緒且健保碼有效時接受 `drugCode`；未知碼拒絕，主檔未就緒則 fail-closed。補 institution scope、PII header、unknown/unavailable registry、patient scope deny 測試；後端定點 5/5、lint/build 通過，前端 CSV/workbench 5/5、typecheck 通過。commit `afea8de`。本段仍是 Batch 6 基礎層，尚未宣稱 CSV 匯入落 FHIR、紙本 OCR、藥師確認回寫或模組整體完成。Claude/其他 AI 接手前置：先讀 `docs/superpowers/plans/2026-11-01-pharmacist-workbench-plan.md`、`docs/superpowers/specs/2026-11-01-pharmacist-workbench-design.md` 與本筆；沿用伺服器主檔 gate，禁止把前端假健保碼送入正式 FHIR，禁止把敏感藥袋／處方箋送 Gemini。

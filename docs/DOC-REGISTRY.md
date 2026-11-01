@@ -139,3 +139,5 @@
 
 補錄（2026-11-01）：`MEDICATION-ATTEMPT-IDEMPOTENCY-HAPI-GATE-20261101`（控制中樞強制閘）— `REQUIRE_HAPI=1` 實跑 `integration.hapi.spec.ts -t MedicationStatement`；因 `127.0.0.1:8081/fhir/metadata` 未提供服務，2 cases 明確 FAIL、38 cases skipped。此收據只證明 fail-closed gate 有效，不代表 HAPI 程式錯誤已定位；下一手需先處理內網 HAPI/Keycloak 整合與測試入口，再重跑。
 補錄（2026-11-01）：`MEDICATION-ATTEMPT-IDEMPOTENCY-HAPI-ISOLATED-20261101` — 啟動隔離 HAPI/Keycloak stack 並 bootstrap realm；custom auth image 對 `tenant-A` 回 partition name 不合法，改用 stock HAPI 做非 SMART 的 boundary evidence，MedicationStatement 真 HAPI 2/2 通過；測試容器已停止。此證據只涵蓋 partition/conditional create，不涵蓋自訂 SMART interceptor；下一輪 owner 為 infra/hapi，需修 partition naming/routing 契約後再用 custom image 重跑。
+
+補錄（2026-11-01）：`MEDICATION-BATCH6-CSV-MASTER-GATE-20261101` — Batch 6 Medication foundation 已將藥師 CSV 預覽接到伺服器 `MedicationMasterService`；健保碼未知或主檔未就緒一律拒絕，避免前端假碼進正式 FHIR。commit `afea8de`；測試證據為 backend 5/5、lint/build、frontend CSV/workbench 5/5、typecheck。後續仍需紙本 OCR、藥師確認、FHIR readback、CSV adapter 與模組驗收。
