@@ -155,3 +155,5 @@
 補錄（2026-11-02）：`MEDICATION-BATCH6-OCR-STATUS-HANDOFF-20261102` — 新增藥師 OCR 狀態交接契約與 institution-scope endpoint；只允許 opaque handles／狀態摘要，拒絕原文與未人工覆核結果。commit `16cddb3`；backend pharmacist 8/8、lint/build 通過。
 
 補錄（2026-11-02）：`FIVE-MODULE-WAVE-BATCH-ACCEPTANCE-20261102` — 第一波五模組改採整批交付；五模組全部完成、整合、測試與批次驗收前，不對外宣稱波次完成，也不切換後五模組。
+
+補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-EVIDENCE-20261102` — 菜單與倉儲頁新增前端閉環測試，覆蓋空清單與輸入阻擋；2/2 通過、typecheck/build/diff check 通過，commit `5ec7c7c`。僅為證據補強，不代表五模組波次完成；照顧者支持、輔具登錄前端及 Medication OCR durable 查詢仍待施工。
