@@ -143,3 +143,5 @@
 補錄（2026-11-01）：`MEDICATION-BATCH6-CSV-MASTER-GATE-20261101` — Batch 6 Medication foundation 已將藥師 CSV 預覽接到伺服器 `MedicationMasterService`；健保碼未知或主檔未就緒一律拒絕，避免前端假碼進正式 FHIR。commit `afea8de`；測試證據為 backend 5/5、lint/build、frontend CSV/workbench 5/5、typecheck。後續仍需紙本 OCR、藥師確認、FHIR readback、CSV adapter 與模組驗收。
 
 補錄（2026-11-01）：`MEDICATION-BATCH6-PAPER-INTAKE-GATE-20261101` — 新增藥師紙本輸入註冊契約與 institution scope endpoint；只接受 local-file opaque handle，不接受 path／原圖／OCR 全文，且人工覆核前禁止雲端 provider 與 FHIR write。commit `435daa1`；backend pharmacist 定點 7/7、lint/build 通過。後續 owner 仍為 Batch 6：實際 OCR job、人工確認與 readback。
+
+補錄（2026-11-01）：`MEDICATION-BATCH6-OCR-REVIEW-ENVELOPE-20261101` — OCR worker 對外交接改用最小 `needs-review` envelope，只含 opaque handles 與摘要，不含 OCR 原文／欄位；`reviewRequired=false` 與非法 handle 皆拒絕。commit `40c00f1`；OCR 定點 28 passed／2 skipped、typecheck 通過。
