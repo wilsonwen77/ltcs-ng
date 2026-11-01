@@ -6,9 +6,9 @@
   "numTotalTestFiles": 19,
   "numPassedTestFiles": 19,
   "numTotalTests": 90,
-  "numPassedTests": 87,
+  "numPassedTests": 89,
   "numFailedTests": 0,
-  "numSkippedTests": 3,
-  "note": "Three environment-dependent tests remain skipped; skipped is not promoted to pass. Local agent HTTP 2/2 and real Redis/BFF status E2E are included.",
-  "capturedAt": "2026-11-02T05:38:00+08:00"
+  "numSkippedTests": 1,
+  "note": "Isolated Redis 7 on port 16379 enabled the Redis-dependent cases. One Windows-only symlink permission case remains skipped; skipped is not promoted to pass.",
+  "capturedAt": "2026-11-02T05:40:00+08:00"
 }

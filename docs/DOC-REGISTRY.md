@@ -219,3 +219,5 @@
 補錄（2026-11-02）：`MEDICATION-LOCAL-AGENT-LISTENER-20261102` — OCR worker 新增 opt-in loopback HTTP listener；2/2 contract tests、typecheck/build 通過，未設定 token/port 時停用，正式部署仍待驗收。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-FULL-REGRESSION-20261102` — OCR worker 全量 19 files／87 passed／3 skipped／0 failed；skipped 不升格，證據已寫入 manifest。
+
+補錄（2026-11-02）：`FIVE-MODULE-OCR-REDIS7-RECHECK-20261102` — 隔離 Redis 7 重跑後 19 files／89 passed／1 skipped／0 failed；只剩 Windows symlink 權限環境案例。

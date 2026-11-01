@@ -34,7 +34,7 @@
     {"id": "backend-five-module-regression", "kind": "test-summary", "status": "pass", "path": "five-module-backend-regression-20261102.json", "summary": "5 suites／36 tests 全部通過。"},
     {"id": "frontend-five-module-regression", "kind": "test-summary", "status": "pass", "path": "five-module-frontend-regression-20261102.json", "summary": "169 suites／522 tests 全部通過。"},
     {"id": "medication-local-agent-bridge", "kind": "feature-test", "status": "pass", "path": "../PROGRESS.md", "summary": "藥師圖片／PDF 本機 OCR agent 接線，5/5 targeted tests、typecheck/build 通過。"},
-    {"id": "ocr-worker-full-regression", "kind": "test-summary", "status": "partial", "path": "five-module-ocr-regression-20261102.json", "summary": "19 files／87 passed／3 skipped／0 failed；skipped 不升格。"}
+    {"id": "ocr-worker-full-regression", "kind": "test-summary", "status": "partial", "path": "five-module-ocr-regression-20261102.json", "summary": "19 files／89 passed／1 skipped／0 failed；僅 Windows symlink 權限案例 skipped。"}
   ],
   "ledger": {"checked": true, "status": "reviewed", "reviewedAt": "2026-11-02T05:20:00+08:00", "note": "獨立檢視五模組程式、測試、compose 與文件；將裝置入口、正式部署與 final gate 明確保留為紅項，未把隔離環境證據升格為 production 通過。", "matchedKnownErrors": ["R-OCR-PROD", "R-DEVICE-ENTRY", "R-FINAL-GATE"], "newCandidateErrors": []},
   "residuals": [
