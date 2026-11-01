@@ -1292,6 +1292,7 @@ describe('Batch6 服務紀錄/eMAR 真 HAPI 整合 (Observation 生理測量 / M
 describe('Batch9 報表 真 HAPI 整合 (MeasureReport 彙總指標)', () => {
   let app: INestApplication | undefined;
   let up = false;
+  let measureReference = 'Measure/adl-improve-rate';
   beforeAll(async () => {
     if (!REQUIRE_HAPI) return;
     up = await hapiUp();
@@ -1320,6 +1321,7 @@ describe('Batch9 報表 真 HAPI 整合 (MeasureReport 彙總指標)', () => {
           group: [{ population: [{ code: { text: 'numerator' } }, { code: { text: 'denominator' } }] }],
         });
       expect([200, 201, 409]).toContain(fixture.status);
+      if (fixture.body?.id) measureReference = `Measure/${fixture.body.id}`;
     }
   }, 30000);
   afterAll(async () => app?.close());
@@ -1332,7 +1334,7 @@ describe('Batch9 報表 真 HAPI 整合 (MeasureReport 彙總指標)', () => {
     if (!gateHapi(up, 'bb9 measurereport')) return;
     const mr = await request(app!.getHttpServer()).post('/fhir/MeasureReport').set(bear(supA())).send({
       resourceType: 'MeasureReport', status: 'complete', type: 'summary',
-      measure: 'Measure/adl-improve-rate', period: { start: '2026-09-01', end: '2026-09-30' },
+      measure: measureReference, period: { start: '2026-09-01', end: '2026-09-30' },
       group: [{ measureScore: { value: 0.72 }, population: [{ code: { text: 'numerator' }, count: 36 }, { code: { text: 'denominator' }, count: 50 }] }],
     });
     expect([200, 201]).toContain(mr.status);
