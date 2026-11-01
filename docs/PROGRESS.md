@@ -226,3 +226,5 @@
 補錄（2026-11-02）：`MEDICATION-INTAKE-DESCRIPTOR-BRIDGE-20261102`—前端新增藥師 intake descriptor API，只接受 OCR 本機代理產生的 64 hex opaque handle，拒絕瀏覽器自行偽造 handle；receipt 必須維持 `needs-review`、external provider blocked、FHIR blocked。前端定點 2/2、typecheck 通過，commit `8bee2a6`。實際瀏覽器檔案到本機 OCR agent 的部署橋接仍為紅項，未假稱已上傳。
 
 補錄（2026-11-02）：`OCR-LOCAL-INTAKE-ENQUEUE-BRIDGE-20261102`—OCR worker 新增地端 agent bridge：先由 `LocalSourceHandleProducer` 驗證檔案並產生短效 opaque handle，再以最小 descriptor 入 BullMQ；測試證明 queue payload 不含原圖內容。定點 1/1、typecheck 通過，commit `250b4d0`。仍需將此 agent 接到實際手機／桌面檔案入口與部署環境，未宣稱 production bridge 完成。
+
+補錄（2026-11-02）：`FIVE-MODULE-PAGE-REGRESSION-20261102`—以五模組批次口徑補上照顧者支持與輔具登記個案頁測試，覆蓋空清單、錯誤阻擋與成功回報；定點 2/2、typecheck 通過，commit `2ef71c7`。第一波仍待 OCR 實際裝置橋接與整批驗收。
