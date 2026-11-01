@@ -53,18 +53,19 @@ async function hapiUp(): Promise<boolean> {
 }
 
 async function ensurePartition(name: string, id: number): Promise<void> {
-  try {
-    await fetch(`${HAPI}/DEFAULT/$partition-management-create-partition`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/fhir+json' },
-      body: JSON.stringify({
-        resourceType: 'Parameters',
-        parameter: [{ name: 'id', valueInteger: id }, { name: 'name', valueCode: name }],
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {
-    /* 已存在或忽略 */
+  const response = await fetch(`${HAPI}/DEFAULT/$partition-management-create-partition`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/fhir+json' },
+    body: JSON.stringify({
+      resourceType: 'Parameters',
+      parameter: [{ name: 'id', valueInteger: id }, { name: 'name', valueCode: name }],
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+  // 只有成功或明確的「已存在」才可繼續；401/403/404/5xx 不得被吞掉造成假綠。
+  if (![200, 201, 204, 409].includes(response.status)) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`partition provisioning failed for ${name}: HTTP ${response.status} ${body.slice(0, 300)}`);
   }
 }
 
@@ -94,8 +95,10 @@ describe('真 HAPI 整合：partitioning 端到端租戶隔離 (Gate#2)', () => 
     if (!REQUIRE_HAPI) return; // 非強制：此組真 HAPI 測試為 it.skip，不建 app(省資源、不污染 env)
     up = await hapiUp();
     if (!up) return; // gateHapi 會因 REQUIRE_HAPI 丟錯(大聲 FAIL)
-    await ensurePartition(TENANT_A, 1);
-    await ensurePartition(TENANT_B, 2);
+    if (process.env.HAPI_PARTITIONS_PREPROVISIONED !== '1') {
+      await ensurePartition(TENANT_A, 1);
+      await ensurePartition(TENANT_B, 2);
+    }
     process.env.FHIR_BASE_URL = HAPI;
     // 不覆寫 FHIR_CLIENT → 使用真 HapiFhirClient。
     const { AppModule } = await import('../src/app.module');
