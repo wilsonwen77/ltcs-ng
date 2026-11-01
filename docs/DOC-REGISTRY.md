@@ -145,3 +145,5 @@
 補錄（2026-11-01）：`MEDICATION-BATCH6-PAPER-INTAKE-GATE-20261101` — 新增藥師紙本輸入註冊契約與 institution scope endpoint；只接受 local-file opaque handle，不接受 path／原圖／OCR 全文，且人工覆核前禁止雲端 provider 與 FHIR write。commit `435daa1`；backend pharmacist 定點 7/7、lint/build 通過。後續 owner 仍為 Batch 6：實際 OCR job、人工確認與 readback。
 
 補錄（2026-11-01）：`MEDICATION-BATCH6-OCR-REVIEW-ENVELOPE-20261101` — OCR worker 對外交接改用最小 `needs-review` envelope，只含 opaque handles 與摘要，不含 OCR 原文／欄位；`reviewRequired=false` 與非法 handle 皆拒絕。commit `40c00f1`；OCR 定點 28 passed／2 skipped、typecheck 通過。
+
+補錄（2026-11-01）：`TEN-MODULE-WAVE-PLAN-20261101` — 十模組施工波次計畫已建立於 `docs/superpowers/plans/2026-11-01-ten-module-wave-plan.md`；每模組獨立閉環、測試、commit、登記，並排除金流／申報／薪資／法定通報紅線。
