@@ -4,7 +4,7 @@
 > 🔒 **規格表鎖定位置**：`D:\life\ltcs-ng\SPEC-BASELINE.md`
 > 📇 **文件唯一索引**：`D:\life\ltcs-ng\docs\DOC-REGISTRY.md`（規格書/日誌/狀態/工作法的正式路徑都在此；新增同類文件前先查，防版本紊亂）
 > 📌 **紀律：每一輪結束前更新本檔**（Wilson 2026-10-22 指示）；維護：Claude
-> 最後更新：2026-11-01 20:31 台北 ｜ 北極星：好用便利真實服務
+> 最後更新：2026-11-01 20:47 台北 ｜ 北極星：好用便利真實服務
 > 依據：`SPEC-BASELINE.md`、各 `docs/*`、`D:\life\LTCS-inventory\*`
 
 - 2026-11-01（循環施工 H / BB4-3）🟢 **Batch4 CarePlan/CareTeam 真 HAPI 隔離整合完成一輪**：使用隔離 `ltcsng-isohapi`（HAPI 18120、Keycloak 18121、預建 tenant-A/B partition）執行 `REQUIRE_HAPI=1` 且啟用 BFF 出站認證的 `integration.hapi.spec.ts -t "Batch4 照護計畫"`；BB4-3 CarePlan 綁 Patient 建/讀＋跨租戶不可見、CareTeam 綁 Patient/contained Practitioner 建/讀＋人員姓名去敏均通過（2 passed、38 skipped）。本輪僅驗證既有端點，不宣稱其餘 HAPI matrix 或 `/careplan/case` 完成；隔離 stack 非正式環境。
@@ -23,6 +23,7 @@
 - 2026-11-01（Task 3 連續施工） 🟢 **排班完成後直接進床邊服務紀錄**：成功送出排班後導向 `/cases/:id/service-records`，只攜帶 `scheduleCompleted=true`；失敗仍停留原頁。TDD RED→GREEN；前端全量 45 files／503 passed、typecheck 通過；commit `c2447f6`。🟡 床邊服務→給藥／交班／統計尚未串接；三段流程目前是 UI 導覽，不等同後端資料落地。
 - 2026-11-01（Task 3 連續施工） 🟢 **床邊服務紀錄成功後提供「繼續交班」**：新增明確下一步按鈕導向 `/cases/:id/handovers`，只帶 `serviceRecordCompleted=true` 流程旗標；不自動跳轉，保留同頁追加多筆照護紀錄的能力。新增頁面回歸測試；前端全量 **46 files／504 passed**、typecheck 通過。🟡 交班頁後續給藥／品質統計與真 HAPI readback 尚未接通；流程旗標不代表 FHIR 落地。
 - 2026-11-01（藥師工作台第一批） 🟢 **雙模式藥師工作台與受控 CSV／紙本入口完成**：新增 `/pharmacy-workbench`，預設便利模式，可切換健保 VPN 參考密集模式；手機入口支援 `capture=environment` 拍攝處方箋、藥袋與其他紙本，原圖只停在本地待辨識狀態。新增 CSV 安全契約（欄位白名單、個資欄位拒絕、錯誤列全批拒絕、正式藥品碼可注入驗證、只預覽不寫 FHIR）與預覽匯出；前端全量 **48 files／509 passed**、typecheck 通過；commit `3e87bca`。🟡 地端 OCR opaque handle、後端 CSV 批次匯入／匯出、正式藥品主檔查碼尚未接通；🔴 健保 VPN、申報與官方計價仍未接。
+- 2026-11-01（藥師工作台連續施工） 🟢 **後端 CSV 預覽安全閘完成**：新增 `POST /pharmacy-workbench/csv/preview`，要求機構層 `MedicationRequest.r` 或 `MedicationStatement.r`；病人層 token 403，個資欄位與欄數錯誤拒絕，正式藥品主檔未注入時任何藥碼 fail-closed，且只回預覽不寫 FHIR。backend 定點 3/3、lint/build 通過；前端 CSV／工作台 5/5、typecheck 通過。🟡 尚未做後端真正 CSV 匯出與批次寫入；🔴 健保 VPN、申報與官方計價仍未接。後續接手必須先接伺服器正式藥品主檔，再放行藥碼列。
 - 2026-11-01（後端回歸修復） 🟢 **補掉 Dashboard 測試假阻塞**：FakeFhirStore 的 `code` 查詢原本只支援單一 `system|code`，不符合 FHIR 逗號 OR 查詢；Dashboard 三個專屬碼因此被錯誤過濾成 0。修正測試替身支援逗號 OR，`dashboard.spec.ts` 8/8 通過；commit `d7a2641`。這是測試基礎設施修正，不宣稱真 HAPI 已完成。
 - 2026-11-01（循環開發下一輪） 🟢 **兩個非紅線模組並行落版**：評鑑自評表 `QuestionnaireResponse` 骨架（服務類型、四大項、題目/答案/狀態、DocumentReference/Binary 證據參照、租戶隔離、readback；4 tests）commit `9aaaaad`；輔具登記／申請骨架（資產、狀態/類型白名單、冪等、租戶與病人綁定；3 tests）commit `e0b0592`。AppModule 已確認兩者註冊；兩線 lint/build/diff 通過。刻意未做官方配分、金額、額度、給付碼或政府申報。🟡 下一批可繼續開啟 HAPI matrix 與服務紀錄擴充；🔴 final gate／正式部署與法規紅線維持未做。
 - 2026-11-01（全面推進批次） 🟢 **HAPI＋非紅線模組並行完成**：真 HAPI Batch1-2 r3 實跑 5 passed（CRUD、DELETE 租戶隔離、intake rollback、intake idempotency、cross-tenant isolation），commit `36576b9`；照顧者支持服務記錄骨架新增 `POST/GET /caregiver-supports`，含 RelatedPerson 綁定、8 類白名單、Idempotency-Key、租戶／病人隔離、readback，3 tests passed，lint/build/diff 通過，commit `2877e60`。刻意未加入 GA 計價、額度、部分負擔或政府申報。🟡 其餘 HAPI matrix 仍分批開啟；🔴 final gate／正式部署與金額紅線維持未做。

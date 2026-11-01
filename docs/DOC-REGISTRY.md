@@ -78,6 +78,7 @@
 - 2026-11-01 `TASK3-SCHEDULE-SERVICE-RECORD-NAV-20261101`：排班成功後接續 `/service-records`，僅傳遞完成旗標；新增回歸測試，commit `c2447f6`。給藥、交班、品質統計與真 HAPI readback仍待後續施工。
 - 2026-11-01 `TASK3-SERVICE-HANDOVER-NAV-20261101`：服務紀錄成功後提供明確「繼續交班」按鈕導向 `/handovers`，保留追加多筆紀錄能力；只傳遞 `serviceRecordCompleted=true`，新增頁面回歸測試，前端 504/504、typecheck 通過。交班後續模組與真 HAPI readback仍待施工。
 - 2026-11-01 `PHARMACIST-WORKBENCH-CSV-PHOTO-20261101`：新增藥師工作台設計／施工計畫與 `/pharmacy-workbench` 雙模式 UI；紙本拍照入口與 CSV 安全預覽／匯出完成，原圖不上雲、未確認不寫 FHIR。commit `3e87bca`；後續接手必讀 `docs/superpowers/specs/2026-11-01-pharmacist-workbench-design.md` 與對應 plan，先完成地端 OCR handle、後端批次 CSV 與正式主檔查碼，再接健保 VPN 或申報。
+- 2026-11-01 `PHARMACIST-CSV-BACKEND-PREVIEW-20261101`：新增受 SMART scope 保護的 `POST /pharmacy-workbench/csv/preview`；機構層藥品讀取可預覽，病人層拒絕，個資／欄數／未註冊藥碼 fail-closed，絕不寫 FHIR。backend 3/3、lint/build 通過；後續接手不得在正式藥品主檔未注入前放行藥碼列。
 - 2026-11-01 `DASHBOARD-CODE-OR-FIX-20261101`：修正 FakeFhirStore 的 FHIR `code` 逗號 OR 查詢語意，恢復 Dashboard 聚合測試的正確資料；commit `d7a2641`。僅測試替身，不改正式 HAPI 行為。
 - 2026-10-26 建立本中樞；工作法落 WORKFLOW-11、修 PROGRESS 舊政策矛盾、路徑統一登記。待：AGENTS.md 指標（L 閘，待 Wilson 授權）。
 - 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026`：Wilson 授權把 11 條與變更廣播升為全域＋各專案統一工作法；kernel=`qf-v8.1.0`，SHA-256=`0957ca1b58b6840eebef2ccfbd9d7ba9fc89e6c2ccb6e8e99906e6b7544bf884`。本專案 `AGENTS.md` 已接 `DOC-REGISTRY.md`＋`WORKFLOW-11.md`；各 lane 在下一次接工／安全交接點重載，不中斷現行工作。
