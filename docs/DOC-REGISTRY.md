@@ -163,3 +163,5 @@
 補錄（2026-11-02）：`ASSISTIVE-REGISTRATION-FRONTEND-20261102` — 新增輔具登記 API、個案頁、路由與入口，涵蓋申請狀態與資產編號；後端維持 Basic profile、tenant、Patient scope、白名單與 readback。測試 2/2、typecheck/build/diff check 通過，commit `d8a0df5`。五模組波次仍未整批結案。
 
 補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-REGRESSION-20261102` — 前端全量回歸 51 test files／517 tests 全數通過，typecheck 與 diff check 通過；僅證明現有前端未回歸，Medication OCR durable 查詢與後端整合尚未關閉。
+
+補錄（2026-11-02）：`MEDICATION-OCR-DURABLE-STATUS-20261102` — OCR 狀態現在寫入最小 durable NDJSON registry，並提供 institution-scoped GET 查詢；只存 opaque handles 與狀態摘要，FHIR 仍鎖在人工覆核後。後端 8/8、lint 通過，commit `0c1fab0`。真實檔案上傳／worker 接線與第一波批次驗收仍待完成。
