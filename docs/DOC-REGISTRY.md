@@ -25,6 +25,7 @@
 | 核心目的／北極星 | `D:/life/ltcs-ng/PROJECT-NORTHSTAR.md` | 好用便利真實服務；拍板 2026-10-22 |
 | 聯合開發規格基線 | `D:/life/ltcs-ng/SPEC-BASELINE.md` | **活檔**：每輪有規格/決策變動即更新並記 `supersededBy`（Wilson 2026-10-22）。非凍結。 |
 | 模組對照表 | `D:/life/ltcs-ng/docs/MODULE-MATRIX.md` | 哪個模組對哪些 FHIR 資源；產出 2026-10-23 |
+| 現行系統地圖 | `D:/life/ltcs-ng/docs/SYSTEM-MAP.md` | **唯一現行交叉地圖**：角色／UI 路由／backend domain／FHIR／批次／狀態／證據／owner；以舊 238 模組盤點與 MODULE-MATRIX 為來源，不取代兩者 |
 | 藥品子系統 SPEC | `D:/life/ltcs-ng/docs/SPEC-medication-subsystem.md` | 用藥史／快選／仿單／衛教；原圖地端 OCR、去識別文字才可選配 Gemini、健保 VPN 功能定義（2026-10-27 最新邊界） |
 | 藥品接管問題台帳 | `D:/life/ltcs-ng/docs/MEDICATION-RESCUE-LEDGER-20261027.md` | P0/P1/P2 問題、已修證據、阻擋與逐項驗收門檻；不得作為已交付證明 |
 | 藥品研究記錄 | `D:/life/ltcs-ng/docs/research/MEDICATION-RESEARCH.md` | 藥品所有研究事實彙整（供 SPEC 索引）；research/ 為研究記錄區 |
