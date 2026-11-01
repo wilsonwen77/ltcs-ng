@@ -121,3 +121,4 @@
 4. **主系統 MD（AGENTS.md）保持精簡**：放本檔與專案 overlay 指標，以及確實必須常駐的專案執行規則；共享清單正文只存本檔一份。
 
 補錄（2026-11-01）：`MEDICATION-ATTEMPT-IDEMPOTENCY-HAPI-GATE-20261101`（控制中樞強制閘）— `REQUIRE_HAPI=1` 實跑 `integration.hapi.spec.ts -t MedicationStatement`；因 `127.0.0.1:8081/fhir/metadata` 未提供服務，2 cases 明確 FAIL、38 cases skipped。此收據只證明 fail-closed gate 有效，不代表 HAPI 程式錯誤已定位；下一手需先處理內網 HAPI/Keycloak 整合與測試入口，再重跑。
+補錄（2026-11-01）：`MEDICATION-ATTEMPT-IDEMPOTENCY-HAPI-ISOLATED-20261101` — 啟動隔離 HAPI/Keycloak stack 並 bootstrap realm；custom auth image 對 `tenant-A` 回 partition name 不合法，改用 stock HAPI 做非 SMART 的 boundary evidence，MedicationStatement 真 HAPI 2/2 通過；測試容器已停止。此證據只涵蓋 partition/conditional create，不涵蓋自訂 SMART interceptor；下一輪 owner 為 infra/hapi，需修 partition naming/routing 契約後再用 custom image 重跑。
