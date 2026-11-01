@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOrganization, listOrganizations, orgName } from '../api/organization';
+import { FACILITY_SERVICE_TYPES, createOrganization, facilityServiceTypesOf, listOrganizations, orgName } from '../api/organization';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
@@ -27,6 +27,16 @@ describe('organization api', () => {
     expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toMatchObject({ name: '附設日照', partOfId: 'o-1' });
   });
 
+  it('createOrganization：服務類型帶入 body', async () => {
+    const fetchSpy = vi.fn().mockResolvedValueOnce(jsonResponse({ resource: org('o-3') }, 201));
+    vi.stubGlobal('fetch', fetchSpy);
+    await createOrganization({ name: '綜合機構', serviceTypes: ['home', 'community'] });
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toMatchObject({
+      name: '綜合機構',
+      serviceTypes: ['home', 'community'],
+    });
+  });
+
   it('createOrganization：後端 400 → 丟', async () => {
     const fetchSpy = vi.fn().mockResolvedValueOnce(jsonResponse({ message: 'bad' }, 400));
     vi.stubGlobal('fetch', fetchSpy);
@@ -40,5 +50,17 @@ describe('organization api', () => {
     expect(rows).toHaveLength(2);
     expect(fetchSpy.mock.calls[0][0]).toMatch(/\/organizations$/);
     expect(orgName(rows[1])).toBe('第二機構');
+  });
+
+  it('facilityServiceTypesOf：只讀受控 extension，忽略未知 URL 並保留綜合標記', () => {
+    expect(FACILITY_SERVICE_TYPES).toEqual(['home', 'community', 'residential']);
+    expect(facilityServiceTypesOf({
+      extension: [
+        { url: 'https://other.example/ext', valueCode: 'home' },
+        { url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type', valueCode: 'home' },
+        { url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type', valueCode: 'comprehensive' },
+        { url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type', valueCode: 'unknown' },
+      ],
+    })).toEqual(['home', 'comprehensive']);
   });
 });

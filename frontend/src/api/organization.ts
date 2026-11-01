@@ -1,8 +1,14 @@
 import { API_BASE } from '../config';
 
+export const FACILITY_SERVICE_TYPES = ['home', 'community', 'residential'] as const;
+export type FacilityServiceType = (typeof FACILITY_SERVICE_TYPES)[number];
+export type FacilityServiceTypeDisplay = FacilityServiceType | 'comprehensive';
+export const FACILITY_SERVICE_TYPE_EXTENSION = 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type';
+
 export interface OrganizationInput {
   name: string;
   partOfId?: string;
+  serviceTypes?: FacilityServiceType[];
 }
 
 export interface OrganizationResource {
@@ -10,6 +16,7 @@ export interface OrganizationResource {
   id?: unknown;
   name?: unknown;
   partOf?: { reference?: unknown };
+  extension?: Array<{ url?: unknown; valueCode?: unknown }>;
 }
 
 function newIdempotencyKey(): string {
@@ -32,13 +39,28 @@ export function orgName(o: OrganizationResource): string {
   return typeof o.name === 'string' ? o.name : '';
 }
 
+/** 讀取機構受控服務類型 extension；未知 URL/值一律忽略。 */
+export function facilityServiceTypesOf(o: OrganizationResource): FacilityServiceTypeDisplay[] {
+  const values = (o.extension ?? [])
+    .filter((ext) => ext.url === FACILITY_SERVICE_TYPE_EXTENSION)
+    .map((ext) => ext.valueCode)
+    .filter((value): value is FacilityServiceTypeDisplay =>
+      typeof value === 'string' && [...FACILITY_SERVICE_TYPES, 'comprehensive'].includes(value as FacilityServiceTypeDisplay),
+    );
+  return [...new Set(values)];
+}
+
 /** 建立機構資料（經後端去敏＋讀回核對）。回傳落地資源。失敗一律丟。 */
 export async function createOrganization(input: OrganizationInput): Promise<OrganizationResource> {
   const res = await fetch(`${API_BASE}/organizations`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': newIdempotencyKey() },
-    body: JSON.stringify({ name: input.name, ...(input.partOfId ? { partOfId: input.partOfId } : {}) }),
+    body: JSON.stringify({
+      name: input.name,
+      ...(input.partOfId ? { partOfId: input.partOfId } : {}),
+      ...(input.serviceTypes?.length ? { serviceTypes: input.serviceTypes } : {}),
+    }),
   });
   const result = await responseJson(res, 'POST');
   if (!result || typeof result !== 'object' || !('resource' in result)) throw new Error('organization: POST 回應無效');

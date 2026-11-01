@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  FACILITY_SERVICE_TYPES,
   createOrganization,
+  facilityServiceTypesOf,
   listOrganizations,
   orgName,
+  type FacilityServiceType,
   type OrganizationResource,
 } from '../api/organization';
 import {
@@ -34,6 +37,7 @@ export default function OrgRolePage() {
 
   // 建機構
   const [orgNameInput, setOrgNameInput] = useState('');
+  const [serviceTypes, setServiceTypes] = useState<FacilityServiceType[]>(['home']);
   const [orgSubmit, setOrgSubmit] = useState<State>({ kind: 'idle' });
 
   // 指派角色
@@ -84,11 +88,11 @@ export default function OrgRolePage() {
   const catLabel = (c: PersonnelCategory) => t(`personnel.categories.${c}`);
 
   async function onCreateOrg() {
-    if (orgSubmit.kind === 'busy' || orgNameInput.trim() === '') return;
+    if (orgSubmit.kind === 'busy' || orgNameInput.trim() === '' || serviceTypes.length === 0) return;
     setOrgSubmit({ kind: 'busy' });
     try {
-      await createOrganization({ name: orgNameInput.trim() });
-      setOrgNameInput(''); setOrgSubmit({ kind: 'ok' }); setRefresh((v) => v + 1);
+      await createOrganization({ name: orgNameInput.trim(), serviceTypes });
+      setOrgNameInput(''); setServiceTypes(['home']); setOrgSubmit({ kind: 'ok' }); setRefresh((v) => v + 1);
     } catch { setOrgSubmit({ kind: 'err' }); }
   }
 
@@ -113,7 +117,21 @@ export default function OrgRolePage() {
           <span>{t('orgRole.orgNameLabel')}</span>
           <input value={orgNameInput} maxLength={200} onChange={(e) => setOrgNameInput(e.target.value)} />
         </label>
-        <button type="button" className="btn-primary" disabled={orgSubmit.kind === 'busy' || orgNameInput.trim() === ''} onClick={onCreateOrg}>
+        <fieldset className="field">
+          <legend>{t('orgRole.serviceTypeLabel')}</legend>
+          {FACILITY_SERVICE_TYPES.map((type) => (
+            <label key={type}>
+              <input
+                type="checkbox"
+                checked={serviceTypes.includes(type)}
+                onChange={() => setServiceTypes((current) => current.includes(type) ? current.filter((v) => v !== type) : [...current, type])}
+              />
+              {t(`orgRole.serviceTypes.${type}`)}
+            </label>
+          ))}
+          {serviceTypes.length === 0 && <small className="alert">{t('orgRole.serviceTypeRequired')}</small>}
+        </fieldset>
+        <button type="button" className="btn-primary" disabled={orgSubmit.kind === 'busy' || orgNameInput.trim() === '' || serviceTypes.length === 0} onClick={onCreateOrg}>
           {orgSubmit.kind === 'busy' ? t('orgRole.saving') : t('orgRole.orgAdd')}
         </button>
         {orgSubmit.kind === 'ok' && <p role="status">{t('orgRole.orgAdded')}</p>}
@@ -122,7 +140,11 @@ export default function OrgRolePage() {
           <p className="muted">{t('orgRole.orgEmpty')}</p>
         ) : (
           <ul className="org-list">
-            {orgs.map((o) => <li key={String(o.id)}>{orgName(o)}</li>)}
+            {orgs.map((o) => {
+              const types = facilityServiceTypesOf(o);
+              const typeLabel = types.length > 0 ? types.map((type) => t(`orgRole.serviceTypes.${type}`)).join('、') : t('orgRole.serviceTypeNone');
+              return <li key={String(o.id)}>{orgName(o)}<span className="muted">（{t('orgRole.serviceTypesSummary')}{typeLabel}）</span></li>;
+            })}
           </ul>
         )}
       </section>

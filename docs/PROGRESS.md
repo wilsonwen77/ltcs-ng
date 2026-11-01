@@ -4,7 +4,7 @@
 > 🔒 **規格表鎖定位置**：`D:\life\ltcs-ng\SPEC-BASELINE.md`
 > 📇 **文件唯一索引**：`D:\life\ltcs-ng\docs\DOC-REGISTRY.md`（規格書/日誌/狀態/工作法的正式路徑都在此；新增同類文件前先查，防版本紊亂）
 > 📌 **紀律：每一輪結束前更新本檔**（Wilson 2026-10-22 指示）；維護：Claude
-> 最後更新：2026-11-01 14:00 台北 ｜ 北極星：好用便利真實服務
+> 最後更新：2026-11-01 14:45 台北 ｜ 北極星：好用便利真實服務
 > 依據：`SPEC-BASELINE.md`、各 `docs/*`、`D:\life\LTCS-inventory\*`
 
 ## 工作法（全域統一，專案只補差異）
@@ -14,6 +14,7 @@
 - **規格錨點**：`SPEC-BASELINE.md`＋`PROJECT-NORTHSTAR.md`＋`docs/MODULE-MATRIX.md`，於兩個審查閘確認多做、少做或做歪並列為 Major。
 
 ## 更新日誌（每輪一行）
+- 14:45 (11/1) 🟢🟡🔴 **機構服務類型前端接線完成**：`/org-roles` 新增居家式／社區式／住宿式複選，送出受控 `serviceTypes`，列表讀取 canonical extension 並顯示綜合式標記；未知 URL/值不渲染為可信狀態。TDD RED→GREEN；前端全量 **45 files／499 passed**，TypeScript 與 Vite production build 通過。🟡 僅完成結構資料輸入/呈現，未接評鑑配分、給付碼、人員配置或額度；🔴 QF final gate、真 HAPI/Keycloak、部署仍未完成。Claude/其他 AI 接手前置：先讀 `MODULE-MATRIX §1.5a` 與本筆，沿用 `FACILITY_SERVICE_TYPE_EXTENSION`，不得將 `comprehensive` 當單一基礎類型或補寫官方費率/申報。
 - 14:00 (11/1) 🟢🟡🔴 **v2.4 機構服務類型 enum 軸施工完成**：Organization 新增 `serviceTypes` 白名單（`home` 居家式／`community` 社區式／`residential` 住宿式），兩種以上自動加 `comprehensive` 標記；空陣列、重複、未知碼、只送 comprehensive 均 400。資料以受控 `ltc-facility-service-type` extensions 落地，不寫任何金額或給付碼。TDD RED→GREEN；organization 8/8、lint 通過；後端全量 **61/62 suites、807 passed、40 skipped、0 failed**。🟡 評鑑分數、給付適用碼、人員配置與額度仍未接線；🔴 金流／申報／官方配分與 QF final gate 仍封鎖。Claude/其他 AI 接手前置：先讀 MODULE-MATRIX §1.5a 與此筆，勿把 `comprehensive` 當單一基礎服務，也不得加入官方金額或碼表。
 - 13:55 (11/1) 🟢🟡🔴 **人員生命週期前端接線完成**：前端 `personnel` API／清單同步 v2.4 六類，新增受控 lifecycle extensions 解析，清單顯示在職／已離職／已歿與事件日期；未知 extension 不渲染為可信狀態，維持去敏與後端為真。TDD 新增測試後，前端全量 **45 files／497 passed**，TypeScript 與 Vite production build 通過。🟡 本批只做狀態呈現，不新增政府通報、排班撤派或權限自動停用；🔴 QF final gate、真 HAPI/Keycloak、部署仍未完成。
 - 13:40 (11/1) 🟢🟡🔴 **v2.4 人員資格生命週期第二段施工完成（離職／死亡 30 日內異動）**：新增 `POST /personnel/:id/lifecycle`，只接受 `departure|death`，事件日必須為今天以前 30 日內；伺服器讀取並驗證本租戶 Practitioner、要求 `Practitioner.r`＋`Practitioner.u`，以 `active=false` 與 lifecycle event/date extensions 更新，保留歷史資料並 readback 驗證。TDD 先 RED（端點 404）再 GREEN；personnel 13/13、lint 通過；後端全量 **61/62 suites、805 passed、40 skipped、0 failed**。🟡 目前是可驗證記錄工作流，不包含排班撤派、薪資、政府通報外送或正式排程器；🔴 QF final gate、真 HAPI/Keycloak、部署仍未完成。Claude/其他 AI 接手前置：先讀本筆與 `PERSONNEL-V2.4-SIX-CATEGORIES-20261101`，沿用 lifecycle extensions，不得改成刪除 Practitioner、繞過 30 日限制或直接接政府申報。
