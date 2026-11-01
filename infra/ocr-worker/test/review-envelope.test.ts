@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toMedicationReviewEnvelope } from '../src/ocr/review-envelope';
+import { toMedicationReviewEnvelope, toPharmacistOcrStatusHandoff } from '../src/ocr/review-envelope';
 
 const base = {
   jobId: 'job-1', tenant: 'tenant-A', provider: 'tesseract-local', textHandle: 'b'.repeat(64), reviewRequired: true,
@@ -17,5 +17,12 @@ describe('medication OCR review envelope', () => {
   it('拒絕任何繞過人工覆核的結果或非法 handle', () => {
     expect(() => toMedicationReviewEnvelope({ ...base, reviewRequired: false }, 'a'.repeat(64))).toThrow('LTCS-OCR-030');
     expect(() => toMedicationReviewEnvelope(base, 'path/to/file')).toThrow('LTCS-OCR-018');
+  });
+
+  it('產生 BFF 可接收的 needs-review status，維持 FHIR blocked', () => {
+    const status = toPharmacistOcrStatusHandoff(base, 'a'.repeat(64));
+    expect(status).toEqual({ jobId: 'job-1', state: 'needs-review', sourceHandle: 'a'.repeat(64), textHandle: 'b'.repeat(64), reviewRequired: true, fhirWrite: 'blocked-until-pharmacist-confirmation' });
+    expect(status).not.toHaveProperty('text');
+    expect(status).not.toHaveProperty('fields');
   });
 });
