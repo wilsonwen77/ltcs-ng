@@ -165,3 +165,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-REGRESSION-20261102` — 前端全量回歸 51 test files／517 tests 全數通過，typecheck 與 diff check 通過；僅證明現有前端未回歸，Medication OCR durable 查詢與後端整合尚未關閉。
 
 補錄（2026-11-02）：`MEDICATION-OCR-DURABLE-STATUS-20261102` — OCR 狀態現在寫入最小 durable NDJSON registry，並提供 institution-scoped GET 查詢；只存 opaque handles 與狀態摘要，FHIR 仍鎖在人工覆核後。後端 8/8、lint 通過，commit `0c1fab0`。真實檔案上傳／worker 接線與第一波批次驗收仍待完成。
+
+補錄（2026-11-02）：`MEDICATION-INTAKE-DESCRIPTOR-BRIDGE-20261102` — 前端增加 descriptor bridge 與安全 receipt 驗證；不接受瀏覽器偽造 handle，不把原圖／原文送 BFF 或 Gemini。測試 2/2、typecheck 通過，commit `8bee2a6`。實際本機 OCR agent bridge 尚未部署。
