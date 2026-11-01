@@ -26,6 +26,9 @@
 | 聯合開發規格基線 | `D:/life/ltcs-ng/SPEC-BASELINE.md` | **活檔**：每輪有規格/決策變動即更新並記 `supersededBy`（Wilson 2026-10-22）。非凍結。 |
 | 模組對照表 | `D:/life/ltcs-ng/docs/MODULE-MATRIX.md` | 哪個模組對哪些 FHIR 資源；產出 2026-10-23 |
 | 現行系統地圖 | `D:/life/ltcs-ng/docs/SYSTEM-MAP.md` | **唯一現行交叉地圖**：角色／UI 路由／backend domain／FHIR／批次／狀態／證據／owner；以舊 238 模組盤點與 MODULE-MATRIX 為來源，不取代兩者 |
+| 原始採樣差異基線 | `D:/life/ltcs-ng/docs/evidence/original-parity-baseline-20261101.md` | 逐筆 238 模組對照；保守狀態、證據與 owner，供三條垂直流程施工與其他 AI 接手 |
+| 原始規格流程設計 | `D:/life/ltcs-ng/docs/superpowers/specs/2026-11-01-original-parity-and-flow-design.md` | 以原始 inventory 為基準的三條垂直流程與 UX 成功條件 |
+| 原始規格流程施工計畫 | `D:/life/ltcs-ng/docs/superpowers/plans/2026-11-01-original-parity-and-flow-plan.md` | Task 1–4 執行順序、紅線與審查焦點 |
 | 藥品子系統 SPEC | `D:/life/ltcs-ng/docs/SPEC-medication-subsystem.md` | 用藥史／快選／仿單／衛教；原圖地端 OCR、去識別文字才可選配 Gemini、健保 VPN 功能定義（2026-10-27 最新邊界） |
 | 藥品接管問題台帳 | `D:/life/ltcs-ng/docs/MEDICATION-RESCUE-LEDGER-20261027.md` | P0/P1/P2 問題、已修證據、阻擋與逐項驗收門檻；不得作為已交付證明 |
 | 藥品研究記錄 | `D:/life/ltcs-ng/docs/research/MEDICATION-RESEARCH.md` | 藥品所有研究事實彙整（供 SPEC 索引）；research/ 為研究記錄區 |
@@ -67,6 +70,8 @@
 3. 若變更牴觸專案現行做法，控制中樞先停相關施工、回報 Wilson 裁定，再續。
 
 ## §通知紀錄（append-only）
+
+- 2026-11-01 `ORIGINAL-PARITY-FLOW-PLAN-20261101`（Wilson 同意新規劃並要求執行）：新增原始採樣差異設計與施工計畫；Task 1 已逐筆建立 238 模組基線，三條垂直流程作為後續施工入口。影響控制中樞、frontend/backend/FHIR lanes 與所有接手 AI；接工前必讀差異基線、設計規格、施工計畫，不得把部分完成標綠。紅線：官方健保碼、金額、政府申報、薪資、通報仍停等 Wilson＋官方正本。
 - 2026-10-26 建立本中樞；工作法落 WORKFLOW-11、修 PROGRESS 舊政策矛盾、路徑統一登記。待：AGENTS.md 指標（L 閘，待 Wilson 授權）。
 - 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026`：Wilson 授權把 11 條與變更廣播升為全域＋各專案統一工作法；kernel=`qf-v8.1.0`，SHA-256=`0957ca1b58b6840eebef2ccfbd9d7ba9fc89e6c2ccb6e8e99906e6b7544bf884`。本專案 `AGENTS.md` 已接 `DOC-REGISTRY.md`＋`WORKFLOW-11.md`；各 lane 在下一次接工／安全交接點重載，不中斷現行工作。
 - 2026-10-26 `QF-WORKFLOW-11-UNIFICATION-20261026` R2：依非作者審查消除審查深度、QF-17 自動修補、Session 重試與 PROGRESS 舊三時機殘響；kernel 仍為 `qf-v8.1.0`，新 SHA-256=`f8675d1a229d96c5d0b1dbeefe605b1b6508b1b2f232f7758998e41460252767`。前一行 hash 保留作歷史，不再代表現行內容。

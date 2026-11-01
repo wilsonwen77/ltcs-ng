@@ -4,7 +4,7 @@
 > 🔒 **規格表鎖定位置**：`D:\life\ltcs-ng\SPEC-BASELINE.md`
 > 📇 **文件唯一索引**：`D:\life\ltcs-ng\docs\DOC-REGISTRY.md`（規格書/日誌/狀態/工作法的正式路徑都在此；新增同類文件前先查，防版本紊亂）
 > 📌 **紀律：每一輪結束前更新本檔**（Wilson 2026-10-22 指示）；維護：Claude
-> 最後更新：2026-11-01 16:00 台北 ｜ 北極星：好用便利真實服務
+> 最後更新：2026-11-01 16:20 台北 ｜ 北極星：好用便利真實服務
 > 依據：`SPEC-BASELINE.md`、各 `docs/*`、`D:\life\LTCS-inventory\*`
 
 - 2026-11-01（循環施工 H / BB4-3）🟢 **Batch4 CarePlan/CareTeam 真 HAPI 隔離整合完成一輪**：使用隔離 `ltcsng-isohapi`（HAPI 18120、Keycloak 18121、預建 tenant-A/B partition）執行 `REQUIRE_HAPI=1` 且啟用 BFF 出站認證的 `integration.hapi.spec.ts -t "Batch4 照護計畫"`；BB4-3 CarePlan 綁 Patient 建/讀＋跨租戶不可見、CareTeam 綁 Patient/contained Practitioner 建/讀＋人員姓名去敏均通過（2 passed、38 skipped）。本輪僅驗證既有端點，不宣稱其餘 HAPI matrix 或 `/careplan/case` 完成；隔離 stack 非正式環境。
@@ -16,6 +16,7 @@
 - **規格錨點**：`SPEC-BASELINE.md`＋`PROJECT-NORTHSTAR.md`＋`docs/MODULE-MATRIX.md`，於兩個審查閘確認多做、少做或做歪並列為 Major。
 
 ## 更新日誌（每輪一行）
+- 2026-11-01（原始規格對照施工啟動） 🟢🟡 **新規劃已記錄並執行 Task 1**：完成「原始採樣完整度與流程超越」設計規格與施工計畫；以 `D:/life/LTCS-inventory/parsed/all_modules.json` 逐筆建立 238 模組差異基線 `docs/evidence/original-parity-baseline-20261101.md`，保守標示「部分完成／未開始／紅線待裁」，同步更新 `MODULE-MATRIX.md`、`SYSTEM-MAP.md`。現行實測為前端頁面 46、Route 47、backend domain 51；已鎖定三條垂直流程（開案→評估→照護計畫→排班、床邊服務→給藥/紀錄→交班→品質統計、服務→申報準備）。🟡 本輪尚未宣稱流程完成；🔴 HAPI 全矩陣、QF final gate、正式部署與金流／官方碼紅線仍未完成。Claude/其他 AI 接手前置：先讀本筆、差異基線、設計規格、施工計畫與 DOC-REGISTRY，不得把部分完成標綠。
 - 2026-11-01（循環開發下一輪） 🟢 **兩個非紅線模組並行落版**：評鑑自評表 `QuestionnaireResponse` 骨架（服務類型、四大項、題目/答案/狀態、DocumentReference/Binary 證據參照、租戶隔離、readback；4 tests）commit `9aaaaad`；輔具登記／申請骨架（資產、狀態/類型白名單、冪等、租戶與病人綁定；3 tests）commit `e0b0592`。AppModule 已確認兩者註冊；兩線 lint/build/diff 通過。刻意未做官方配分、金額、額度、給付碼或政府申報。🟡 下一批可繼續開啟 HAPI matrix 與服務紀錄擴充；🔴 final gate／正式部署與法規紅線維持未做。
 - 2026-11-01（全面推進批次） 🟢 **HAPI＋非紅線模組並行完成**：真 HAPI Batch1-2 r3 實跑 5 passed（CRUD、DELETE 租戶隔離、intake rollback、intake idempotency、cross-tenant isolation），commit `36576b9`；照顧者支持服務記錄骨架新增 `POST/GET /caregiver-supports`，含 RelatedPerson 綁定、8 類白名單、Idempotency-Key、租戶／病人隔離、readback，3 tests passed，lint/build/diff 通過，commit `2877e60`。刻意未加入 GA 計價、額度、部分負擔或政府申報。🟡 其餘 HAPI matrix 仍分批開啟；🔴 final gate／正式部署與金額紅線維持未做。
 - 2026-11-01（10 輪循環施工收束） 🟢 **可用優先循環完成**：連續完成 10 輪自動施工／自檢：OCR producer 全套 77 passed（2 skipped）、typecheck、build；backend lint/build；custom HAPI＋Keycloak MedicationStatement 真整合 2 passed／38 skipped；compose config、provision shell syntax、diff hygiene、repository durability 全通過。已接受其餘未啟用 HAPI matrix 為後續殘留，不阻塞日常開發。🟡 尚有 38 個 HAPI matrix cases 待逐批開啟；🔴 final gate、正式部署、官方金額／碼表／申報仍未做。

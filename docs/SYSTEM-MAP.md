@@ -1,8 +1,8 @@
 # LTCS-NG 現行系統地圖（權威維護版）
 
-> 版本：2026-11-01｜狀態：建立完成、待整合驗收｜維護者：控制中樞（單一寫者）
+> 版本：2026-11-01｜狀態：差異基線已建立、垂直流程施工中｜維護者：控制中樞（單一寫者）
 > 本檔是「現行系統地圖」唯一入口，不取代 `MODULE-MATRIX.md`（施工藍圖）、`PROGRESS.md`（進度日誌）或舊系統盤點。
-> 盤點基準：Git HEAD `1164d9f5fec867403e9d95f13e5c33a969eb4ce3`；本次建立前工作樹有 153 個既有 dirty 路徑，未納入本檔提交。
+> 盤點基準：Git HEAD `99666336130152c2e21352ccb9f65c61f122de85`；原始 238 模組逐筆基線見 `docs/evidence/original-parity-baseline-20261101.md`。
 
 ## 1. 一頁總覽
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 舊系統 | HomeCare 88、DayCare 75、LiveCare 75，共 238 個登入後模組 | `D:/life/LTCS-inventory/06_全系統模組地圖.md`、`parsed/all_modules.json` | 來源盤點 |
 | 新系統 UI | React Router；登入、儀錶板、個案、評估、照護計畫、排班、藥品、服務、交班、安全、統計等入口 | `frontend/src/App.tsx` | 已接線與持續擴充 |
-| 新系統 API | NestJS backend；目前 40 個 domain 目錄、controller 分布於各 domain | `backend/src/**` | 多數已有測試；正式整合仍分批驗收 |
+| 新系統 API | NestJS backend；目前 51 個 domain 目錄、controller 分布於各 domain | `backend/src/**` | 多數已有測試；正式整合仍分批驗收 |
 | 資料邊界 | FHIR-first；租戶隔離、病人範圍、Idempotency、write-pipeline 去敏 | `SPEC-BASELINE.md`、`MODULE-MATRIX.md`、各 domain spec | 部分已驗證 |
 | 外部系統 | HAPI FHIR、Keycloak/SMART、OCR 本地 artifact、官方 FHIR IG validator、政府申報介接 | `infra/`、`docs/` | 多項仍為整合待辦 |
 
@@ -93,3 +93,11 @@
 2. 本檔不複製 238 個舊模組明細；舊模組明細維持在 `LTCS-inventory/06_全系統模組地圖.md`。
 3. 狀態只可標示「已提交／部分／缺口」並附證據路徑；沒有真 HAPI、官方 validator 或 final gate 證據不得標成正式完成。
 4. 法規、人員分類、金流、政府上傳、臨床簽核等 L 級事項不得由地圖自動授權施工。
+
+## 9. 垂直流程施工入口（2026-11-01）
+
+1. 開案 → 評估 → 照護計畫 → 排班：以 `intake`、`assessment`、`careplan`、`appointment` 串成一次輸入，必須 readback、權限與錯誤證據齊全。
+2. 床邊服務 → 給藥／照護紀錄 → 交班 → 品質統計：共用個案 opaque id，避免重複輸入；統計不得繞過病人／租戶隔離。
+3. 服務執行 → 申報準備 → 審核回覆：目前只允許非金額、非官方碼的準備投影；正式申報仍是紅線待裁。
+
+其他 AI 接手前置：先讀差異基線、設計規格、施工計畫與 DOC-REGISTRY；不得把「部分完成」改標為完成，也不得接入未核准健保碼、金額或政府 API。
