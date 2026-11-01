@@ -4,12 +4,11 @@ set -euo pipefail
 # 隔離環境專用 break-glass provisioning：先用官方 stock HAPI 建立 partition，
 # 再切回含 SMART 攔截器的 custom image。不得對正式 compose 執行。
 
-PROJECT="${COMPOSE_PROJECT_NAME:-ltcsng-isohapi}"
-COMPOSE_FILE="${COMPOSE_FILE:-infra/isolated-hapi/docker-compose.isolated.yml}"
-BASE_URL="${HAPI_BASE_URL:-http://127.0.0.1:18120/fhir}"
-case "$PROJECT" in ltcsng-isohapi) ;; *) echo "refusing non-isolated compose project: $PROJECT" >&2; exit 2 ;; esac
-case "$COMPOSE_FILE" in *isolated-hapi/docker-compose.isolated.yml) ;; *) echo "refusing non-isolated compose file: $COMPOSE_FILE" >&2; exit 2 ;; esac
-case "$BASE_URL" in http://127.0.0.1:18120/fhir|http://localhost:18120/fhir) ;; *) echo "refusing non-isolated HAPI URL: $BASE_URL" >&2; exit 2 ;; esac
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd -P)"
+PROJECT="ltcsng-isohapi"
+COMPOSE_FILE="$REPO_ROOT/infra/isolated-hapi/docker-compose.isolated.yml"
+BASE_URL="http://127.0.0.1:18120/fhir"
 OVERRIDE="$(mktemp)"
 RESPONSE_FILE="$(mktemp)"
 stock_active=0
@@ -24,9 +23,15 @@ cleanup() {
 trap cleanup EXIT
 
 expected_services="$(docker compose -p "$PROJECT" -f "$COMPOSE_FILE" config --services)"
+service_count=0
 for service in $expected_services; do
+  service_count=$((service_count + 1))
   case "$service" in iso-hapi|iso-pg|iso-keycloak) ;; *) echo "refusing unexpected compose service: $service" >&2; exit 2 ;; esac
 done
+[ "$service_count" -eq 3 ] || { echo "refusing incomplete isolated compose service set" >&2; exit 2; }
+compose_config="$(docker compose -p "$PROJECT" -f "$COMPOSE_FILE" config)"
+printf '%s\n' "$compose_config" | grep -F 'image: ltcsng-hapi-auth:' >/dev/null || { echo "refusing non-custom isolated HAPI image" >&2; exit 2; }
+printf '%s\n' "$compose_config" | grep -F '127.0.0.1:18120:8080' >/dev/null || { echo "refusing missing isolated HAPI port" >&2; exit 2; }
 
 cat >"$OVERRIDE" <<'YAML'
 services:
@@ -67,5 +72,10 @@ create_partition tenant-B 2
 echo "[provision] switching back to custom HAPI image"
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" stop iso-hapi >/dev/null
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" up -d iso-hapi >/dev/null
+for _ in $(seq 1 90); do
+  if curl -fsS "$BASE_URL/metadata" >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+curl -fsS "$BASE_URL/metadata" >/dev/null || { echo "[provision] custom HAPI readiness failed" >&2; exit 1; }
 stock_active=0
 echo "[provision] complete; run integration tests with HAPI_PARTITIONS_PREPROVISIONED=1"
