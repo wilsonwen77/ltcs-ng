@@ -119,3 +119,5 @@
 2. **要新增同類文件先查本檔**；真要新增須在此登記並標關係（取代＝記 supersededBy／補充＝記連結）。
 3. **規格變動即更新 SPEC-BASELINE 並記 supersededBy**；日誌只在 PROGRESS 更新日誌 append，不改歷史行。
 4. **主系統 MD（AGENTS.md）保持精簡**：放本檔與專案 overlay 指標，以及確實必須常駐的專案執行規則；共享清單正文只存本檔一份。
+
+補錄（2026-11-01）：`MEDICATION-ATTEMPT-IDEMPOTENCY-HAPI-GATE-20261101`（控制中樞強制閘）— `REQUIRE_HAPI=1` 實跑 `integration.hapi.spec.ts -t MedicationStatement`；因 `127.0.0.1:8081/fhir/metadata` 未提供服務，2 cases 明確 FAIL、38 cases skipped。此收據只證明 fail-closed gate 有效，不代表 HAPI 程式錯誤已定位；下一手需先處理內網 HAPI/Keycloak 整合與測試入口，再重跑。
