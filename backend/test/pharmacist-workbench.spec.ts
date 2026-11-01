@@ -109,6 +109,11 @@ describe('Pharmacist workbench CSV preview', () => {
       .send({ jobId: 'job-1', state: 'needs-review', sourceHandle: 'a'.repeat(64), textHandle: 'b'.repeat(64), reviewRequired: true });
     expect(accepted.status).toBe(201);
     expect(accepted.body.fhirWrite).toBe('blocked-until-pharmacist-confirmation');
+    const queried = await request(app.getHttpServer())
+      .get('/pharmacy-workbench/intake/ocr-status?jobId=job-1')
+      .set('Authorization', `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/MedicationRequest.r' } })}`);
+    expect(queried.status).toBe(200);
+    expect(queried.body).toMatchObject({ tenant: TENANT_A, jobId: 'job-1', state: 'needs-review', reviewRequired: true, fhirWrite: 'blocked-until-pharmacist-confirmation' });
   });
 
   it('denies patient-level tokens because CSV is institution scoped', async () => {
