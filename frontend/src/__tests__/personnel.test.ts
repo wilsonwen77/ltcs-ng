@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { categoryOf, createPersonnel, listPersonnel } from '../api/personnel';
+import { categoryOf, createPersonnel, lifecycleOf, listPersonnel, PERSONNEL_CATEGORIES } from '../api/personnel';
 
 const CATEGORY_SYSTEM = 'https://fhir.ltcs-ng.tw/CodeSystem/ltc-personnel-category';
 function jsonResponse(body: unknown, status = 200): Response {
@@ -40,5 +40,20 @@ describe('personnel api', () => {
 
   it('categoryOf：非受控 system 的 coding 不誤認', () => {
     expect(categoryOf({ qualification: [{ code: { coding: [{ system: 'https://other', code: 'care-service' }] } }] })).toBeNull();
+  });
+
+  it('v2.4：前端類別同步六類，生命週期解析不信任未知 extension', () => {
+    expect(PERSONNEL_CATEGORIES).toEqual([
+      'care-service', 'home-service-supervisor', 'professional-service',
+      'care-management', 'community-integrated-case-management', 'announced-other',
+    ]);
+    expect(lifecycleOf({ active: false, extension: [
+      { url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event', valueCode: 'departure' },
+      { url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event-date', valueDate: '2026-10-20' },
+      { url: 'https://other', valueString: 'death' },
+    ] })).toEqual({ active: false, event: 'departure', eventDate: '2026-10-20' });
+    expect(lifecycleOf({ active: true, extension: [{ url: 'https://other', valueCode: 'death' }] })).toEqual({
+      active: true, event: null, eventDate: null,
+    });
   });
 });

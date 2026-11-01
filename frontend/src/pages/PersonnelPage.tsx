@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   categoryOf,
   createPersonnel,
+  lifecycleOf,
   listPersonnel,
   PERSONNEL_CATEGORIES,
   type PersonnelCategory,
@@ -87,15 +88,22 @@ export default function PersonnelPage() {
           <p className="muted">{t('personnel.listEmpty')}</p>
         ) : (
           <table className="data-table">
-            <thead><tr><th>{t('personnel.colName')}</th><th>{t('personnel.colCategory')}</th><th>{t('personnel.colLicense')}</th></tr></thead>
+            <thead><tr><th>{t('personnel.colName')}</th><th>{t('personnel.colCategory')}</th><th>{t('personnel.colLicense')}</th><th>{t('personnel.colStatus')}</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const cat = categoryOf(r);
+                const lifecycle = lifecycleOf(r);
+                const status = lifecycle.event === 'departure'
+                  ? t('personnel.statusDeparture')
+                  : lifecycle.event === 'death'
+                    ? t('personnel.statusDeath')
+                    : t('personnel.statusActive');
                 return (
                   <tr key={String(r.id)}>
                     <td>{String(r.name?.[0]?.text ?? '')}</td>
                     <td>{cat ? catLabel(cat) : ''}</td>
                     <td>{String(r.qualification?.[0]?.identifier?.[0]?.value ?? '')}</td>
+                    <td>{status}{lifecycle.eventDate ? `（${lifecycle.eventDate}）` : ''}</td>
                   </tr>
                 );
               })}

@@ -4,7 +4,7 @@
 > 🔒 **規格表鎖定位置**：`D:\life\ltcs-ng\SPEC-BASELINE.md`
 > 📇 **文件唯一索引**：`D:\life\ltcs-ng\docs\DOC-REGISTRY.md`（規格書/日誌/狀態/工作法的正式路徑都在此；新增同類文件前先查，防版本紊亂）
 > 📌 **紀律：每一輪結束前更新本檔**（Wilson 2026-10-22 指示）；維護：Claude
-> 最後更新：2026-11-01 13:40 台北 ｜ 北極星：好用便利真實服務
+> 最後更新：2026-11-01 13:55 台北 ｜ 北極星：好用便利真實服務
 > 依據：`SPEC-BASELINE.md`、各 `docs/*`、`D:\life\LTCS-inventory\*`
 
 ## 工作法（全域統一，專案只補差異）
@@ -14,6 +14,7 @@
 - **規格錨點**：`SPEC-BASELINE.md`＋`PROJECT-NORTHSTAR.md`＋`docs/MODULE-MATRIX.md`，於兩個審查閘確認多做、少做或做歪並列為 Major。
 
 ## 更新日誌（每輪一行）
+- 13:55 (11/1) 🟢🟡🔴 **人員生命週期前端接線完成**：前端 `personnel` API／清單同步 v2.4 六類，新增受控 lifecycle extensions 解析，清單顯示在職／已離職／已歿與事件日期；未知 extension 不渲染為可信狀態，維持去敏與後端為真。TDD 新增測試後，前端全量 **45 files／497 passed**，TypeScript 與 Vite production build 通過。🟡 本批只做狀態呈現，不新增政府通報、排班撤派或權限自動停用；🔴 QF final gate、真 HAPI/Keycloak、部署仍未完成。
 - 13:40 (11/1) 🟢🟡🔴 **v2.4 人員資格生命週期第二段施工完成（離職／死亡 30 日內異動）**：新增 `POST /personnel/:id/lifecycle`，只接受 `departure|death`，事件日必須為今天以前 30 日內；伺服器讀取並驗證本租戶 Practitioner、要求 `Practitioner.r`＋`Practitioner.u`，以 `active=false` 與 lifecycle event/date extensions 更新，保留歷史資料並 readback 驗證。TDD 先 RED（端點 404）再 GREEN；personnel 13/13、lint 通過；後端全量 **61/62 suites、805 passed、40 skipped、0 failed**。🟡 目前是可驗證記錄工作流，不包含排班撤派、薪資、政府通報外送或正式排程器；🔴 QF final gate、真 HAPI/Keycloak、部署仍未完成。Claude/其他 AI 接手前置：先讀本筆與 `PERSONNEL-V2.4-SIX-CATEGORIES-20261101`，沿用 lifecycle extensions，不得改成刪除 Practitioner、繞過 30 日限制或直接接政府申報。
 - 13:00 (11/1) 🟢🟡🔴 **v2.4 Batch 1 人員六類＋資格生命週期骨架施工完成（Codex 接管）**：依 `SPEC-BASELINE v2.4 §1.5b` 將 Practitioner 類別由舊 4 類更新為 6 類（含 `community-integrated-case-management`、`announced-other`；第6類維持 `pending-official-code` 動態語義，不硬寫官方細碼），加入 `employmentRelation`、認證證號、生效/屆滿日、6年窗口、繼續教育積分、登錄單位與屆滿前6個月更新窗口 extensions。以 TDD 先 RED 再 GREEN，新增六類、關係預設/覆寫、超過6年與負積分拒絕測試；專屬 personnel 11/11 通過，lint 通過，後端全量 **61/62 suites、803 passed、40 skipped、0 failed**。🟡 本批只做記錄骨架：30日離職/死亡通報流程、前端人員 UI、官方附件細格/Level II-III、第6類實際公告碼仍待官方正本與後續批次；第6類 `external-reference` 預設是暫行產品假設。🔴 尚未跑 QF final gate、真 HAPI/Keycloak 與部署，故不宣稱全案完成。
 - 12:24 (11/1) 🟢🟡🔴 **接管 AUDIT-UNRECORDED-MODULES A 方案完成（Codex 獨立複驗＋修正）**：重新查證後發現 `fall-stats`／`wound-stats` 並非零測試；兩者已有 `backend/test/batch9-rate-indicators.spec.ts`，含月統計、台北月界、非法月份、patient-scope 403、跨租戶 leaky 403，定點 12/12 全綠，原「零測試」判定標為**被現況證據推翻**。修正 glucose 與 vital-signs 分類重複：`vital-signs` 清單現在同時要求 `category=vital-signs` 與 LOINC 白名單碼，專屬 `glucose-record` 不再混入；新增回歸測試。fresh：目標 20/20、backend typecheck 通過；backend 全量 61/62 suites、800 passed/40 skipped/0 failed（唯一 skip 為既有真 HAPI／環境依賴）。已落版 commit `dfc0cf4`；🟡 真 HAPI、Keycloak、官方 L2、QF final gate 仍為全案殘留；🔴 未部署。

@@ -1,11 +1,13 @@
 import { API_BASE } from '../config';
 
-/** 長照人員官方 4 類（與後端 LTC_PERSONNEL_CATEGORIES 一致）。 */
+/** v2.4 長照人員六類（與後端 LTC_PERSONNEL_CATEGORIES 一致）；第6類維持動態公告語義。 */
 export const PERSONNEL_CATEGORIES = [
   'care-service',
   'home-service-supervisor',
   'professional-service',
   'care-management',
+  'community-integrated-case-management',
+  'announced-other',
 ] as const;
 export type PersonnelCategory = (typeof PERSONNEL_CATEGORIES)[number];
 
@@ -18,8 +20,10 @@ export interface PersonnelInput {
 export interface PractitionerResource {
   resourceType?: unknown;
   id?: unknown;
+  active?: unknown;
   name?: Array<{ text?: unknown }>;
   qualification?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> }; identifier?: Array<{ value?: unknown }> }>;
+  extension?: Array<{ url?: unknown; valueCode?: unknown; valueDate?: unknown }>;
 }
 
 const CATEGORY_SYSTEM = 'https://fhir.ltcs-ng.tw/CodeSystem/ltc-personnel-category';
@@ -51,7 +55,25 @@ export function categoryOf(p: PractitionerResource): PersonnelCategory | null {
   return null;
 }
 
-/** 建立機構人員（經後端 4 類硬擋＋去敏＋讀回核對）。回傳落地資源。失敗一律丟。 */
+export type PersonnelLifecycle = {
+  active: boolean;
+  event: 'departure' | 'death' | null;
+  eventDate: string | null;
+};
+
+const LIFECYCLE_EVENT_URL = 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event';
+const LIFECYCLE_EVENT_DATE_URL = 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event-date';
+
+/** 只解析後端受控 lifecycle extensions；未知碼或日期不渲染成狀態。 */
+export function lifecycleOf(p: PractitionerResource): PersonnelLifecycle {
+  const event = p.extension?.find((x) => x.url === LIFECYCLE_EVENT_URL)?.valueCode;
+  const eventDate = p.extension?.find((x) => x.url === LIFECYCLE_EVENT_DATE_URL)?.valueDate;
+  const knownEvent = event === 'departure' || event === 'death' ? event : null;
+  const knownDate = typeof eventDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(eventDate) ? eventDate : null;
+  return { active: p.active !== false, event: knownEvent, eventDate: knownDate };
+}
+
+/** 建立機構人員（經後端六類硬擋＋去敏＋讀回核對）。回傳落地資源。失敗一律丟。 */
 export async function createPersonnel(input: PersonnelInput): Promise<PractitionerResource> {
   const res = await fetch(`${API_BASE}/personnel`, {
     method: 'POST',

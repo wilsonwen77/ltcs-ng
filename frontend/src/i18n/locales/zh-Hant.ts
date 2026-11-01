@@ -473,7 +473,7 @@ export const zhHant = {
   },
   personnel: {
     title: '機構人員',
-    intro: '建立機構內部員工並指定長照人員類別；系統會擋掉不合法的類別。照管師屬外部派案單位，不在此建立。',
+    intro: '建立機構內部員工並指定長照人員類別；系統會擋掉不合法的類別。人員狀態以後端生命週期記錄為準。',
     nameLabel: '姓名',
     namePlaceholder: '輸入員工姓名',
     categoryLabel: '長照人員類別',
@@ -488,11 +488,17 @@ export const zhHant = {
     colName: '姓名',
     colCategory: '類別',
     colLicense: '證照字號',
+    colStatus: '狀態',
+    statusActive: '在職',
+    statusDeparture: '已離職',
+    statusDeath: '已歿',
     categories: {
       'care-service': '照顧服務人員',
       'home-service-supervisor': '居家服務督導人員',
       'professional-service': '專業服務人員',
       'care-management': '照顧管理人員',
+      'community-integrated-case-management': '社區整合型個管人員',
+      'announced-other': '其他中央公告人員',
     },
   },
   clinicalSummary: {
