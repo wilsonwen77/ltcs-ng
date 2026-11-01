@@ -15,7 +15,7 @@ stock_active=0
 cleanup() {
   if [ "$stock_active" -eq 1 ]; then
     echo "[provision] failure/interruption: restoring custom HAPI" >&2
-    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" stop iso-hapi >/dev/null 2>&1 || true
+    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" rm -sf iso-hapi >/dev/null 2>&1 || true
     docker compose -p "$PROJECT" -f "$COMPOSE_FILE" up -d iso-hapi >/dev/null 2>&1 || echo "[provision] RED: custom HAPI restore failed" >&2
   fi
   rm -f "$OVERRIDE" "$RESPONSE_FILE"
@@ -42,7 +42,7 @@ services:
 YAML
 
 echo "[provision] stopping custom HAPI (isolated project only)"
-docker compose -p "$PROJECT" -f "$COMPOSE_FILE" stop iso-hapi >/dev/null 2>&1 || true
+docker compose -p "$PROJECT" -f "$COMPOSE_FILE" rm -sf iso-hapi >/dev/null 2>&1 || true
 echo "[provision] starting stock HAPI for partition setup"
 stock_active=1
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" up -d iso-hapi >/dev/null
@@ -70,7 +70,7 @@ create_partition tenant-A 1
 create_partition tenant-B 2
 
 echo "[provision] switching back to custom HAPI image"
-docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" stop iso-hapi >/dev/null
+docker compose -p "$PROJECT" -f "$COMPOSE_FILE" -f "$OVERRIDE" rm -sf iso-hapi >/dev/null
 docker compose -p "$PROJECT" -f "$COMPOSE_FILE" up -d iso-hapi >/dev/null
 for _ in $(seq 1 90); do
   if curl -fsS "$BASE_URL/metadata" >/dev/null 2>&1; then break; fi
