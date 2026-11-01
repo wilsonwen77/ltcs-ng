@@ -188,9 +188,13 @@ services:
         condition: service_started
       ocr-cost-redis:
         condition: service_started
+      ltcsng-bff:
+        condition: service_started
     environment:
       REDIS_URL: redis://redis:6379                    # BullMQ 佇列（共用 redis）
       OCR_COST_REDIS_URL: redis://ocr-cost-redis:6379  # 成本帳本（獨立 always-fsync 實例）
+      # 只走 compose 內網；worker 回報的封包固定 needs-review，BFF 仍要求機構授權與人工確認。
+      PHARMACIST_STATUS_URL: http://ltcsng-bff:3001
       OCR_QUEUE_NAME: ocr-jobs
       OCR_CONCURRENCY: "2"
       OCR_MONTHLY_LIMIT_USD: "20"            # 金流硬閘；達到即 fail-closed、不靜默超支
