@@ -58,6 +58,58 @@ describe('Personnel（機構人員）endpoint', () => {
     expect((await submit(body({ category: '' }), 'cat-y')).status).toBe(400);
   });
 
+  it('v2.4：六類白名單可建，並記錄 employmentRelation 與資格生命週期骨架', async () => {
+    const cats = [
+      'care-service', 'home-service-supervisor', 'professional-service',
+      'care-management', 'community-integrated-case-management', 'announced-other',
+    ];
+    for (let i = 0; i < cats.length; i++) {
+      const r = await submit(body({
+        category: cats[i],
+        certificationNo: `CERT-${i}`,
+        certifiedFrom: '2026-01-01',
+        certifiedTo: '2032-01-01',
+        continuingEducationPoints: 120,
+        registeredOrganizationId: 'org-A',
+      }), `cat-v24-${i}`);
+      expect(r.status).toBe(201);
+      expect(r.body.resource.qualification[0].code.coding[0].code).toBe(cats[i]);
+      const extensions = r.body.resource.extension;
+      expect(extensions).toEqual(expect.arrayContaining([
+        expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-employment-relation' }),
+        expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-certification-valid-from', valueDate: '2026-01-01' }),
+        expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-certification-valid-to', valueDate: '2032-01-01' }),
+        expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-continuing-education-points', valueInteger: 120 }),
+        expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-registered-organization', valueReference: { reference: 'Organization/org-A' } }),
+      ]));
+    }
+  });
+
+  it('v2.4：第 5 類預設外部參照，第 1 類可明確指定外部參照', async () => {
+    const external = await submit(body({ category: 'community-integrated-case-management' }), 'relation-5');
+    expect(external.status).toBe(201);
+    expect(external.body.resource.extension).toContainEqual(expect.objectContaining({
+      url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-employment-relation',
+      valueCode: 'external-reference',
+    }));
+
+    const overridden = await submit(body({ category: 'care-service', employmentRelation: 'external-reference' }), 'relation-1');
+    expect(overridden.status).toBe(201);
+    expect(overridden.body.resource.extension).toContainEqual(expect.objectContaining({
+      url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-employment-relation',
+      valueCode: 'external-reference',
+    }));
+  });
+
+  it('v2.4：資格效期超過六年或教育積分不是非負整數 → 400', async () => {
+    expect((await submit(body({
+      category: 'care-service', certifiedFrom: '2026-01-01', certifiedTo: '2032-01-02',
+    }), 'life-1')).status).toBe(400);
+    expect((await submit(body({
+      category: 'care-service', continuingEducationPoints: -1,
+    }), 'life-2')).status).toBe(400);
+  });
+
   it('licenseNo 選填映射為 qualification.identifier', async () => {
     const r = await submit(body({ licenseNo: 'NUR-12345' }), 'lic-1');
     expect(r.status).toBe(201);

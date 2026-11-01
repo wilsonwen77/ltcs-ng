@@ -23,6 +23,9 @@ import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service
 import {
   LTC_PERSONNEL_CATEGORIES,
   LTC_PERSONNEL_CATEGORY_SYSTEM,
+  LTC_PERSONNEL_EXTENSIONS,
+  EMPLOYMENT_RELATIONS,
+  EmploymentRelation,
   LtcPersonnelCategory,
   PERSONNEL_IDEMPOTENCY_SYSTEM,
   PRACTITIONER_PROFILE,
@@ -57,6 +60,12 @@ export class PersonnelController {
     const name = this.name(body?.name);
     const category = this.category(body?.category);
     const licenseNo = this.optionalLicense(body?.licenseNo);
+    const certificationNo = this.optionalLicense(body?.certificationNo);
+    const employmentRelation = this.employmentRelation(body?.employmentRelation, category);
+    const certification = this.certificationWindow(body?.certifiedFrom, body?.certifiedTo);
+    const continuingEducationPoints = this.continuingEducationPoints(body?.continuingEducationPoints);
+    const registeredOrganizationId = this.optionalId(body?.registeredOrganizationId, 'registeredOrganizationId');
+    const qualificationIdentifier = certificationNo ?? licenseNo;
 
     const resource = {
       resourceType: 'Practitioner',
@@ -65,8 +74,24 @@ export class PersonnelController {
       name: [{ text: name }],
       qualification: [{
         code: { coding: [{ system: LTC_PERSONNEL_CATEGORY_SYSTEM, code: category }] },
-        ...(licenseNo ? { identifier: [{ value: licenseNo }] } : {}),
+        ...(qualificationIdentifier ? { identifier: [{ value: qualificationIdentifier }] } : {}),
       }],
+      extension: [
+        { url: LTC_PERSONNEL_EXTENSIONS.employmentRelation, valueCode: employmentRelation },
+        ...(certification ? [
+          { url: LTC_PERSONNEL_EXTENSIONS.certificationValidFrom, valueDate: certification.from },
+          { url: LTC_PERSONNEL_EXTENSIONS.certificationValidTo, valueDate: certification.to },
+          { url: LTC_PERSONNEL_EXTENSIONS.renewalWindowStart, valueDate: certification.renewalWindowStart },
+        ] : []),
+        ...(continuingEducationPoints === null ? [] : [{
+          url: LTC_PERSONNEL_EXTENSIONS.continuingEducationPoints,
+          valueInteger: continuingEducationPoints,
+        }]),
+        ...(registeredOrganizationId ? [{
+          url: LTC_PERSONNEL_EXTENSIONS.registeredOrganization,
+          valueReference: { reference: `Organization/${registeredOrganizationId}` },
+        }] : []),
+      ],
     } as FhirResource;
     const prepared = this.writePipeline.prepare(ctx, resource);
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
@@ -159,6 +184,58 @@ export class PersonnelController {
       throw new BadRequestException('invalid category (長照人員類別白名單外)');
     }
     return value as LtcPersonnelCategory;
+  }
+
+  private employmentRelation(value: unknown, category: LtcPersonnelCategory): EmploymentRelation {
+    const defaultRelation: EmploymentRelation =
+      category === 'care-service' || category === 'home-service-supervisor' || category === 'professional-service'
+        ? 'internal'
+        : 'external-reference';
+    if (value === undefined || value === null || value === '') return defaultRelation;
+    if (typeof value !== 'string' || !EMPLOYMENT_RELATIONS.includes(value as EmploymentRelation)) {
+      throw new BadRequestException('invalid employmentRelation');
+    }
+    return value as EmploymentRelation;
+  }
+
+  private certificationWindow(fromRaw: unknown, toRaw: unknown): { from: string; to: string; renewalWindowStart: string } | null {
+    if (fromRaw === undefined && toRaw === undefined) return null;
+    const from = this.isoDate(fromRaw, 'certifiedFrom');
+    const to = this.isoDate(toRaw, 'certifiedTo');
+    const fromDate = new Date(`${from}T00:00:00Z`);
+    const maxDate = new Date(Date.UTC(fromDate.getUTCFullYear() + 6, fromDate.getUTCMonth(), fromDate.getUTCDate()));
+    const toDate = new Date(`${to}T00:00:00Z`);
+    if (toDate.getTime() > maxDate.getTime()) throw new BadRequestException('certification validity cannot exceed six years');
+    const renewal = new Date(`${to}T00:00:00Z`);
+    renewal.setUTCMonth(renewal.getUTCMonth() - 6);
+    return { from, to, renewalWindowStart: renewal.toISOString().slice(0, 10) };
+  }
+
+  private isoDate(value: unknown, label: string): string {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new BadRequestException(`invalid ${label}`);
+    }
+    const parsed = new Date(`${value}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      throw new BadRequestException(`invalid ${label}`);
+    }
+    return value;
+  }
+
+  private continuingEducationPoints(value: unknown): number | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      throw new BadRequestException('invalid continuingEducationPoints');
+    }
+    return value;
+  }
+
+  private optionalId(value: unknown, label: string): string | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string' || !/^[A-Za-z0-9\-.]{1,64}$/.test(value) || value === '.' || value === '..') {
+      throw new BadRequestException(`invalid ${label}`);
+    }
+    return value;
   }
 
   private optionalLicense(value: unknown): string | null {
