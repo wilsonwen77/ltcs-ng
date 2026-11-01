@@ -1304,6 +1304,23 @@ describe('Batch9 報表 真 HAPI 整合 (MeasureReport 彙總指標)', () => {
     app = m.createNestApplication();
     await app.init();
     if (!(await hapiWritable(app))) { up = false; /* eslint-disable-next-line no-console */ console.warn('[FAIL-pending] REQUIRE_HAPI 但出站未接線'); }
+    if (up) {
+      // 受控測試 fixture：MeasureReport.measure 的 reference 必須先存在於同一租戶。
+      // 這只是 ADL 統計測試的結構定義，不代表官方評鑑配分、給付或金額碼表。
+      const fixture = await request(app.getHttpServer())
+        .put('/fhir/Measure/adl-improve-rate')
+        .set(bear(supA()))
+        .send({
+          resourceType: 'Measure',
+          id: 'adl-improve-rate',
+          status: 'active',
+          name: 'ADLImprovementRateFixture',
+          title: 'ADL 改善率（測試 fixture）',
+          scoring: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/measure-scoring', code: 'proportion' }] },
+          group: [{ population: [{ code: { text: 'numerator' } }, { code: { text: 'denominator' } }] }],
+        });
+      expect([200, 201]).toContain(fixture.status);
+    }
   }, 30000);
   afterAll(async () => app?.close());
 
