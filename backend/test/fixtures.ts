@@ -331,10 +331,11 @@ export class FakeFhirStore implements IFhirClient {
     }
     const codeRaw = Array.isArray(query.code) ? query.code[0] : query.code;
     if (codeRaw) {
-      const [system, code] = codeRaw.split('|');
+      // FHIR code search 的逗號語意是 OR；Dashboard 會一次查三個專屬 Observation code。
+      const alternatives = codeRaw.split(',').map((part) => part.trim().split('|')).filter(([system, code]) => !!system && !!code);
       out = out.filter((r) =>
         (((r as { code?: { coding?: Array<{ system?: string; code?: string }> } }).code?.coding) ?? [])
-          .some((coding) => coding.system === system && coding.code === code),
+          .some((coding) => alternatives.some(([system, code]) => coding.system === system && coding.code === code)),
       );
     }
     return out;
