@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-medication-statement-idempotency-20261101-p1",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-medication-statement-idempotency-20261101",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "20261101-1500-medication-statement-p1",
+  "controller": {"id": "codex-root", "rootSessionId": "codex-root-20261101", "commandChannel": "codex-desktop"},
+  "sender": "codex-root",
+  "receiver": "medication-statement-gap",
+  "returnTo": "codex-root",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "f4ee73c",
+    "intent": {"path": ".claude/intent/ACTIVE.md", "sha256": "13D7F5DF989B819080CE1A14BF5F2DBC86DD07FC81E115DBB7CB0622EB7F5DC5", "taskId": "ltcs-ng-program-continuous-20261023"},
+    "policy": {"path": "AGENTS.md", "sha256": "8D986FFDE25EF731CB75269E92D7B3D4DA392A5D93910A608464AA5F6C8C2F3F"}
+  },
+  "deliveryTarget": "integrated",
+  "goal": {
+    "outcome": "以專用安全端點補齊 MedicationStatement 單次提交的冪等、租戶/病人隔離與 readback 證據。",
+    "nonGoals": ["不改通用 FHIR POST", "不新增官方藥碼或健保碼主檔", "不接真實政府申報或部署"],
+    "prohibitions": ["不得信任前端 subject/identifier/system/display", "不得把同鍵不同內容當成功", "不得跨租戶或跨病人命中"],
+    "stopConditions": ["發現 Critical/Major 且無法在本批修復", "需要改 intent 或進入正式申報/金流紅線", "writer target 衝突"]
+  },
+  "assignment": {
+    "role": "backend medication statement implementation",
+    "allowedTargets": ["backend/src/fhir/medication-statement.controller.ts", "backend/src/fhir/fhir.module.ts", "backend/test/medication-statement-idempotency.spec.ts", "backend/test/integration.hapi.spec.ts", "docs/PROGRESS.md", "docs/DOC-REGISTRY.md"],
+    "parentAllowedTargets": ["backend/src/**", "backend/test/**", "docs/**"],
+    "forbiddenTargets": ["frontend/src/**", "infra/**", "packages/**", "prisma/**", "SPEC-BASELINE.md", ".claude/intent/ACTIVE.md"],
+    "writer": "medication-statement-gap",
+    "integrationOwner": "codex-root",
+    "authorityRef": ".claude/intent/ACTIVE.md"
+  },
+  "acceptance": [
+    {"id":"A1","behavior":"先建立 RED 測試，再實作 controller","evidence":"targeted Jest output shows red then green"},
+    {"id":"A2","behavior":"只接受業務 DTO，不接受完整 FHIR body","evidence":"controller tests reject subject/identifier/meta injection"},
+    {"id":"A3","behavior":"缺少或非 UUID v4 Idempotency-Key fail-closed","evidence":"negative request tests"},
+    {"id":"A4","behavior":"同 tenant+patient+key 同內容重送回既有資源；同鍵不同內容回 409","evidence":"idempotency replay/conflict tests"},
+    {"id":"A5","behavior":"跨病人與跨租戶不得命中或洩漏","evidence":"patient and tenant isolation tests"},
+    {"id":"A6","behavior":"建立後以實際 server id readback 並比對 resourceType、subject、tenant、藥碼與時間","evidence":"readback mismatch tests"},
+    {"id":"A7","behavior":"backend 定點測試、typecheck、lint 通過；真 HAPI 若環境不可用需明確標殘留","evidence":"commands and result receipt"}
+  ],
+  "state": {"completed": ["已完成底層 conditionalCreate/readback 可行性盤點"], "incomplete": ["專用 endpoint 與並發/重送測試尚未實作"], "blockers": [], "dependencies": ["backend/src/fhir/fhir-client.service.ts", "backend/src/fhir/write-pipeline.service.ts"], "nextAction": "receiver 讀 packet 與來源後執行 RED→GREEN"},
+  "decisions": [{"id":"D1","status":"accepted","summary":"同鍵不同內容採 409；與紀錄類 first-write-wins 不同，因藥品提交內容衝突需顯式阻擋"}, {"id":"D2","status":"accepted","summary":"真 HAPI 整合證據不可用時不得宣稱完成"}],
+  "sources": [
+    {"id":"intent","path": ".claude/intent/ACTIVE.md", "sha256": "13D7F5DF989B819080CE1A14BF5F2DBC86DD07FC81E115DBB7CB0622EB7F5DC5","required":true,"access":"local"},
+    {"id":"policy","path": "AGENTS.md", "sha256": "8D986FFDE25EF731CB75269E92D7B3D4DA392A5D93910A608464AA5F6C8C2F3F","required":true,"access":"local"},
+    {"id":"spec","path": "SPEC-BASELINE.md", "sha256": "67B4ABE6773A4730101765850636AA47CDD14F491E8F9CFCDCAE3A48BA09B73A","required":true,"access":"local"},
+    {"id":"matrix","path": "docs/MODULE-MATRIX.md", "sha256": "DE35BECAB9D907EBCC4F4B3A20CCBAD269A546437E9DD3D2145A8DF8570A6EA3","required":true,"access":"local"},
+    {"id":"fhir-client","path": "backend/src/fhir/fhir-client.service.ts", "sha256": "4501145B46B7F4CAEE3AC362FCD79B757650B9A2BA95C19C6BAA78DE738A07D1","required":true,"access":"local"},
+    {"id":"write-pipeline","path": "backend/src/fhir/write-pipeline.service.ts", "sha256": "3D31015BAF17A997A9BAE0CA9863BAE9848294F5B21C569A55B76F0836FC9205","required":true,"access":"local"},
+    {"id":"fhir-module","path": "backend/src/fhir/fhir.module.ts", "sha256": "2781FB2C977F9F0D35E368A0F6D1BE7E5829A96E48166F5CA639838EF4862CC2","required":true,"access":"local"}
+  ],
+  "resources": {"tools": ["terminal", "apply_patch", "vitest/jest"], "concurrencyLimit": 1, "retryLimit": 2, "cancellationRoute": "codex-root followup/interrupt"}
+}
