@@ -14,7 +14,8 @@ const REDIS_URL = process.env.REDIS_URL ?? 'redis://127.0.0.1:16379';
 const redis = new IORedis(REDIS_URL, {
   lazyConnect: true,
   enableOfflineQueue: false,
-  maxRetriesPerRequest: 1,
+  // BullMQ Worker requires a blocking connection with no retry cap.
+  maxRetriesPerRequest: null,
   connectTimeout: 500,
 });
 const queueName = `ocr-privacy-${process.pid}-${Date.now()}`;
