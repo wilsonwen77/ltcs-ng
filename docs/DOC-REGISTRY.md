@@ -207,3 +207,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-SECRET-SCAN-MACHINE-20261102` — 新增可機讀 secret scan 證據，五模組交付範圍無 credential-shaped matches；manifest evidence 數升為 5，正式 gate 仍保留 4 個紅項。
 
 補錄（2026-11-02）：`FIVE-MODULE-BACKEND-REGRESSION-20261102` — 五個 backend suite 以 JSON reporter 完成新鮮回歸：36/36 通過、0 failed、0 pending；證據已綁 manifest。
+
+補錄（2026-11-02）：`FIVE-MODULE-QF-FINAL-RECHECK-20261102` — 納入 backend 新鮮證據後重跑 QF gate；Evidence 6，仍保留 4 個正式交付紅項。
