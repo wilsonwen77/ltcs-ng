@@ -114,6 +114,9 @@
 
 ---
 
+補錄（2026-11-01）：交付前證據索引新增 `docs/evidence/hapi-batch5-20261101.md`、`docs/evidence/hapi-batch6-20261101.md`、`docs/evidence/hapi-batch9-20261101.md`、`docs/evidence/ocr-redis-no-phi-20261101.md`；所有 skipped 均不計入通過，Gate6 `$export`、正式部署與 QF final gate 仍為紅線殘留。
+補錄（2026-11-01）：`SPEC-BASELINE.md` 現行人員分類決策已對齊 v2.4 六類；v2.3 四類與更早三類降為歷史，不得作為現行白名單。影響所有接手 lane，下一安全交接點須重讀 SPEC-BASELINE 與本登記。
+
 ## 四、紀律（防版本紊亂）
 1. **一角色一正式檔**（見上表），不得另存第二份同角色文件。
 2. **要新增同類文件先查本檔**；真要新增須在此登記並標關係（取代＝記 supersededBy／補充＝記連結）。
