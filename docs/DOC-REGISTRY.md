@@ -151,3 +151,5 @@
 補錄（2026-11-01）：`MEDICATION-BATCH6-PHARMACIST-CONFIRM-20261101` — CSV 預覽列新增藥師人工確認；正式藥品主檔查詢成功後才呼叫既有 MedicationStatement command，並以 Patient／server id／active／NHI code readback 驗證後回報成功。commit `32cc347`；前端定點 7/7、typecheck、production build 通過。
 
 補錄（2026-11-01）：`FIVE-MODULE-WAVE-1-20261101` — 第一波五模組鎖定 Medication、菜單、倉儲、照顧者支持、輔具登記；採連續施工，五模組各自閉環與入帳後才進下一波。
+
+補錄（2026-11-02）：`MEDICATION-BATCH6-OCR-STATUS-HANDOFF-20261102` — 新增藥師 OCR 狀態交接契約與 institution-scope endpoint；只允許 opaque handles／狀態摘要，拒絕原文與未人工覆核結果。commit `16cddb3`；backend pharmacist 8/8、lint/build 通過。
