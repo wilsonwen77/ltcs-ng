@@ -18,14 +18,14 @@
 ## v2.3 變動（2026-10-28；supersededBy v2.2 的相關條款）
 - **開藥分兩層**（research/MEDICATION-ORDERING-LTC）：**Tier1 用藥護理**＝護理人員/藥師開指示藥/常備藥（非醫師處方箋；已建後端+前端，`MedicationRequest` 帶 careType=nursing/pharmacist-care）；**Tier2 醫師 HCA 醫事卡簽章處方**＝保留功能，需電子簽核（FHIR Provenance/Signature+醫事憑證），屬 **L 級紅線**，未做。目前無診所系統介接。
 - **臨床電子簽核目前未開發**：程式中「簽章」僅 JWT 認證＋租戶 provenance，非醫師處方電子簽章。
-- **機構人員（personnel）**：長照人員官方 **4 類**（照顧服務/居家督導/專業服務/照顧管理）硬擋（**更正原「證照三類」**，research/LTC-PERSONNEL-CATEGORIES）。**照管師＝照顧管理人員＝外部參照**（長照管理中心派案，非機構內部員工）；已建機構內部員工後端模組。
+- **機構人員（personnel）**：本條的四類僅保留為 v2.3 歷史版本；現行分類以 v2.4 的**六類**為準（見下方 v2.4）。**照管師＝照顧管理人員＝外部參照**（長照管理中心派案，非機構內部員工）；已建機構內部員工後端模組。
 - **給付金流（申報/請款）**為**獨立 L 級模組（紅線）**：機構側做服務記錄申報→支審上傳→長照支付 FeeAPI 核銷（服務碼六層+Claim+不可變台帳+單一送件者）；照管師為核定派案方。尚未動工，待 Wilson。
 - **整合退修 5 項全數收斂**（Codex 整合審）：#1 受控碼表預設 deny、#2 OCR 完整性 fail-closed、#4 loader 樂觀鎖、#5 最小權限皆修復；#3 ValueSet 載入器補齊（dormant）並**隔離 HAPI 實證端到端通過**（CodeSystem 45,217+2 ValueSet 載入、非 admin 寫被擋 403）。**實際載入現行 HAPI＝切碼表紅線，待 Wilson 授權**（需正式憑證+換映像+QF_LIVE_OK）。
 
 ## v2.4 變動（2026-11-01；政府規劃缺口彙整，supersededBy v2.3 相關條款）
 > 依據：`docs/research/GOV-PLANNING-GAP-RESEARCH-20261101.md`（4 條平行研究子代理，含官方來源＋生效日鎖定）。全屬政府法定要求，對齊北極星「機構端好用便利真實服務」。**所有生效日必須帶 `effectiveFrom`/`effectiveTo`、以服務發生日選版本**（114/9/1、115/1/1、115/3/17、115/7/1 四切點）。
 
-- **人員六類（更正 v2.3 的「官方4類」）**：長照人員辦法 L0070045 民國115/3/17 修正＝**六類**（照顧服務／居家服務督導／專業服務／照顧管理／社區整合型個管／公告類）。現行 `personnel.contract.ts` 白名單只 4 類＝過時。缺口：補 `community-integrated-case-management`＋`announced-other`（第6類設計為**動態 `pending-official-code`，禁寫死**）；Practitioner 加 `employmentRelation: internal|external-reference`（1–3 內部、4 外部、5 預設外部可覆寫、6 未定）；資格生命週期欄位（認證6年效期／繼續教育每6年≥120點／登錄一處為限／更新前6個月窗口）＝**非紅線記錄骨架**。🟠 附件一細格、Level II/III 對應、第6類公告清單＝待官方正本（Wilson）。
+- **人員六類（現行）**：長照人員辦法 L0070045 民國115/3/17 修正＝**六類**（照顧服務／居家服務督導／專業服務／照顧管理／社區整合型個管／公告類）。現行 `personnel.contract.ts` 已不應再被解讀為四類規格；若程式仍只保留四類，視為待補正缺口。缺口：補 `community-integrated-case-management`＋`announced-other`（第6類設計為**動態 `pending-official-code`，禁寫死**）；Practitioner 加 `employmentRelation: internal|external-reference`（1–3 內部、4 外部、5 預設外部可覆寫、6 未定）；資格生命週期欄位（認證6年效期／繼續教育每6年≥120點／登錄一處為限／更新前6個月窗口）＝**非紅線記錄骨架**。🟠 附件一細格、Level II/III 對應、第6類公告清單＝待官方正本（Wilson）。
 - **四包錢計價引擎（charge-item 現僅草稿）**：給付辦法 L0070059。四包→碼：①照顧專業 B(BA/BB/BD)+C(CA-CD)②交通 DA③輔具無障礙 E+F④喘息 GA；附 AA 免部分負擔不扣額。**陷阱：BD03 社區交通(第1包)≠DA(第2包)，四包不得流用。** 🟡 可先備資料模型（四包額度帳/論件扣額/戶別自付16%·5%·0%/外籍看護30%且限非BA/互斥接續/effectiveFrom-To）；🔴 **所有碼表單價、CMS2-8月額度(10,020~36,180)、交通分區價、喘息年度上限(32,340/48,510)、輔具額度(4萬/6萬二擇一)、原民離島價差、部分負擔比率＝紅線，禁自估、須官方附表正本＋Wilson**。
 - **長照3.0 新制（2026 三階段）**：intake 可做（放寬參數化）＝年輕型失智刪50歲限、PAC 取消年齡、外籍看護家庭可用社區式；🔴 給付數字紅線＝住宿補助月1.5萬/年18萬·按月認列·取消排富·追溯2026/1/1、交通115元、智慧輔具租賃每3年6萬(2026/7)、論人計酬(1醫:80住民，2026支付標準未公告)、夜間照顧床位。
 - **政府申報介接（Batch 7，🔴 全紅線）**：照管平台＋支審系統；流程＝上傳→電腦檢核(退件碼)→自我修正重送→縣市審核→核撥對帳；安全原則＝完整性/來源辨識/不可重複/不可否認。🔴 **支審 API 規格現查到最新 v2.2.1(2024-05)，驗證截止已過、2026 新制上路極可能已改版——正式開發前務必抓衛福部/1966 現行版次，禁假設 2.2.1 為終版。** 平行資料交換＝TW LTC FHIR IG STU 1.0.0（非正式出版，鎖已發布版）。
@@ -59,7 +59,7 @@
 2. 綁 **TW LTC IG**（`tw.iii.ltc` + `tw.gov.mohw.twcore`, R4.0.1）；非臨床資料以 custom resource/Basic+自家 StructureDefinition。
 3. **企業級**：Organization 階層、HAPI partition／compartment 與 `token.tenant` 只作輸入條件；真正授權必須由伺服器逐物件、逐 Bundle entry 驗證，涵蓋 read/search/chained/_include/history/export，任何無法證明歸屬的資料 fail-closed。另採讀寫／分析分離、事件驅動（Subscription→Flag）。
 4. **資安**：SMART on FHIR v2 scope + fail-closed、break-glass、Argon2id+MFA、對齊 ISO27001/SOC2。
-5. **證照三類**（法定硬擋/可補正/緊急 break-glass）。
+5. **人員分類現行採六類**（依 v2.4／L0070045）；「證照三類」僅為歷史決策，不得作為現行白名單。法定硬擋／可補正／緊急 break-glass 仍沿用，但不得繞過現行六類與官方碼表紅線。
 6. **技術棧**：HAPI FHIR + PostgreSQL（docker）｜ NestJS(TS) BFF ｜ React+TS+Vite 前端。
 
 ## 待確認（不阻擋 P0 地基，阻擋領域建模定案）
