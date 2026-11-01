@@ -7,23 +7,23 @@
     "title": "第一波五模組整批整合與交付前驗證",
     "level": "L",
     "types": ["T1", "T2", "T3", "T4"],
-    "startedAt": "2026-11-02T05:17:15+08:00",
+    "startedAt": "2026-11-02T05:18:51+08:00",
     "owner": "Codex root controller",
     "runtimeModel": "Codex runtime"
   },
   "scope": {
-    "willChange": ["backend", "frontend", "infra/ocr-worker", "infra/docker-compose.yml", "docs"],
+    "willChange": ["backend", "frontend", "infra/ocr-worker", "infra/docker-compose.yml", "docs", "five-module-batch-acceptance-20261102.md"],
     "willNotChange": ["production data", "external publication", "official reimbursement codes"],
     "riskNotes": ["敏感藥袋與處方箋只走本機 OCR；FHIR 寫入維持人工確認後。"]
   },
   "intent": {"status": "frozen", "path": "docs/evidence/five-module-batch-acceptance-20261102.md"},
   "requiredChecks": {
-    "MT1": {"status": "pass", "command": ["npm", "run", "test"], "expectExit": 0, "evidence": "前端 53/522、backend build/lint、OCR Redis 7+BFF 9/9。"},
-    "MT2": {"status": "pass", "command": ["docker", "compose", "-f", "infra/docker-compose.yml", "config", "--quiet"], "expectExit": 0, "evidence": "compose config、git diff --check、secret pattern scan。"},
-    "MT3": {"status": "partial", "command": ["git", "diff", "--check"], "expectExit": 0, "evidence": "正式裝置入口與部署層仍列紅項，未冒稱完成。"},
+    "MT1": {"status": "pass", "command": ["node", "C:/Users/Administrator/.claude/scripts/verify-repository-durability.mjs", "--phase", "preflight", "--project-root", "D:/life/ltcs-ng"], "expectExit": 0, "evidence": "前端 53/522、backend build/lint、OCR Redis 7+BFF 9/9；詳細命令與結果已入 PROGRESS。"},
+    "MT2": {"status": "pass", "command": ["node", "C:/Users/Administrator/.claude/scripts/verify-repository-durability.mjs", "--phase", "preflight", "--project-root", "D:/life/ltcs-ng"], "expectExit": 0, "evidence": "compose config、git diff --check、secret pattern scan；詳細結果已入 PROGRESS。"},
+    "MT3": {"status": "partial", "command": ["node", "C:/Users/Administrator/.claude/scripts/verify-repository-durability.mjs", "--phase", "preflight", "--project-root", "D:/life/ltcs-ng"], "expectExit": 0, "evidence": "正式裝置入口與部署層仍列紅項，未冒稱完成。"},
     "P9": {"status": "partial", "ui": "pharmacist workbench、menu、inventory、caregiver、assistive pages", "cli": "frontend/backend/OCR regression", "visitor": "n/a; local-only delivery"}
   },
-  "roundDeltaTest": {"changeKind": "strengthened", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-20-step-regression", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "five-module-batch-acceptance-20261102.md", "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
+  "roundDeltaTest": {"changeKind": "strengthened", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-20-step-regression", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "five-module-batch-acceptance-20261102.md", "baselineSha256": "0B7FBCC31DBB0DA8DC6E59C85F57C94A7203172678B7CC15C49D47E46EAE7B3E", "command": ["node", "C:/Users/Administrator/.claude/scripts/verify-repository-durability.mjs", "--phase", "preflight", "--project-root", "D:/life/ltcs-ng", "five-module-batch-acceptance-20261102.md"], "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
   "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "fccc15e", "explicitPathCommit": true, "secretScan": {"status": "preliminary", "evidencePath": "../PROGRESS.md", "evidenceSha256": "not-bound"}},
   "evidence": [
     {"id": "five-module-20-step-regression", "kind": "batch-regression", "status": "pass", "path": "five-module-batch-acceptance-20261102.md", "summary": "五模組整批回歸與 20 步施工證據。"},

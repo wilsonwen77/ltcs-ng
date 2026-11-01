@@ -254,3 +254,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-FINAL-GATE-ATTEMPT-20261102`—依規範嘗試執行 `quality-check.sh`；目前 Git Bash 執行環境無法解析 `C:/Users/Administrator/.claude/scripts/quality-check.sh`，因此 final gate 未取得有效結果，不能把此步升格為通過。此項與 manifest 尚未綁定的新鮮 repositoryControl 一併列為未閉合紅項。
 
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-WIRING-20261102`—新增 `docs/evidence/five-module-acceptance-20261102.manifest.json`，改用可解析的 QF v8 結構，綁定第一波五模組 scope、20 步證據、四側驗證與三個紅項。以 Git Bash 正確路徑重跑 quality gate 後，gate 明確拒絕 MT 命令與 finalGate conditional，證明目前仍不可交付；未把 conditional 竄改成 ready。
+
+補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-RECHECK-20261102`—修正 manifest 的時間、baseline SHA、closure 欄位與回歸覆蓋描述後再次執行 gate；現在剩下的拒絕集中在 repo-relative command、證據新鮮度、roundDelta 綁定與 finalGate conditional，已排除原始 schema／路徑格式錯誤。

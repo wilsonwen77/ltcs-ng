@@ -195,3 +195,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-FINAL-GATE-ATTEMPT-20261102` — 依規範嘗試執行 executable QF final gate，但當前 Git Bash 無法解析共享腳本路徑，未產生有效 finalGate 結果；不得宣稱交付完成。
 
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-WIRING-20261102` — 新增五模組專用 QF v8 manifest；以正確 Git Bash 路徑重跑後仍為紅，原因為 re-run command／finalGate／delivery closure 尚未閉合。此紅結果已入帳，未冒稱交付。
+
+補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-RECHECK-20261102` — manifest 修正後再次實跑 gate；紅項已收斂為 command 安全邊界、證據新鮮度、roundDelta 綁定與 finalGate conditional，未把紅結果升格為完成。
