@@ -1227,6 +1227,7 @@ export const zhHant = {
     add: '記一筆',
     adding: '記錄中…',
     added: '已記錄（{{id}}）',
+    nextHandover: '繼續交班',
     failed: '記錄失敗，請稍後再試。',
     listTitle: '今日／近期服務紀錄',
     listEmpty: '尚無服務紀錄',

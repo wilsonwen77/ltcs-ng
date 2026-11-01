@@ -77,6 +77,15 @@ export default function CaseServiceRecordPage() {
           {submit.kind === 'busy' ? t('serviceRecord.adding') : t('serviceRecord.add')}
         </button>
         {submit.kind === 'ok' && <p role="status">{t('serviceRecord.added', { id: submit.id })}</p>}
+        {submit.kind === 'ok' && (
+          <button
+            type="button"
+            className="btn-text"
+            onClick={() => navigate(`/cases/${encodeURIComponent(patientId)}/handovers`, { state: { serviceRecordCompleted: true } })}
+          >
+            {t('serviceRecord.nextHandover')}
+          </button>
+        )}
         {submit.kind === 'err' && <p className="alert" role="alert">{t('serviceRecord.failed')}</p>}
       </section>
 
