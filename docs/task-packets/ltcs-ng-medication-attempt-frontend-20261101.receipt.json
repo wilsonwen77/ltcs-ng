@@ -1,0 +1,13 @@
+{
+  "packetId":"ltcs-ng-medication-attempt-frontend-20261101-p1",
+  "taskId":"ltcs-ng-medication-attempt-frontend-20261101",
+  "controller":"codex-root",
+  "receiver":"medication-attempt-frontend",
+  "baseline":"8e56afd",
+  "deliveryCommit":"beddb70",
+  "targets":["frontend/src/api/medicationStatement.ts","frontend/src/__tests__/medication-statement.test.tsx"],
+  "evidence":["targeted 24/24","full frontend 45 files/501 passed","typecheck passed","production build passed","git diff --check passed"],
+  "review":"controller independently reran targeted test; no Critical/Major found",
+  "residuals":["backend header validation was a separate sequential packet"],
+  "nextOwner":"codex-root"
+}

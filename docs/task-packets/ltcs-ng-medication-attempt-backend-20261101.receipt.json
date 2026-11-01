@@ -1,0 +1,13 @@
+{
+  "packetId":"ltcs-ng-medication-attempt-backend-20261101-p1",
+  "taskId":"ltcs-ng-medication-attempt-backend-20261101",
+  "controller":"codex-root",
+  "receiver":"medication-attempt-backend",
+  "baseline":"8e56afd",
+  "deliveryCommit":"67d42fa",
+  "targets":["backend/src/medication-statement/medication-statement.controller.ts","backend/test/medication-statement-idempotency.spec.ts","backend/test/integration.hapi.spec.ts"],
+  "evidence":["RED 9 failed/13 passed","GREEN targeted 28/28","medication regression 4 suites/40 passed","tsc --noEmit passed","git diff --check passed"],
+  "review":"controller independently reran targeted and regression tests; no Critical/Major found",
+  "residuals":["REQUIRE_HAPI is unset; 40 real-HAPI integration tests skipped","frontend API comment still describes legacy dedupe wording"],
+  "nextOwner":"codex-root"
+}
