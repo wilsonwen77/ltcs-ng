@@ -220,6 +220,8 @@
 
 補錄（2026-11-02）：`FIVE-MODULE-REPOSITORY-PREFLIGHT-20261102` — 最新 HEAD 的 repository durability preflight 通過，工作樹乾淨；正式 final gate 仍未通過。
 
+補錄（2026-11-02）：`FIVE-MODULE-P9-EVIDENCE-20261102` — P9 入口證據已補齊並標 pass；production deployment／finalGate 仍維持未完成。
+
 補錄（2026-11-02）：`FIVE-MODULE-OCR-FULL-REGRESSION-20261102` — OCR worker 全量 19 files／87 passed／3 skipped／0 failed；skipped 不升格，證據已寫入 manifest。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REDIS7-RECHECK-20261102` — 隔離 Redis 7 重跑後 19 files／89 passed／1 skipped／0 failed；只剩 Windows symlink 權限環境案例。

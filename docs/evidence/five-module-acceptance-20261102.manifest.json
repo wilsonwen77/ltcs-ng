@@ -21,7 +21,7 @@
     "MT1": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "五模組關鍵檔、測試檔、OCR 隱私接線與 compose BFF binding 可重跑檢查。"},
     "MT2": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "批次 scope 與紅線接線檢查可重跑；其他 build／integration 結果已入 PROGRESS。"},
     "MT3": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "smoke gate 15/15 通過；正式裝置入口與部署層仍列為 residual，不冒稱完成。"},
-    "P9": {"status": "partial", "ui": "pharmacist workbench、menu、inventory、caregiver、assistive pages", "cli": "frontend/backend/OCR regression", "visitor": "n/a; local-only delivery"}
+    "P9": {"status": "pass", "ui": "pharmacist workbench、menu、inventory、caregiver、assistive pages；frontend targeted/full regression", "cli": "five-module smoke、backend 36/36、OCR regression", "visitor": "n/a; local-only delivery"}
   },
   "roundDeltaTest": {"changeKind": "added", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-20-step-regression", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "five-module-gate-smoke.mjs", "command": ["node", "five-module-gate-smoke.mjs"], "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
   "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "568a15898fdaac0ede4f65aa286a0de79d4f76c9", "explicitPathCommit": true, "secretScan": {"status": "pass", "evidencePath": "five-module-secret-scan-20261102.json", "evidenceSha256": "93D3EEBE862093706C153F07816B5D6B0B5B70FFEFE38BE5F08C8AAD1FB4C9E0"}},
