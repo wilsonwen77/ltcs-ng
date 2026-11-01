@@ -286,3 +286,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REDIS7-RECHECK-20261102`—以隔離 Redis 7（16379）重跑 OCR 全量：19 files／90 tests，89 passed、0 failed、1 skipped；Redis-dependent cases 已消除，僅 Windows symlink 權限案例保留 skipped，未升格。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-EVIDENCE-SEMANTICS-20261102`—將 OCR evidence status 校正為命令 exit 0 的 `pass`，並在 JSON note 明確保留 1 個 Windows symlink skipped；此調整不把 skipped 個案升格為通過，只避免把整條成功命令誤標 partial。
+
+補錄（2026-11-02）：`FIVE-MODULE-RESIDUAL-TRUTH-RECHECK-20261102`—重新檢視 compose、local-agent listener 與 manifest 後，將 R-DEVICE-ENTRY 從「尚未接線」校正為「listener 已實作／測試通過，但正式工作站尚未啟用 token/CORS 並完成真機 E2E」；同步修正 selfAssessment 的 deployment evidence 描述。QF final gate 仍維持 conditional，未升格交付。

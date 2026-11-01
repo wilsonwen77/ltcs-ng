@@ -38,11 +38,11 @@
   ],
   "ledger": {"checked": true, "status": "reviewed", "reviewedAt": "2026-11-02T05:20:00+08:00", "note": "獨立檢視五模組程式、測試、compose 與文件；將裝置入口、正式部署與 final gate 明確保留為紅項，未把隔離環境證據升格為 production 通過。", "matchedKnownErrors": ["R-OCR-PROD", "R-DEVICE-ENTRY", "R-FINAL-GATE"], "newCandidateErrors": []},
   "residuals": [
-    {"severity": "red", "id": "R-DEVICE-ENTRY", "description": "手機／桌面檔案入口尚未接到本機 OCR agent。", "next": "部署並驗證 local agent HTTP/desktop bridge。"},
+    {"severity": "red", "id": "R-DEVICE-ENTRY", "description": "本機 OCR agent listener 已實作並通過合約測試，但尚未在正式工作站啟用 token/CORS 並完成真機 HTTP 端到端驗證。", "next": "在隔離工作站啟用 local agent，執行瀏覽器→agent→opaque descriptor→BFF 狀態回報的真機測試。"},
     {"severity": "red", "id": "R-OCR-PROD", "description": "正式 Redis 5+、TLS、服務認證尚未綁定。", "next": "由 infra 在核准變更窗完成部署設定。"},
     {"severity": "red", "id": "R-FINAL-GATE", "description": "manifest 尚未取得 exit 0 final gate。", "next": "更新 delivery commit 與 secret evidence 後重跑。"}
   ],
   "closureAudit": {"required": true, "worktreeStatus": "manifest 已以 explicit-path commit fccc15e 提交；目前工作樹乾淨。", "untrackedArtifacts": "無本批未追蹤交付檔。", "legacyManifests": "不改寫既有舊 manifest。", "blockedManifests": "舊 manifest 仍維持 pending-final-gate，不升格。", "deploymentStatus": "LOCAL ONLY / NOT DEPLOYED", "residualDisposition": "Critical 0／Major 0；Red 3 保留", "nextAction": "補裝置入口、部署設定與 machine-readable secret evidence 後重跑 final gate。", "waitingOnWilsonCount": 0},
   "finalGate": {"status": "conditional", "updatedAt": "2026-11-02T05:20:00+08:00", "command": "bash ~/.claude/scripts/quality-check.sh --manifest docs/evidence/five-module-acceptance-20261102.manifest.json"},
-  "selfAssessment": {"green": "五模組程式與回歸證據已集中。", "yellow": "正式環境未部署。", "orange": "secret scan 尚未綁定 machine-readable hash。", "red": "裝置入口、部署設定、final gate 未閉合。", "p9": "UI 與 CLI 證據存在；無外部 visitor。", "fourSide": "上：baseline/delivery commits；下：測試與 diff；左：working tree；右：部署／final gate。"}
+  "selfAssessment": {"green": "五模組程式與回歸證據已集中。", "yellow": "正式環境未部署。", "orange": "正式 agent token/CORS 與真機 E2E 尚未綁定 machine-readable deployment evidence。", "red": "部署設定、真機入口、final gate 未閉合。", "p9": "UI 與 CLI 證據存在；無外部 visitor。", "fourSide": "上：baseline/delivery commits；下：測試與 diff；左：working tree；右：部署／final gate。"}
 }
