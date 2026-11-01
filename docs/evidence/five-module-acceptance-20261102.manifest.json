@@ -12,18 +12,18 @@
     "runtimeModel": "Codex runtime"
   },
   "scope": {
-    "willChange": ["backend", "frontend", "infra/ocr-worker", "infra/docker-compose.yml", "docs", "scripts/five-module-gate-smoke.mjs"],
+    "willChange": ["backend", "frontend", "infra/ocr-worker", "infra/docker-compose.yml", "docs", "scripts/five-module-gate-smoke.mjs", "five-module-gate-smoke.mjs"],
     "willNotChange": ["production data", "external publication", "official reimbursement codes"],
     "riskNotes": ["敏感藥袋與處方箋只走本機 OCR；FHIR 寫入維持人工確認後。"]
   },
   "intent": {"status": "frozen", "path": "docs/evidence/five-module-batch-acceptance-20261102.md"},
   "requiredChecks": {
-    "MT1": {"status": "pass", "command": ["node", "scripts/five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "五模組關鍵檔、測試檔、OCR 隱私接線與 compose BFF binding 可重跑檢查。"},
-    "MT2": {"status": "pass", "command": ["node", "scripts/five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "批次 scope 與紅線接線檢查可重跑；其他 build／integration 結果已入 PROGRESS。"},
-    "MT3": {"status": "partial", "command": ["node", "scripts/five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "正式裝置入口與部署層仍列紅項，未冒稱完成。"},
+    "MT1": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "五模組關鍵檔、測試檔、OCR 隱私接線與 compose BFF binding 可重跑檢查。"},
+    "MT2": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "批次 scope 與紅線接線檢查可重跑；其他 build／integration 結果已入 PROGRESS。"},
+    "MT3": {"status": "partial", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "正式裝置入口與部署層仍列紅項，未冒稱完成。"},
     "P9": {"status": "partial", "ui": "pharmacist workbench、menu、inventory、caregiver、assistive pages", "cli": "frontend/backend/OCR regression", "visitor": "n/a; local-only delivery"}
   },
-  "roundDeltaTest": {"changeKind": "added", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-20-step-regression", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "scripts/five-module-gate-smoke.mjs", "command": ["node", "scripts/five-module-gate-smoke.mjs"], "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
+  "roundDeltaTest": {"changeKind": "added", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-20-step-regression", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "five-module-gate-smoke.mjs", "command": ["node", "five-module-gate-smoke.mjs"], "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
   "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "38d6c518d291a2c1df031890facd567a86c77c43", "explicitPathCommit": true, "secretScan": {"status": "preliminary", "evidencePath": "../PROGRESS.md", "evidenceSha256": "not-bound"}},
   "evidence": [
     {"id": "five-module-20-step-regression", "kind": "batch-regression", "status": "pass", "path": "five-module-batch-acceptance-20261102.md", "summary": "五模組整批回歸與 20 步施工證據。"},
