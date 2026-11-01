@@ -22,6 +22,31 @@ export interface VerifiedMedicationStatement {
   nhiCode: string;
 }
 
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// 只保存尚未完成讀回驗證的 attempt；成功後立即移除，下一個醫療事件會取得新鍵。
+// Map 的索引只在前端記憶體中使用，送出的 Idempotency-Key 永遠只含隨機 UUID，不含病人資料或健保碼。
+const pendingAttemptKeys = new Map<string, string>();
+
+function newAttemptKey(): string {
+  const randomUUID = globalThis.crypto?.randomUUID?.();
+  if (typeof randomUUID === 'string' && UUID_V4_PATTERN.test(randomUUID)) return randomUUID.toLowerCase();
+
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi?.getRandomValues) throw new Error('medication statement: 無法產生安全 attempt key');
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const key = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  if (!UUID_V4_PATTERN.test(key)) throw new Error('medication statement: attempt key 格式無效');
+  return key;
+}
+
+function attemptCacheKey(patientId: string, nhiCode: string): string {
+  return `${patientId}\u0000${nhiCode}`;
+}
+
 function safePathId(value: unknown): value is string {
   return isServerAssignedId(value) && value !== '.' && value !== '..';
 }
@@ -134,13 +159,20 @@ export async function createAndVerifyMedicationStatement(
   // 先經 BFF 讀回 Patient；BFF 會執行目前租戶的逐資源授權。不存在、跨租戶或 id 不同皆不 POST。
   await verifyPatientExists(patientId);
   const body = { patientId, nhiCode };
+  const cacheKey = attemptCacheKey(patientId, nhiCode);
+  const attemptKey = pendingAttemptKeys.get(cacheKey) ?? newAttemptKey();
+  pendingAttemptKeys.set(cacheKey, attemptKey);
 
   onPostStart?.();
   const createdRes = await fetch(`${API_BASE}/medication/statements`, {
     method: 'POST',
     credentials: 'include',
     // 這是 BFF command JSON，不是直接送 FHIR resource；Nest 預設 JSON parser 只解析 application/json。
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'Idempotency-Key': attemptKey,
+    },
     body: JSON.stringify(body),
   });
   const result = await responseJson(createdRes, 'POST');
@@ -154,5 +186,6 @@ export async function createAndVerifyMedicationStatement(
     { method: 'GET', credentials: 'include', headers: { Accept: 'application/fhir+json' } },
   );
   verifyResource(await responseJson(readRes, 'GET'), patientId, nhiCode, created.id);
+  pendingAttemptKeys.delete(cacheKey);
   return { id: created.id, patientId, nhiCode };
 }

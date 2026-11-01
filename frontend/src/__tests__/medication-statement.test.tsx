@@ -77,8 +77,49 @@ describe('MedicationStatement POST then GET verification', () => {
     const post = fetchSpy.mock.calls[1];
     expect(post[0]).toMatch(/\/medication\/statements$/);
     expect(post[1]?.headers).toMatchObject({ 'Content-Type': 'application/json', Accept: 'application/json' });
+    expect(post[1]?.headers?.['Idempotency-Key']).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
     expect(JSON.parse(String(post[1]?.body))).toEqual({ patientId: 'pat-1', nhiCode: 'A100000001' });
     expect(fetchSpy.mock.calls[2][0]).toMatch(/\/fhir\/MedicationStatement\/ms-100$/);
+  });
+
+  it('reuses the same UUID v4 Idempotency-Key when the same attempt is retried', async () => {
+    const fetchSpy = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(patient('pat-retry'), 200))
+      .mockResolvedValueOnce(jsonResponse({}, 503))
+      .mockResolvedValueOnce(jsonResponse(patient('pat-retry'), 200))
+      .mockResolvedValueOnce(jsonResponse({ created: true, resource: statement({ subject: { reference: 'Patient/pat-retry' } }) }, 201))
+      .mockResolvedValueOnce(jsonResponse(statement({ subject: { reference: 'Patient/pat-retry' } }), 200));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await expect(createAndVerifyMedicationStatement('pat-retry', binding)).rejects.toThrow(/503/);
+    await expect(createAndVerifyMedicationStatement('pat-retry', binding)).resolves.toMatchObject({ id: 'ms-100' });
+
+    const firstKey = fetchSpy.mock.calls[1][1]?.headers?.['Idempotency-Key'];
+    const secondKey = fetchSpy.mock.calls[3][1]?.headers?.['Idempotency-Key'];
+    expect(firstKey).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(secondKey).toBe(firstKey);
+    expect(String(secondKey)).not.toContain('pat-retry');
+    expect(String(secondKey)).not.toContain('A100000001');
+  });
+
+  it('starts a new successful medication event with a new UUID key', async () => {
+    const fetchSpy = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(patient(), 200))
+      .mockResolvedValueOnce(jsonResponse({ created: true, resource: statement(), }, 201))
+      .mockResolvedValueOnce(jsonResponse(statement(), 200))
+      .mockResolvedValueOnce(jsonResponse(patient(), 200))
+      .mockResolvedValueOnce(jsonResponse({ created: true, resource: statement({ id: 'ms-101' }) }, 201))
+      .mockResolvedValueOnce(jsonResponse(statement({ id: 'ms-101' }), 200));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    await createAndVerifyMedicationStatement('pat-1', binding);
+    await createAndVerifyMedicationStatement('pat-1', binding);
+
+    const firstKey = fetchSpy.mock.calls[1][1]?.headers?.['Idempotency-Key'];
+    const secondKey = fetchSpy.mock.calls[4][1]?.headers?.['Idempotency-Key'];
+    expect(firstKey).not.toBe(secondKey);
   });
 
   it('treats a server-side conditional replay as success only after the same GET verification', async () => {
