@@ -7,6 +7,8 @@
 > 最後更新：2026-11-01 16:00 台北 ｜ 北極星：好用便利真實服務
 > 依據：`SPEC-BASELINE.md`、各 `docs/*`、`D:\life\LTCS-inventory\*`
 
+- 2026-11-01（循環施工 H / BB4-3）🟢 **Batch4 CarePlan/CareTeam 真 HAPI 隔離整合完成一輪**：使用隔離 `ltcsng-isohapi`（HAPI 18120、Keycloak 18121、預建 tenant-A/B partition）執行 `REQUIRE_HAPI=1` 且啟用 BFF 出站認證的 `integration.hapi.spec.ts -t "Batch4 照護計畫"`；BB4-3 CarePlan 綁 Patient 建/讀＋跨租戶不可見、CareTeam 綁 Patient/contained Practitioner 建/讀＋人員姓名去敏均通過（2 passed、38 skipped）。本輪僅驗證既有端點，不宣稱其餘 HAPI matrix 或 `/careplan/case` 完成；隔離 stack 非正式環境。
+
 ## 工作法（全域統一，專案只補差異）
 > 📐 **全域 11 條唯一正文**＝`C:/Users/Administrator/.claude/skills/qf-development-standard/references/standard.md` §0；**本專案補充**＝`docs/WORKFLOW-11.md`；文件索引與廣播＝`docs/DOC-REGISTRY.md`。本節舊「逐改即審／三時機」摘要已被 `QF-WORKFLOW-11-UNIFICATION-20261026` 取代，不再是活躍規則。
 - **切割模組開發**：infra/backend/frontend/reliability/packages 各為獨立模組（獨立 package/node_modules/測試）；共享檔依 intent 維持單一 writer。
