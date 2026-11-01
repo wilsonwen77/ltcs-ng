@@ -179,3 +179,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REGRESSION-20261102` — OCR worker 全量回歸 16 files／82 passed／3 skipped；skipped 不計入通過，保留真 Redis／模型環境依賴殘留。
 
 補錄（2026-11-02）：`FIVE-MODULE-OCR-REAL-REDIS-20261102` — 舊 Redis 3.0.504 因 BullMQ 版本門檻不合格；以隔離 Redis 7 容器 16379 重跑真 BullMQ pipeline／privacy boundary，8/8 passed，typecheck 通過，容器已停止。正式環境 Redis 版本升級仍是部署殘留。
+
+補錄（2026-11-02）：`MEDICATION-OCR-BFF-STATUS-REPORTER-20261102` — OCR worker 新增可由 `PHARMACIST_STATUS_URL` 啟用的 BFF status reporter；只回報最小 needs-review 封包，錯誤 fail-closed 記錄。測試 5/5、typecheck 通過，commit `53b2884`。隔離 BFF＋Redis 同時實跑仍待完成。
