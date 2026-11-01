@@ -183,3 +183,5 @@
 補錄（2026-11-02）：`MEDICATION-OCR-BFF-STATUS-REPORTER-20261102` — OCR worker 新增可由 `PHARMACIST_STATUS_URL` 啟用的 BFF status reporter；只回報最小 needs-review 封包，錯誤 fail-closed 記錄。測試 5/5、typecheck 通過，commit `53b2884`。隔離 BFF＋Redis 同時實跑仍待完成。
 
 補錄（2026-11-02）：`MEDICATION-OCR-STATUS-E2E-20261102` — 隔離 Redis 7、真 BullMQ worker、HTTP BFF receiver 端到端 1/1 通過；回報封包不含 OCR text／fields，測試後容器清理。commit `0b8104d`；正式部署設定仍待補齊。
+
+補錄（2026-11-02）：`FIVE-MODULE-BATCH-REGRESSION-20261102` — 前端 53／522、backend lint、OCR worker 18／85 passed／3 skipped 均有新鮮證據；skipped 不升格為通過，第一波五模組整批驗收仍待完成。
