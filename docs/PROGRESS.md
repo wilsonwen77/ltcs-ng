@@ -256,3 +256,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-WIRING-20261102`—新增 `docs/evidence/five-module-acceptance-20261102.manifest.json`，改用可解析的 QF v8 結構，綁定第一波五模組 scope、20 步證據、四側驗證與三個紅項。以 Git Bash 正確路徑重跑 quality gate 後，gate 明確拒絕 MT 命令與 finalGate conditional，證明目前仍不可交付；未把 conditional 竄改成 ready。
 
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-RECHECK-20261102`—修正 manifest 的時間、baseline SHA、closure 欄位與回歸覆蓋描述後再次執行 gate；現在剩下的拒絕集中在 repo-relative command、證據新鮮度、roundDelta 綁定與 finalGate conditional，已排除原始 schema／路徑格式錯誤。
+
+補錄（2026-11-02）：`FIVE-MODULE-SMOKE-VERIFIER-20261102`—新增 `scripts/five-module-gate-smoke.mjs`，可重跑檢查五模組關鍵頁面／測試檔、OCR 本機隱私接線與 compose BFF status binding；本機輸出 `ok:true, modules:5, checks:15`。此 smoke gate 只驗證程式範圍，不替代正式部署與 QF final gate。

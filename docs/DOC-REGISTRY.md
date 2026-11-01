@@ -197,3 +197,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-WIRING-20261102` — 新增五模組專用 QF v8 manifest；以正確 Git Bash 路徑重跑後仍為紅，原因為 re-run command／finalGate／delivery closure 尚未閉合。此紅結果已入帳，未冒稱交付。
 
 補錄（2026-11-02）：`FIVE-MODULE-MANIFEST-RECHECK-20261102` — manifest 修正後再次實跑 gate；紅項已收斂為 command 安全邊界、證據新鮮度、roundDelta 綁定與 finalGate conditional，未把紅結果升格為完成。
+
+補錄（2026-11-02）：`FIVE-MODULE-SMOKE-VERIFIER-20261102` — 新增專案內可重跑 smoke verifier，檢查五模組檔案與 OCR／compose 紅線接線；本機 15 項檢查通過，正式交付仍待 gate 紅項閉合。
