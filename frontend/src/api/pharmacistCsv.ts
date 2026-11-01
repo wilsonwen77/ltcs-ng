@@ -42,7 +42,8 @@ export function parsePharmacistCsv(text: string, options: PharmacistCsvOptions =
     if (cells.length !== headers.length) { errors.push(`row ${lineNo + 1}: column count mismatch`); continue; }
     const row = Object.fromEntries(headers.map((header, i) => [header, cells[i].trim()])) as PharmacistCsvRow;
     if (!/^pat-[A-Za-z0-9_-]+$/.test(row.patientId ?? '')) errors.push(`row ${lineNo + 1}: invalid patientId`);
-    if (row.drugCode && options.registeredDrugCodes && !options.registeredDrugCodes.has(row.drugCode)) errors.push(`row ${lineNo + 1}: unknown drugCode`);
+    if (row.drugCode && !options.registeredDrugCodes) errors.push(`row ${lineNo + 1}: drugCode registry unavailable`);
+    else if (row.drugCode && !options.registeredDrugCodes!.has(row.drugCode)) errors.push(`row ${lineNo + 1}: unknown drugCode`);
     if (Object.keys(row).some((key) => !PHARMACIST_CSV_HEADERS.includes(key as (typeof PHARMACIST_CSV_HEADERS)[number]))) continue;
     if (errors.some((error) => error.startsWith(`row ${lineNo + 1}:`))) continue;
     rows.push(row);
