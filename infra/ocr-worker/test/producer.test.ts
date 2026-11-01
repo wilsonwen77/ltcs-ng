@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -31,7 +31,33 @@ describe('LocalSourceHandleProducer — 來源 handle 產生/解析 + retention�
       await writeFile(inside, 'inside');
       const source = await producer.produce(inside, { mimeType: 'image/jpeg' });
       const resolved = await producer.parse(source.handle);
-      expect(resolved.realPath).toBe(inside);
+      expect(resolved.realPath).toBe(await realpath(inside));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('安全路徑：sidecar 與 parse 統一使用 canonical path，不回傳可被 symlink 交換的 alias', async (ctx) => {
+    const dir = await tmp();
+    try {
+      const sourceRoot = join(dir, 'sources');
+      const target = join(sourceRoot, 'target.jpg');
+      const alias = join(sourceRoot, 'alias.jpg');
+      const registry = join(dir, 'registry');
+      await mkdir(sourceRoot, { recursive: true });
+      await writeFile(target, Buffer.from('same-size'));
+      try {
+        await symlink(target, alias);
+      } catch {
+        ctx.skip();
+        return;
+      }
+      const producer = new LocalSourceHandleProducer(registry, undefined, { sourceRoot });
+      const descriptor = await producer.produce(alias, { mimeType: 'image/jpeg' });
+      const canonical = await realpath(target);
+      const sidecar = JSON.parse(await readFile(join(registry, `${descriptor.handle}.json`), 'utf8')) as { realPath: string };
+      expect(sidecar.realPath).toBe(canonical);
+      expect((await producer.parse(descriptor.handle)).realPath).toBe(canonical);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -56,7 +82,7 @@ describe('LocalSourceHandleProducer — 來源 handle 產生/解析 + retention�
       expect(Date.parse(d.expiresAt)).toBeLessThanOrEqual(now + MAX_SOURCE_TTL_MS);
 
       const r = await p.parse(d.handle);
-      expect(r.realPath).toBe(src);
+      expect(r.realPath).toBe(await realpath(src));
       expect(r.mimeType).toBe('image/jpeg');
       expect(r.bytes).toBe(d.bytes);
     } finally {
@@ -89,7 +115,7 @@ describe('LocalSourceHandleProducer — 來源 handle 產生/解析 + retention�
       // 直接讓本案轉紅，不必逐一列舉 base64/hex/percent 等編碼。
       expect(Object.keys(d).sort()).toEqual(['bytes', 'expiresAt', 'handle', 'kind', 'mimeType']);
       expect(Object.keys(JSON.parse(sidecarRaw)).sort()).toEqual(['bytes', 'expiresAt', 'mimeType', 'realPath']);
-      expect(Object.keys(r).sort()).toEqual(['bytes', 'expiresAt', 'handle', 'mimeType', 'realPath']);
+      expect(Object.keys(r).sort()).toEqual(['bytes', 'close', 'enginePath', 'expiresAt', 'handle', 'mimeType', 'realPath']);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

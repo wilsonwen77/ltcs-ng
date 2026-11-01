@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { access, chmod, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, open, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { constants as FS } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { OcrSource } from '../ocr-client';
@@ -48,6 +48,9 @@ export type LocalFileSource = Extract<OcrSource, { kind: 'local-file' }>;
 export interface ResolvedSource {
   readonly handle: string;
   readonly realPath: string;
+  /** Stable consume path on Linux; backed by an open descriptor until close(). */
+  readonly enginePath?: string;
+  readonly close?: () => Promise<void>;
   readonly mimeType: string;
   readonly bytes: number;
   readonly expiresAt: string;
@@ -149,7 +152,10 @@ export class LocalSourceHandleProducer {
     // 64 hex【隨機】handle：與內容無關聯＝無法由 handle 反推原文。
     const handle = randomBytes(32).toString('hex');
 
-    const sidecar: Sidecar = { realPath: resolvedPath, mimeType: opts.mimeType, bytes, expiresAt };
+    // Persist the path that passed the canonical root check.  Keeping the
+    // caller-supplied alias here would let a later symlink/junction swap split
+    // validation from the path consumed by the OCR engine.
+    const sidecar: Sidecar = { realPath: canonicalPath, mimeType: opts.mimeType, bytes, expiresAt };
     try {
       await mkdir(this.registryDir, { recursive: true, mode: 0o700 });
       const p = this.sidecarPath(handle);
@@ -215,7 +221,7 @@ export class LocalSourceHandleProducer {
     }
     if (!info.isFile()) throw new SourceHandleError('LTCS-OCR-020', `來源非一般檔：${sidecar.realPath}`);
     try {
-      await access(sidecar.realPath, FS.R_OK);
+      await access(canonicalPath, FS.R_OK);
     } catch {
       throw new SourceHandleError('LTCS-OCR-020', `來源檔不可讀（權限）：${sidecar.realPath}`);
     }
@@ -226,7 +232,45 @@ export class LocalSourceHandleProducer {
     if (info.size !== sidecar.bytes) {
       throw new SourceHandleError('LTCS-OCR-022', `來源大小已變動（${info.size} ≠ 登記 ${sidecar.bytes}）＝來源被替換`);
     }
-    return { handle, realPath: sidecar.realPath, mimeType: sidecar.mimeType, bytes: sidecar.bytes, expiresAt: sidecar.expiresAt };
+    // Bind consumption to the verified inode on Linux.  O_NOFOLLOW rejects a
+    // final symlink introduced between realpath() and open(); /proc/self/fd
+    // keeps the opened file stable while the OCR engine reads it.
+    let file;
+    let snapshotPath: string | undefined;
+    try {
+      const noFollow = (FS as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0;
+      file = await open(canonicalPath, FS.O_RDONLY | noFollow);
+      const opened = await file.stat();
+      // The path was stat'ed before open(). Require the descriptor to be the
+      // exact same filesystem object, not merely a same-size regular file.
+      const sameIdentity = String(opened.dev) === String(info.dev) && String(opened.ino) === String(info.ino);
+      if (!opened.isFile() || opened.size !== sidecar.bytes || !sameIdentity) throw new Error('opened source changed');
+
+      if (process.platform === 'win32') {
+        // Windows has no portable Node API for passing an open handle to
+        // Tesseract. Make a private snapshot from the already-validated open
+        // handle, then consume only that snapshot; never fall back to the
+        // replaceable source path. The snapshot is removed by close().
+        snapshotPath = this.sidecarPath(handle).replace(/\.json$/, '.ocr');
+        await writeFile(snapshotPath, await file.readFile(), { mode: 0o600, flag: 'wx' });
+      }
+    } catch (e) {
+      if (file) await file.close().catch(() => undefined);
+      if (snapshotPath) await rm(snapshotPath, { force: true }).catch(() => undefined);
+      throw new SourceHandleError('LTCS-OCR-022', `來源檔在消費前變動：${e instanceof Error ? e.message : String(e)}`);
+    }
+    let closed = false;
+    const close = async () => {
+      if (closed) return;
+      closed = true;
+      await file!.close().catch(() => undefined);
+      if (snapshotPath) await rm(snapshotPath, { force: true });
+    };
+    return {
+      handle, realPath: canonicalPath,
+      enginePath: snapshotPath ?? `/proc/self/fd/${file!.fd}`,
+      close, mimeType: sidecar.mimeType, bytes: sidecar.bytes, expiresAt: sidecar.expiresAt,
+    };
   }
 
   /** 留存清理：刪除所有已過期（或損毀）的 sidecar。回移除數。 */

@@ -57,14 +57,19 @@ export async function processMedicationOcrJob(
 
     // 消費時點以 producer.parse 重新證明來源可用（fail-closed；過期/不存在/權限/大小/MIME 皆擲 SourceHandleError）。
     const resolved = await producer.parse(job.data.source.handle);
-
-    // PDF 來源暫不支援（Codex：tesseract.js 7 不吃 PDF；需本機先 render 成影像）。fail-closed、不重試外呼。
-    if (resolved.mimeType === 'application/pdf') {
-      throw new UnrecoverableError('LTCS-OCR-028 PDF 來源暫不支援地端辨識（需本機先轉影像）；fail-closed 退件');
+    let out;
+    try {
+      // PDF 來源暫不支援（Codex：tesseract.js 7 不吃 PDF；需本機先 render 成影像）。fail-closed、不重試外呼。
+      if (resolved.mimeType === 'application/pdf') {
+        throw new UnrecoverableError('LTCS-OCR-028 PDF 來源暫不支援地端辨識（需本機先轉影像）；fail-closed 退件');
+      }
+      // 純本機 CPU 辨識；Linux 使用 opened fd，Windows 使用由 opened fd
+      // 建立且由 finally 清除的私有 snapshot，兩者都不退回可替換路徑。
+      if (!resolved.enginePath) throw new UnrecoverableError('LTCS-OCR-029 此平台未提供穩定來源 handle');
+      out = await engine.recognize(resolved.enginePath, resolved.mimeType);
+    } finally {
+      await resolved.close?.();
     }
-
-    // 純本機 CPU 辨識；影像絕不外送。
-    const out = await engine.recognize(resolved.realPath, resolved.mimeType);
 
     // 結構化 + 逐欄位信心分層（OCR＝輔助，低信心→人工）。
     const fields = structureMedication(out);

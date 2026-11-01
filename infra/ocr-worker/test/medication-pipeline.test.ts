@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, afterAll } from 'vitest';
@@ -62,7 +62,8 @@ describe('processMedicationOcrJob 地端藥品 OCR 端到端（注入假引擎�
 
       // 引擎確實收到 producer.parse 解出的本機 realPath（producer 已接進消費端）。
       expect(engine.calls).toHaveLength(1);
-      expect(engine.calls[0].realPath).toBe(src);
+      expect(engine.calls[0].realPath).not.toBe(await realpath(src));
+      expect(process.platform === 'win32' ? engine.calls[0].realPath.endsWith('.ocr') : engine.calls[0].realPath.startsWith('/proc/self/fd/')).toBe(true);
       expect(engine.calls[0].mimeType).toBe('image/jpeg');
 
       // Redis 結果：只有 handle＋摘要，【無原文】。
