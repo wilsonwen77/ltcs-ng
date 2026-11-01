@@ -30,7 +30,8 @@
     {"id": "frontend-regression", "kind": "test", "status": "pass", "path": "../PROGRESS.md", "summary": "前端 53 files／522 tests、typecheck、build。"},
     {"id": "ocr-real-redis", "kind": "integration-test", "status": "pass", "path": "../PROGRESS.md", "summary": "隔離 Redis 7＋真 BullMQ＋HTTP BFF 9/9。"},
     {"id": "registry-entry", "kind": "document", "status": "pass", "path": "../DOC-REGISTRY.md", "summary": "文件註冊與交付殘留已入帳。"},
-    {"id": "secret-scan", "kind": "secret-path-scan", "status": "pass", "path": "five-module-secret-scan-20261102.json", "summary": "五模組交付範圍未發現 credential-shaped matches。"}
+    {"id": "secret-scan", "kind": "secret-path-scan", "status": "pass", "path": "five-module-secret-scan-20261102.json", "summary": "五模組交付範圍未發現 credential-shaped matches。"},
+    {"id": "backend-five-module-regression", "kind": "test-summary", "status": "pass", "path": "five-module-backend-regression-20261102.json", "summary": "5 suites／36 tests 全部通過。"}
   ],
   "ledger": {"checked": true, "status": "reviewed", "reviewedAt": "2026-11-02T05:20:00+08:00", "note": "獨立檢視五模組程式、測試、compose 與文件；將裝置入口、正式部署與 final gate 明確保留為紅項，未把隔離環境證據升格為 production 通過。", "matchedKnownErrors": ["R-OCR-PROD", "R-DEVICE-ENTRY", "R-FINAL-GATE"], "newCandidateErrors": []},
   "residuals": [

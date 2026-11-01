@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "qf-test-summary.v1",
+  "scope": ["menu", "inventory", "caregiver-support", "assistive-device-registration", "pharmacist-workbench"],
+  "command": "npm test -- --runInBand --runTestsByPath test/menu.spec.ts test/inventory.spec.ts test/caregiver-support.spec.ts test/assistive-device-registration.spec.ts test/pharmacist-workbench.spec.ts --forceExit --json",
+  "status": "pass",
+  "numTotalTestSuites": 5,
+  "numPassedTestSuites": 5,
+  "numFailedTestSuites": 0,
+  "numTotalTests": 36,
+  "numPassedTests": 36,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "capturedAt": "2026-11-02T05:29:30+08:00",
+  "note": "Jest native JSON reporter output was read back before recording this evidence. Generated local report and durable test registry were removed after extraction."
+}
