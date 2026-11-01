@@ -146,8 +146,8 @@ export async function listActiveMedicationNhiCodes(patientId: string): Promise<s
 }
 
 /**
- * 專用後端以 tenant+patient+NHI code 做原子條件式建立；回應後仍以 server id 再讀一次。
- * 只有 patient、id 與健保碼完全一致才回成功。
+ * 專用後端以 tenant+patient+attempt UUID 做原子條件式建立；回應後仍以 server id 再讀一次。
+ * 只有 patient、id 與健保碼完全一致才回成功；同一次 attempt 重送沿用相同 UUID。
  */
 export async function createAndVerifyMedicationStatement(
   patientId: string,
