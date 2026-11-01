@@ -20,6 +20,8 @@
 
 ## 紅項與下一個驗收閘
 
+補充回歸（2026-11-02 05:20）：manifest-local smoke verifier 已於 QF ROOT 重新執行，五模組關鍵檔、OCR 隱私接線與 compose status binding 15/15 通過；此證據不取代正式部署驗收。
+
 1. 正式部署不得使用 Redis 3；BullMQ 需 Redis 5+。
 2. `PHARMACIST_STATUS_URL` 必須在部署 manifest 綁定正式 BFF/TLS/認證設定。
 3. 手機／桌面檔案入口必須由本機 OCR agent 產生 handle，不得由瀏覽器偽造。
