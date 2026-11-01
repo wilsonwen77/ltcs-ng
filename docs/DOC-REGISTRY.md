@@ -159,3 +159,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-FRONTEND-EVIDENCE-20261102` — 菜單與倉儲頁新增前端閉環測試，覆蓋空清單與輸入阻擋；2/2 通過、typecheck/build/diff check 通過，commit `5ec7c7c`。僅為證據補強，不代表五模組波次完成；照顧者支持、輔具登錄前端及 Medication OCR durable 查詢仍待施工。
 
 補錄（2026-11-02）：`CAREGIVER-SUPPORT-FRONTEND-20261102` — 新增照顧者支持 API、個案頁、路由與入口；relatedPersonId 與支持類型交由後端白名單及病人隔離驗證，前端不計價、不推導給付資格。測試 2/2、typecheck/build/diff check 通過，commit `e77febc`。五模組波次仍未整批結案。
+
+補錄（2026-11-02）：`ASSISTIVE-REGISTRATION-FRONTEND-20261102` — 新增輔具登記 API、個案頁、路由與入口，涵蓋申請狀態與資產編號；後端維持 Basic profile、tenant、Patient scope、白名單與 readback。測試 2/2、typecheck/build/diff check 通過，commit `d8a0df5`。五模組波次仍未整批結案。
