@@ -171,3 +171,5 @@
 補錄（2026-11-02）：`OCR-LOCAL-INTAKE-ENQUEUE-BRIDGE-20261102` — 地端 OCR agent 現可透過 `registerAndEnqueueLocalFile` 完成 source handle producer → sanitized queue descriptor，拒絕把影像內容放入 queue；測試 1/1、typecheck 通過，commit `250b4d0`。實際裝置入口／部署仍待接線。
 
 補錄（2026-11-02）：`FIVE-MODULE-PAGE-REGRESSION-20261102` — 照顧者支持、輔具登記頁加入批次回歸測試；2/2、typecheck 通過，commit `2ef71c7`。此為五模組批次證據補強，不代表整批已正式驗收。
+
+補錄（2026-11-02）：`MEDICATION-OCR-STATUS-FRONTEND-20261102` — 藥師工作台前端可查詢 durable OCR status；只允許 jobId／狀態摘要，維持 FHIR blocked，不接收原文。測試 3/3、typecheck 通過，commit `c85c5b3`。
