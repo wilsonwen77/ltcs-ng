@@ -44,6 +44,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/cases/:id/assess" element={<AssessmentPage />} />
+        <Route path="/cases/:id/careplan" element={<div data-testid="careplan">careplan</div>} />
         <Route path="/cases/:id" element={<div data-testid="detail">detail</div>} />
         <Route path="/cases" element={<div data-testid="list">list</div>} />
       </Routes>
@@ -235,7 +236,7 @@ describe('FB3-1/FB3-3 竄改防護與頁面層冪等', () => {
     expect(validateAssessment(fullForm({ barthel: { ...fullForm().barthel, stairs: '15' } })).barthel?.stairs).toBeTruthy();
   });
 
-  it('頁面層：填妥送出失敗(503) 沿用冪等鍵、不導頁；成功換新鍵並導回詳情', async () => {
+  it('頁面層：填妥送出失敗(503) 沿用冪等鍵、不導頁；成功後進入照護計畫', async () => {
     let resp: { ok: boolean; status: number; json: () => Promise<unknown> } = { ok: false, status: 503, json: async () => ({}) };
     const fetchFn = vi.fn(() => Promise.resolve(resp));
     vi.stubGlobal('fetch', fetchFn);
@@ -260,7 +261,7 @@ describe('FB3-1/FB3-3 竄改防護與頁面層冪等', () => {
     expect(keyOf(0)).toBe(keyOf(1)); // 失敗沿用同鍵（兩次都卡在 barthel POST）
     resp = { ok: true, status: 201, json: async () => ({ id: 'asm-9' }) };
     await submit(); // 成功（barthel + cms 兩 POST）
-    expect(await screen.findByTestId('detail')).toBeTruthy(); // 導回個案詳情
+    expect(await screen.findByTestId('careplan')).toBeTruthy(); // 直接接續下一流程
     expect(keyOf(2)).toBe(keyOf(1)); // 成功該次 barthel 仍沿用同鍵(idem 失敗未換)
   });
 });

@@ -68,7 +68,8 @@ export default function AssessmentPage() {
       await submitAssessment(id!, form, idemKey.current);
       idemKey.current = newIdempotencyKey();
       reset();
-      navigate(`/cases/${encodeURIComponent(id!)}`); // 回個案詳情（id 已驗 opaque）
+      // 評估完成後直接接續照護計畫；只傳遞完成旗標，不把臨床姓名或自由文字帶入路由狀態。
+      navigate(`/cases/${encodeURIComponent(id!)}/careplan`, { state: { assessmentCompleted: true } });
     } catch (e2) {
       setErr((e2 as Error).message || t('assessment.errGeneric')); // fail-closed：不假成功、不導回
     } finally {
