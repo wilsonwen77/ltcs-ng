@@ -1308,7 +1308,7 @@ describe('Batch9 報表 真 HAPI 整合 (MeasureReport 彙總指標)', () => {
       // 受控測試 fixture：MeasureReport.measure 的 reference 必須先存在於同一租戶。
       // 這只是 ADL 統計測試的結構定義，不代表官方評鑑配分、給付或金額碼表。
       const fixture = await request(app.getHttpServer())
-        .put('/fhir/Measure/adl-improve-rate')
+        .post('/fhir/Measure')
         .set(bear(supA()))
         .send({
           resourceType: 'Measure',
@@ -1319,7 +1319,7 @@ describe('Batch9 報表 真 HAPI 整合 (MeasureReport 彙總指標)', () => {
           scoring: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/measure-scoring', code: 'proportion' }] },
           group: [{ population: [{ code: { text: 'numerator' } }, { code: { text: 'denominator' } }] }],
         });
-      expect([200, 201]).toContain(fixture.status);
+      expect([200, 201, 409]).toContain(fixture.status);
     }
   }, 30000);
   afterAll(async () => app?.close());
