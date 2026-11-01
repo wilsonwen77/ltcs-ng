@@ -4,7 +4,8 @@
   "deliveryTarget": "artifact",
   "status": "pending-final-gate",
   "baseline": "7b0c9232eedeeb0b6ee864207041c61e812058a7",
-  "head": "a0578862631d1a270f937a8771330e2f81677ffb",
+  "sourceHead": "a0578862631d1a270f937a8771330e2f81677ffb",
+  "manifestCommit": "7f8e95654ca2cdb002c2a4462618cc023f31c8e5",
   "greenEvidence": [
     "docs/evidence/hapi-batch5-20261101.md",
     "docs/evidence/hapi-batch6-20261101.md",
