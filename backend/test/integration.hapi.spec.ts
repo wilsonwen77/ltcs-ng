@@ -53,6 +53,10 @@ async function hapiUp(): Promise<boolean> {
 }
 
 async function ensurePartition(name: string, id: number): Promise<void> {
+  // 隔離切換窗口可由 provision-partitions.sh 先以 stock HAPI 建好分區，
+  // 再切回 custom interceptor；此時 provisioning endpoint 會被 SMART 擋下，
+  // 但 tenant-A/B metadata 已可證明分區存在。明示旗標才略過，避免一般環境吞掉失敗。
+  if (process.env.HAPI_PARTITIONS_PREPROVISIONED === '1') return;
   const response = await fetch(`${HAPI}/DEFAULT/$partition-management-create-partition`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/fhir+json' },
