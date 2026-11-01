@@ -92,6 +92,18 @@ describe('fall-stats（跌倒率月統計）', () => {
     expect(r.body.avgPerPatient).toBeNull();
   });
 
+  it('fail-safe：非法傷害程度不得進入統計或住民分母', async () => {
+    app = await boot(false, [
+      fall({ eff: '2026-11-03T09:00:00+08:00', value: 'not-a-level' }),
+      fall({ eff: '2026-11-04T09:00:00+08:00', value: 'minor' }),
+    ]);
+    const r = await get('2026-11');
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(1);
+    expect(r.body.byInjuryLevel).toEqual({ none: 0, minor: 1, major: 0 });
+    expect(r.body.uniquePatients).toBe(1);
+  });
+
   it('🔴 硬擋：month 格式錯 → 400', async () => {
     app = await boot(false, []);
     expect((await get('2026-13')).status).toBe(400);
@@ -150,6 +162,18 @@ describe('wound-stats（壓瘡發生率月統計）', () => {
     expect(r.body.total).toBe(0);
     expect(r.body.uniquePatients).toBe(0);
     expect(r.body.avgPerPatient).toBeNull();
+  });
+
+  it('fail-safe：非法壓瘡分期不得進入統計或住民分母', async () => {
+    app = await boot(false, [
+      wound({ eff: '2026-11-03T09:00:00+08:00', value: 'not-a-stage' }),
+      wound({ eff: '2026-11-04T09:00:00+08:00', value: 'stage-2' }),
+    ]);
+    const r = await get('2026-11');
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(1);
+    expect(r.body.byStage['stage-2']).toBe(1);
+    expect(r.body.uniquePatients).toBe(1);
   });
 
   it('🔴 硬擋：month 格式錯 → 400', async () => {
