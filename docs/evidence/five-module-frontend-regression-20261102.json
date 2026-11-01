@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "vitest-summary.v1",
+  "scope": ["Medication", "menu", "inventory", "caregiver-support", "assistive-device-registration"],
+  "command": "npm test -- --run --reporter=json --outputFile=frontend-regression-results.json",
+  "status": "pass",
+  "numTotalTestSuites": 169,
+  "numPassedTestSuites": 169,
+  "numFailedTestSuites": 0,
+  "numTotalTests": 522,
+  "numPassedTests": 522,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "capturedAt": "2026-11-02T05:31:00+08:00",
+  "note": "Vitest JSON reporter output was read back before recording this evidence; temporary report removed after extraction."
+}
