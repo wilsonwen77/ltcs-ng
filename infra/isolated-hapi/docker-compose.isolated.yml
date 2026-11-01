@@ -40,6 +40,9 @@ services:
 
   iso-hapi:
     image: ltcsng-hapi-auth:${ISO_HAPI_IMAGE_TAG:-v7.4.0-0.1.0}   # 可切換；隔離測試用 iso-current（含現行攔截器）
+    extra_hosts:
+      # Docker Desktop 容器可透過 host gateway 讀隔離 Keycloak 的 JWKS；JWT issuer 仍維持 iso-keycloak。
+      - "host.docker.internal:host-gateway"
     container_name: iso-hapi
     depends_on:
       iso-pg:
@@ -51,7 +54,7 @@ services:
       hapi.fhir.custom-interceptor-classes: com.ltcsng.fhir.LtcsngAuthorizationInterceptor,com.ltcsng.fhir.LtcsngSearchNarrowingInterceptor
       # 隔離 Keycloak realm（供 B1 攔截器驗 token 租戶＋跨租戶拒絕測試）。
       LTCSNG_SMART_ISSUER: http://iso-keycloak:8080/realms/ltcsng-test
-      LTCSNG_SMART_JWKS_URI: http://iso-keycloak:8080/realms/ltcsng-test/protocol/openid-connect/certs
+      LTCSNG_SMART_JWKS_URI: http://host.docker.internal:18121/realms/ltcsng-test/protocol/openid-connect/certs
       LTCSNG_SMART_AUDIENCE: ltcsng-fhir
       LTCSNG_SMART_TENANT_CLAIM: tenant
       # URL-based partitioning（比照正式）：租戶隔離、跨分區參照擋、partition 併入 search hash。
