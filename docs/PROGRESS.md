@@ -224,3 +224,5 @@
 補錄（2026-11-02）：`MEDICATION-OCR-DURABLE-STATUS-20261102`—藥師 OCR 狀態由只驗證改為 durable registry：保存 tenant/job/state/opaque handles/updatedAt，新增機構範圍 GET 查詢；明確不保存 OCR 原文、fields、rawText、病人資料或檔案路徑。後端 pharmacist 定點 8/8、lint、query readback 通過，commit `0c1fab0`。仍未完成真實檔案上傳至 OCR worker 與五模組整批驗收。
 
 補錄（2026-11-02）：`MEDICATION-INTAKE-DESCRIPTOR-BRIDGE-20261102`—前端新增藥師 intake descriptor API，只接受 OCR 本機代理產生的 64 hex opaque handle，拒絕瀏覽器自行偽造 handle；receipt 必須維持 `needs-review`、external provider blocked、FHIR blocked。前端定點 2/2、typecheck 通過，commit `8bee2a6`。實際瀏覽器檔案到本機 OCR agent 的部署橋接仍為紅項，未假稱已上傳。
+
+補錄（2026-11-02）：`OCR-LOCAL-INTAKE-ENQUEUE-BRIDGE-20261102`—OCR worker 新增地端 agent bridge：先由 `LocalSourceHandleProducer` 驗證檔案並產生短效 opaque handle，再以最小 descriptor 入 BullMQ；測試證明 queue payload 不含原圖內容。定點 1/1、typecheck 通過，commit `250b4d0`。仍需將此 agent 接到實際手機／桌面檔案入口與部署環境，未宣稱 production bridge 完成。
