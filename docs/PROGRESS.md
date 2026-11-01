@@ -210,3 +210,5 @@
 補錄（2026-11-01）：`FIVE-MODULE-WAVE-1-20261101`—Wilson 指示改以五模組為一波連續施工；第一波鎖定 Medication、菜單、倉儲、照顧者支持、輔具登記。五個模組完成各自閉環、測試、commit 與登記前，不切換後五模組；計畫檔已同步更新。下一手先接 Medication OCR 查詢段落。
 
 補錄（2026-11-02）：`MEDICATION-BATCH6-OCR-STATUS-HANDOFF-20261102`—新增 `POST /pharmacy-workbench/intake/ocr-status` 的最小 OCR 狀態交接契約；只接 jobId、queued/processing/needs-review/failed、opaque source/text handle 與 reviewRequired=true，拒絕 OCR 原文、fields、rawText、病人層 token；回應明確維持 FHIR blocked。後端定點 8/8、lint/build 通過；commit `16cddb3`。這是狀態接線，不是 durable queue 查詢或 OCR job 持久化完成。Claude/其他 AI 接手前置：沿用此契約，不得把原文放入 BFF/Redis，不得把 needs-review 改成自動寫入。
+
+補錄（2026-11-02）：`FIVE-MODULE-WAVE-BATCH-ACCEPTANCE-20261102`—Wilson 明確裁定第一波五模組必須整批完成後才對外回報，不分次結案；內部技術 commit 可保留，但不得把單一模組完成當成五模組波次完成。計畫檔已改為批次驗收閘門。
