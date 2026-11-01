@@ -262,3 +262,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-QF-PATH-FIX-20261102`—確認 QF checker 以 manifest 所在 `docs/evidence` 作為 ROOT，新增 manifest-local wrapper 並讓 smoke verifier 以自身檔案位置解析專案根；wrapper 與 root 執行均輸出 `ok:true, modules:5, checks:15`。正式 gate 錯誤由 10 項降為 8 項，剩餘為 MT3 狀態、證據新鮮度、roundDelta、finalGate/P9 與 repository closure。
 
 補錄（2026-11-02）：`FIVE-MODULE-QF-IMMUTABLE-COMMIT-20261102`—將 manifest 的 deliveryCommit 改為完整 immutable hash，重新執行 gate 後只剩 repository closure、roundDelta construction/frozen 邏輯、finalGate conditional、P9 partial；未把交付狀態升格。
+
+補錄（2026-11-02）：`FIVE-MODULE-SECRET-SCAN-MACHINE-20261102`—新增 machine-readable secret scan `docs/evidence/five-module-secret-scan-20261102.json`；針對五模組交付範圍掃描 API key／private key 型態，結果 `matches:[]`，SHA-256 `93d3...c9e0` 已綁 manifest。重跑 gate 後證據數升為 5，仍保留 4 個正式交付紅項。

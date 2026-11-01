@@ -203,3 +203,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-QF-PATH-FIX-20261102` — 修正 manifest ROOT 路徑解析，加入 evidence-local wrapper；兩種入口均通過 15 項 smoke checks，正式 gate 紅項已由 10 降至 8。
 
 補錄（2026-11-02）：`FIVE-MODULE-QF-IMMUTABLE-COMMIT-20261102` — deliveryCommit 已綁完整 immutable hash；正式 gate 紅項收斂至 repository closure、roundDelta、finalGate 與 P9，仍未宣稱交付。
+
+補錄（2026-11-02）：`FIVE-MODULE-SECRET-SCAN-MACHINE-20261102` — 新增可機讀 secret scan 證據，五模組交付範圍無 credential-shaped matches；manifest evidence 數升為 5，正式 gate 仍保留 4 個紅項。
