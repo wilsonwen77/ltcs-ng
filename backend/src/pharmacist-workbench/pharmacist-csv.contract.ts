@@ -6,7 +6,7 @@ export type PharmacistCsvRow = Record<(typeof PHARMACIST_CSV_HEADERS)[number], s
 
 const FORBIDDEN_HEADERS = new Set(['name', 'patientName', 'identityId', 'nationalId', 'address', 'phone', '病人姓名', '身分證字號']);
 
-export function previewPharmacistCsv(text: unknown): { headers: string[]; rows: PharmacistCsvRow[]; errors: string[] } {
+export function previewPharmacistCsv(text: unknown, lookupDrugCode?: (code: string) => boolean): { headers: string[]; rows: PharmacistCsvRow[]; errors: string[] } {
   if (typeof text !== 'string' || text.length === 0 || text.length > 2_000_000) {
     throw new BadRequestException('csv must be a non-empty UTF-8 string under 2MB');
   }
@@ -25,8 +25,8 @@ export function previewPharmacistCsv(text: unknown): { headers: string[]; rows: 
     if (cells.length !== headers.length) { errors.push(`row ${i + 1}: column count mismatch`); continue; }
     const row = Object.fromEntries(headers.map((header, c) => [header, cells[c].trim()])) as PharmacistCsvRow;
     if (!/^pat-[A-Za-z0-9_-]+$/.test(row.patientId ?? '')) errors.push(`row ${i + 1}: invalid patientId`);
-    // 正式主檔尚未注入時，任何藥碼都拒絕預覽通過，避免前端假碼進入後續寫入流程。
-    if (row.drugCode) errors.push(`row ${i + 1}: drugCode registry unavailable`);
+    if (row.drugCode && !lookupDrugCode) errors.push(`row ${i + 1}: drugCode registry unavailable`);
+    else if (row.drugCode && lookupDrugCode && !lookupDrugCode(row.drugCode)) errors.push(`row ${i + 1}: unknown drugCode`);
     if (!errors.some((error) => error.startsWith(`row ${i + 1}:`))) rows.push(row);
   }
   return errors.length > 0 ? { headers, rows: [], errors } : { headers, rows, errors };

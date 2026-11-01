@@ -4,6 +4,9 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { MedicationMasterService } from '../src/medication/medication-master.service';
+import { PharmacistWorkbenchController } from '../src/pharmacist-workbench/pharmacist-workbench.controller';
+import { previewPharmacistCsv } from '../src/pharmacist-workbench/pharmacist-csv.contract';
 
 describe('Pharmacist workbench CSV preview', () => {
   let app: INestApplication;
@@ -25,6 +28,32 @@ describe('Pharmacist workbench CSV preview', () => {
     expect(response.body.rows).toHaveLength(1);
   });
 
+  it('accepts a drug code only when the server medication master resolves it', async () => {
+    const master = new MedicationMasterService();
+    master.indexConcepts([{ nhiCode: 'A000000001', nameZh: '測試藥', nameEn: 'Test', ingredient: '', strengthValue: '', strengthUnit: '', compound: '', nhiPrice: '', validFrom: '1150101', validTo: '1161231', vendor: '', manufacturer: '', doseForm: '', drugClass: '', classGroup: '', atc: '', payRuleChapter: '', payRulePdfUrl: '', fdaLink: '', fdaLicId: '', priceHistoryRows: 1 }]);
+    expect(master.isReady()).toBe(true);
+    expect(master.getByCode('A000000001')).toBeDefined();
+    await app.close();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(new FakeFhirStore(false, SEED))
+      .overrideProvider(MedicationMasterService).useValue(master)
+      .compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    master.indexConcepts([{ nhiCode: 'A000000001', nameZh: '測試藥', nameEn: 'Test', ingredient: '', strengthValue: '', strengthUnit: '', compound: '', nhiPrice: '', validFrom: '1150101', validTo: '1161231', vendor: '', manufacturer: '', doseForm: '', drugClass: '', classGroup: '', atc: '', payRuleChapter: '', payRulePdfUrl: '', fdaLink: '', fdaLicId: '', priceHistoryRows: 1 }]);
+    const controllerMedication = (app.get(PharmacistWorkbenchController) as unknown as { medication: MedicationMasterService }).medication;
+    expect(controllerMedication).toBe(master);
+    expect(controllerMedication.isReady()).toBe(true);
+    expect(controllerMedication.getByCode('A000000001')).toBeDefined();
+    const response = await request(app.getHttpServer())
+      .post('/pharmacy-workbench/csv/preview')
+      .set('Authorization', `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/MedicationRequest.r' } })}`)
+      .send({ csv: 'patientId,documentType,drugCode,status,recordedAt\npat-A1,藥袋,A000000001,pending,2026-11-01' });
+    expect(response.status).toBe(201);
+    expect(response.body.errors).toEqual([]);
+    expect(response.body.rows[0].drugCode).toBe('A000000001');
+  });
+
   it('fail-closed rejects PII and any drug code without a server registry', async () => {
     const response = await request(app.getHttpServer())
       .post('/pharmacy-workbench/csv/preview')
@@ -32,7 +61,13 @@ describe('Pharmacist workbench CSV preview', () => {
       .send({ csv: 'patientId,name,drugCode\npat-A1,王小明,FAKE-001' });
     expect(response.status).toBe(201);
     expect(response.body.rows).toEqual([]);
-    expect(response.body.errors).toEqual(expect.arrayContaining(['forbidden header: name', 'row 2: drugCode registry unavailable']));
+    expect(response.body.errors).toEqual(expect.arrayContaining(['forbidden header: name', 'row 2: unknown drugCode']));
+  });
+
+  it('fails closed when the server drug registry is unavailable', () => {
+    const result = previewPharmacistCsv('patientId,documentType,drugCode\npat-A1,藥袋,A000000001');
+    expect(result.rows).toEqual([]);
+    expect(result.errors).toContain('row 2: drugCode registry unavailable');
   });
 
   it('denies patient-level tokens because CSV is institution scoped', async () => {
