@@ -298,3 +298,5 @@
 補錄（2026-11-02）：`OCR-LOCAL-AGENT-PREFLIGHT-20261102`—新增部署前置閘 `scripts/ocr-local-agent-deployment-preflight.mjs`；缺設定 fail-closed、完整合成設定通過，且不輸出秘密。此證據只證明部署前檢查器，不代表正式 token、artifact key 或真機 E2E 已完成。
 
 補錄（2026-11-02）：`OCR-LOCAL-AGENT-E2E-RUNNER-20261102`—新增 `scripts/ocr-local-agent-e2e-gate.mjs`，只送 synthetic bytes，驗證 202、64 hex opaque handle、provider blocked 與 FHIR confirmation gate；agent/token 不可用時輸出 blocked 並退出 1。
+
+補錄（2026-11-02）：`FUNCTIONAL-DOMAIN-ROADMAP-20261102`—依原始 238 模組基線建立功能域收斂路線；第一波五模組改以正式交付收尾為優先，後續按機構／人員／個案／床位等功能域批次施工，金流與政府介接紅線獨立隔離。
