@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "ocr-local-agent-preflight.v1",
+  "status": "pass",
+  "capturedAt": "2026-11-02T11:10:00+08:00",
+  "command": "node scripts/ocr-local-agent-deployment-preflight.mjs",
+  "checks": ["missing configuration fails closed", "complete synthetic configuration passes", "secret values are never printed"],
+  "productionStatus": "not deployed",
+  "note": "Synthetic values were used only for the passing case; this proves the preflight gate, not production credentials or device E2E."
+}

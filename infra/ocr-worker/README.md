@@ -99,6 +99,8 @@ npm run build       # tsc → dist/
 
 正式接手前置：
 
+先執行 `node scripts/ocr-local-agent-deployment-preflight.mjs`。檢查器只驗證 port、loopback CORS、token 長度、32-byte artifact key 與三個 volume 路徑，絕不輸出秘密；缺設定會 fail-closed。通過 preflight 不代表已部署或完成真機 E2E。
+
 1. 實作／部署只綁 `127.0.0.1` 的 agent listener，加入 OS/工作站認證或一次性本機 token；不得把 token 編入公開前端 bundle。
 2. 僅允許 `image/jpeg`、`image/png`、`image/webp`、`application/pdf`，大小 1–7MB；回應固定 `queued`、`externalProvider=blocked`、`fhirWrite=blocked-until-pharmacist-confirmation`。
 3. 以本機端 CORS allowlist 限定 LTCS 前端 origin，並以真機拍照／處方箋／藥袋各跑一次；失敗時前端必須維持 fail-closed。

@@ -235,3 +235,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-DELIVERY-RECHECK-R2-20261102` — 建立新的驗收時間窗與 r2 manifest，更新前端／backend／OCR／secret／smoke 新鮮證據；舊 manifest 保持歷史狀態，正式部署與 finalGate 仍未閉合。
 
 補錄（2026-11-02）：`FIVE-MODULE-QF-R2-RECHECK-20261102` — r2 gate 已消除 evidence stale 與 L4 ledger 紅項；剩餘 4 項皆為 finalGate／frozen delivery 相關，未升格交付。
+
+補錄（2026-11-02）：`OCR-LOCAL-AGENT-PREFLIGHT-20261102` — 新增並驗證部署前置閘；缺設定拒絕、合成設定通過、不輸出秘密。正式部署與真機 E2E 仍待外部狀態。
