@@ -64,7 +64,15 @@ export class PractitionerRoleController {
     const active = this.active(body?.active);
 
     // 人員須為本租戶既有 Practitioner。
-    await this.assertExists('Practitioner', practitionerId, 'LTCS-PR-400-PRACTITIONER-NOT-FOUND', '找不到人員（practitioner）', ctx);
+    const practitioner = await this.assertExists(
+      'Practitioner', practitionerId, 'LTCS-PR-400-PRACTITIONER-NOT-FOUND', '找不到人員（practitioner）', ctx,
+    );
+    if (practitioner.active === false) {
+      throw new BadRequestException({
+        code: 'LTCS-PR-400-PRACTITIONER-INACTIVE',
+        message: '停用人員不可建立新角色',
+      });
+    }
     // 所屬機構須為本租戶既有 Organization。
     await this.assertExists('Organization', organizationId, 'LTCS-PR-400-ORG-NOT-FOUND', '找不到所屬機構（organization）', ctx);
     // 督導（若有）須為本租戶既有 PractitionerRole，且其人員不得＝本人（不得督導自己）。

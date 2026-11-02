@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { LTC_PERSONNEL_CATEGORY_SYSTEM } from '../src/personnel/personnel.contract';
 import { SUPERVISOR_EXTENSION_URL } from '../src/practitioner-role/practitioner-role.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
 
 /** 全權 setup token：建人員/機構/角色與讀取（.cr 含 .r）。 */
 const SETUP_SCOPE = 'user/Practitioner.cr user/Organization.cr user/PractitionerRole.cr';
@@ -100,6 +100,23 @@ describe('PractitionerRole（人員角色／督導）endpoint', () => {
     );
     expect(workerRole.status).toBe(400);
     expect(workerRole.body.code).toBe('LTCS-PR-400-SUPERVISOR-ORG-MISMATCH');
+  });
+
+  it('停用人員不可建立新角色 → 400', async () => {
+    const orgId = await newOrg('org-inactive');
+    const inactiveId = 'practitioner-inactive';
+    await store.create(TENANT_A, 'Practitioner', {
+      resourceType: 'Practitioner',
+      id: inactiveId,
+      active: false,
+      meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] },
+    });
+    const role = await submitRole(
+      { practitionerId: inactiveId, organizationId: orgId, category: 'care-service' },
+      'r-inactive',
+    );
+    expect(role.status).toBe(400);
+    expect(role.body.code).toBe('LTCS-PR-400-PRACTITIONER-INACTIVE');
   });
 
   it('dependency：人員/機構/督導角色不存在 → 各自 400', async () => {

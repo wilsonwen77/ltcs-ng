@@ -306,3 +306,5 @@
 補錄（2026-11-02）：`ORG-PERSONNEL-ORG-REFERENCE-20261102`—機構／人員／角色功能域完成一個閉環修正：`registeredOrganizationId` 建立 Practitioner 前必須解析到同租戶既有 Organization，缺失或跨租戶參照拒絕；人員定向測試 14/14、backend typecheck 通過。此為功能域內整合修正，不代表整個功能域或正式部署完成。
 
 補錄（2026-11-02）：`ORG-PRACTITIONER-ROLE-SUPERVISOR-ORG-20261102`—補強 PractitionerRole 督導關聯：督導角色必須與新角色隸屬同一 Organization，跨機構團隊關聯拒絕；角色定向測試 9/9、backend typecheck 通過。此為功能域內整合修正，不代表整個功能域或正式部署完成。
+
+補錄（2026-11-02）：`ORG-PRACTITIONER-ROLE-INACTIVE-20261102`—補強角色建立生命週期：`Practitioner.active=false` 的停用人員不可建立新 PractitionerRole；角色定向測試 10/10、backend typecheck 通過。此為功能域內整合修正，不代表整個功能域或正式部署完成。
