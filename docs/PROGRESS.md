@@ -292,3 +292,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-LOCAL-AGENT-ISOLATED-E2E-20261102`—在隔離 Redis 7 與本機 OCR worker listener 實跑 HTTP intake：合法 token／MIME 回 202，錯 token 回 401；Redis job 只含 opaque handle，原始 11 bytes 僅落本機來源目錄。使用開發限定的 unverified-model override 與合成截斷影像，故只證明隱私／接線邊界，不升格正式部署或真機 UX。
 
 補錄（2026-11-02）：`FIVE-MODULE-DELIVERY-RECHECK-R2-20261102`—建立新的驗收時間窗，不改寫舊 manifest；重新產生前端 171 suites／524 tests、backend 5 suites／36 tests、OCR Redis 7 89/90（1 skipped）與 secret scan／smoke 證據。新 manifest 仍保留正式部署與 finalGate 紅項，未冒稱交付。
+
+補錄（2026-11-02）：`FIVE-MODULE-QF-R2-RECHECK-20261102`—以 r2 manifest 執行正式 gate；新鮮 evidence 與 L4 ledger 已通過，紅項由 8 降為 4：repository final gate 未 ready、roundDelta path/frozen 條件、finalGate conditional。這些紅項仍依賴正式交付凍結，不升格。

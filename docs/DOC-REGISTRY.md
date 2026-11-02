@@ -233,3 +233,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-LOCAL-AGENT-ISOLATED-E2E-20261102` — 隔離 Redis 7＋本機 listener 實測 202／401、opaque handle 與本機 source boundary；證據已寫入 `five-module-local-agent-e2e-20261102.json`，不代表 production 或真機 UX 完成。
 
 補錄（2026-11-02）：`FIVE-MODULE-DELIVERY-RECHECK-R2-20261102` — 建立新的驗收時間窗與 r2 manifest，更新前端／backend／OCR／secret／smoke 新鮮證據；舊 manifest 保持歷史狀態，正式部署與 finalGate 仍未閉合。
+
+補錄（2026-11-02）：`FIVE-MODULE-QF-R2-RECHECK-20261102` — r2 gate 已消除 evidence stale 與 L4 ledger 紅項；剩餘 4 項皆為 finalGate／frozen delivery 相關，未升格交付。
