@@ -69,6 +69,15 @@ export class PersonnelController {
     const certification = this.certificationWindow(body?.certifiedFrom, body?.certifiedTo);
     const continuingEducationPoints = this.continuingEducationPoints(body?.continuingEducationPoints);
     const registeredOrganizationId = this.optionalId(body?.registeredOrganizationId, 'registeredOrganizationId');
+    if (registeredOrganizationId) {
+      const organization = this.tenantAuthz.enforce(
+        await this.fhir.read(ctx.tenant, 'Organization', registeredOrganizationId),
+        ctx.tenant,
+      );
+      if (organization.resourceType !== 'Organization' || organization.id !== registeredOrganizationId) {
+        throw new BadRequestException({ code: 'LTCS-PERSONNEL-400-ORGANIZATION-NOT-FOUND', message: '找不到登錄機構' });
+      }
+    }
     const qualificationIdentifier = certificationNo ?? licenseNo;
 
     const resource = {

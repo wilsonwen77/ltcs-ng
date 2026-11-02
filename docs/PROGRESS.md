@@ -302,3 +302,5 @@
 補錄（2026-11-02）：`FUNCTIONAL-DOMAIN-ROADMAP-20261102`—依原始 238 模組基線建立功能域收斂路線；第一波五模組改以正式交付收尾為優先，後續按機構／人員／個案／床位等功能域批次施工，金流與政府介接紅線獨立隔離。
 
 補錄（2026-11-02）：`SPEC-V2.5-FUNCTIONAL-DOMAIN-DELIVERY-20261102`—已將功能域交付規則正式寫入 `SPEC-BASELINE.md` 與 `docs/SYSTEM-MAP.md`：238 模組改作 parity 基線，功能域成為施工／驗收單位，第一波五模組先完成 deployment closure，紅線域獨立管理。
+
+補錄（2026-11-02）：`ORG-PERSONNEL-ORG-REFERENCE-20261102`—機構／人員／角色功能域完成一個閉環修正：`registeredOrganizationId` 建立 Practitioner 前必須解析到同租戶既有 Organization，缺失或跨租戶參照拒絕；人員定向測試 14/14、backend typecheck 通過。此為功能域內整合修正，不代表整個功能域或正式部署完成。

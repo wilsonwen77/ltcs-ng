@@ -64,6 +64,12 @@ describe('Personnel（機構人員）endpoint', () => {
   });
 
   it('v2.4：六類白名單可建，並記錄 employmentRelation 與資格生命週期骨架', async () => {
+    const organization = await request(app.getHttpServer())
+      .post('/organizations')
+      .set({ Authorization: `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/Organization.cr' } })}`, 'Idempotency-Key': 'org-for-personnel' })
+      .send({ name: '測試機構' });
+    expect(organization.status).toBe(201);
+    const registeredOrganizationId = organization.body.resource.id as string;
     const cats = [
       'care-service', 'home-service-supervisor', 'professional-service',
       'care-management', 'community-integrated-case-management', 'announced-other',
@@ -75,7 +81,7 @@ describe('Personnel（機構人員）endpoint', () => {
         certifiedFrom: '2026-01-01',
         certifiedTo: '2032-01-01',
         continuingEducationPoints: 120,
-        registeredOrganizationId: 'org-A',
+        registeredOrganizationId,
       }), `cat-v24-${i}`);
       expect(r.status).toBe(201);
       expect(r.body.resource.qualification[0].code.coding[0].code).toBe(cats[i]);
@@ -85,7 +91,7 @@ describe('Personnel（機構人員）endpoint', () => {
         expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-certification-valid-from', valueDate: '2026-01-01' }),
         expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-certification-valid-to', valueDate: '2032-01-01' }),
         expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-continuing-education-points', valueInteger: 120 }),
-        expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-registered-organization', valueReference: { reference: 'Organization/org-A' } }),
+        expect.objectContaining({ url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-registered-organization', valueReference: { reference: `Organization/${registeredOrganizationId}` } }),
       ]));
     }
   });
@@ -103,6 +109,24 @@ describe('Personnel（機構人員）endpoint', () => {
     expect(overridden.body.resource.extension).toContainEqual(expect.objectContaining({
       url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-employment-relation',
       valueCode: 'external-reference',
+    }));
+  });
+
+  it('registeredOrganizationId 必須指向同租戶既有 Organization', async () => {
+    const missing = await submit(body({ registeredOrganizationId: 'org-missing' }), 'org-ref-missing');
+    expect(missing.status).toBe(400);
+
+    const organization = await request(app.getHttpServer())
+      .post('/organizations')
+      .set({ Authorization: `Bearer ${mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/Organization.cr' } })}`, 'Idempotency-Key': 'org-ref-existing-seed' })
+      .send({ name: '登錄機構' });
+    expect(organization.status).toBe(201);
+    const registeredOrganizationId = organization.body.resource.id as string;
+    const created = await submit(body({ registeredOrganizationId }), 'org-ref-existing');
+    expect(created.status).toBe(201);
+    expect(created.body.resource.extension).toContainEqual(expect.objectContaining({
+      url: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-registered-organization',
+      valueReference: { reference: `Organization/${registeredOrganizationId}` },
     }));
   });
 

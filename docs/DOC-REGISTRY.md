@@ -243,3 +243,5 @@
 補錄（2026-11-02）：`FUNCTIONAL-DOMAIN-ROADMAP-20261102` — 新增 238→功能域的收斂路線與波次排序，將第一波五模組正式收尾、後續非紅線功能域與紅線域分離記錄。
 
 補錄（2026-11-02）：`SPEC-V2.5-FUNCTIONAL-DOMAIN-DELIVERY-20261102` — `SPEC-BASELINE.md` 與 `SYSTEM-MAP.md` 已同步功能域交付規則；後續 AI 接手前必讀 v2.5 與功能域路線圖。
+
+補錄（2026-11-02）：`ORG-PERSONNEL-ORG-REFERENCE-20261102` — `backend/src/personnel/personnel.controller.ts` 與 `backend/test/personnel.spec.ts`；建立人員時驗證登錄機構為同租戶既有 Organization，定向測試 14/14、typecheck 通過。驗收範圍為本輪資料完整性修正，非整個功能域完成。
