@@ -1205,6 +1205,7 @@ export const zhHant = {
     assignTitle: '指派人員角色',
     assignNeedData: '請先至少建立一個機構與一位人員，才能指派角色。',
     practitionerLabel: '人員',
+    inactive: '已停用',
     orgLabel: '所屬機構',
     categoryLabel: '角色（長照類別）',
     supervisorLabel: '督導（選填）',

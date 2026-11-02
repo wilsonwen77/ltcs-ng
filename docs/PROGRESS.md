@@ -308,3 +308,5 @@
 補錄（2026-11-02）：`ORG-PRACTITIONER-ROLE-SUPERVISOR-ORG-20261102`—補強 PractitionerRole 督導關聯：督導角色必須與新角色隸屬同一 Organization，跨機構團隊關聯拒絕；角色定向測試 9/9、backend typecheck 通過。此為功能域內整合修正，不代表整個功能域或正式部署完成。
 
 補錄（2026-11-02）：`ORG-PRACTITIONER-ROLE-INACTIVE-20261102`—補強角色建立生命週期：`Practitioner.active=false` 的停用人員不可建立新 PractitionerRole；角色定向測試 10/10、backend typecheck 通過。此為功能域內整合修正，不代表整個功能域或正式部署完成。
+
+補錄（2026-11-02）：`ORG-ROLE-UI-INACTIVE-GUARD-20261102`—機構／人員角色頁同步停用人員規則：停用人員在指派下拉選單顯示「已停用」並禁用，按鈕 fail-closed；UI smoke 1/1、前端 typecheck 與 production build 通過。

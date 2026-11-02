@@ -10,6 +10,7 @@ import {
   type OrganizationResource,
 } from '../api/organization';
 import {
+  lifecycleOf,
   listPersonnel,
   PERSONNEL_CATEGORIES,
   type PersonnelCategory,
@@ -84,6 +85,10 @@ export default function OrgRolePage() {
     }
     return m;
   }, [roles, personName]);
+  const selectedPractitionerActive = useMemo(() => {
+    const selected = people.find((p) => p.id === practitionerId);
+    return selected ? lifecycleOf(selected).active : false;
+  }, [people, practitionerId]);
 
   const catLabel = (c: PersonnelCategory) => t(`personnel.categories.${c}`);
 
@@ -97,7 +102,7 @@ export default function OrgRolePage() {
   }
 
   async function onAssignRole() {
-    if (roleSubmit.kind === 'busy' || practitionerId === '' || organizationId === '') return;
+    if (roleSubmit.kind === 'busy' || practitionerId === '' || organizationId === '' || !selectedPractitionerActive) return;
     setRoleSubmit({ kind: 'busy' });
     try {
       await createRole({ practitionerId, organizationId, category, supervisorRoleId: supervisorRoleId || undefined });
@@ -159,7 +164,12 @@ export default function OrgRolePage() {
               <span>{t('orgRole.practitionerLabel')}</span>
               <select value={practitionerId} onChange={(e) => setPractitionerId(e.target.value)}>
                 <option value="">{t('orgRole.pickPlaceholder')}</option>
-                {people.map((p) => <option key={String(p.id)} value={String(p.id)}>{String(p.name?.[0]?.text ?? p.id)}</option>)}
+                {people.map((p) => {
+                  const active = lifecycleOf(p).active;
+                  return <option key={String(p.id)} value={String(p.id)} disabled={!active}>
+                    {String(p.name?.[0]?.text ?? p.id)}{active ? '' : `（${t('orgRole.inactive')}）`}
+                  </option>;
+                })}
               </select>
             </label>
             <label className="field">
@@ -184,7 +194,7 @@ export default function OrgRolePage() {
                 ))}
               </select>
             </label>
-            <button type="button" className="btn-primary" disabled={roleSubmit.kind === 'busy' || practitionerId === '' || organizationId === ''} onClick={onAssignRole}>
+            <button type="button" className="btn-primary" disabled={roleSubmit.kind === 'busy' || practitionerId === '' || organizationId === '' || !selectedPractitionerActive} onClick={onAssignRole}>
               {roleSubmit.kind === 'busy' ? t('orgRole.saving') : t('orgRole.assign')}
             </button>
             {roleSubmit.kind === 'ok' && <p role="status">{t('orgRole.assigned')}</p>}
