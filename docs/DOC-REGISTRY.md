@@ -241,3 +241,5 @@
 補錄（2026-11-02）：`OCR-LOCAL-AGENT-E2E-RUNNER-20261102` — 新增 fail-closed E2E runner 與機讀證據；正式工作站 agent 不可用時不會假裝通過。
 
 補錄（2026-11-02）：`FUNCTIONAL-DOMAIN-ROADMAP-20261102` — 新增 238→功能域的收斂路線與波次排序，將第一波五模組正式收尾、後續非紅線功能域與紅線域分離記錄。
+
+補錄（2026-11-02）：`SPEC-V2.5-FUNCTIONAL-DOMAIN-DELIVERY-20261102` — `SPEC-BASELINE.md` 與 `SYSTEM-MAP.md` 已同步功能域交付規則；後續 AI 接手前必讀 v2.5 與功能域路線圖。

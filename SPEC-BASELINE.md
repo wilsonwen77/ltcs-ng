@@ -33,6 +33,15 @@
 - **機構服務類型三分（新資料軸，非紅線高優先）**：**居家式／社區式／住宿式／綜合式＝獨立 enum**，牽動評鑑計分、適用給付碼、人員配置、額度扣抵；綜合式＝同機構≥2類型須分別計分。
 - **喘息/輔具/照顧者三模組**：喘息(GA03-09)、輔具(傳統4萬/智慧6萬二擇一·3年週期狀態機)、照顧者(**RelatedPerson 綁個案**＋八大支持服務)＝記錄骨架可做；GA碼給付額/輔具額度/二擇一扣抵＝紅線。
 
+## v2.5 變動（2026-11-02；功能域收斂與批次交付）
+
+- 原始採樣站的 238 個登入後模組改作 **parity 追蹤基線**，不得直接當成 238 個獨立交付單位。
+- 施工與驗收單位改為「功能域」；依 `docs/FUNCTIONAL-DOMAIN-ROADMAP.md` 分波次，每個功能域必須有 scope、non-goals、owner、manifest、整合測試與交付 commit。
+- 第一波五模組（Medication、菜單、倉儲、照顧者支持、輔具登記）先完成正式 deployment closure；未閉合前不得切換到下一波正式交付。
+- 後續先施工非紅線功能域；金流、申報、薪資、政府上傳、生命安全與法定通報維持獨立 L 級紅線，不得以一般測試或 mock 資料宣稱完成。
+- 「頁面存在、單一 API 通過或單元測試通過」只能標示 partial evidence，不得升格為完整功能域完成。
+- 此 v2.5 只改變交付切分與紀錄方法，不放寬既有 FHIR、隱私、租戶隔離、健保碼與 OCR 紅線。
+
 ## 🔴 Codex 第二輪（v2.1）結論（收據 `scratchpad/codex_review2_out.txt`）
 第一輪：已修5/部分6/未修0。新發現 **Critical 2 + Major 6**：
 - **C-01**：多租戶隔離不能靠「Organization compartment + token.tenant」解 IDOR（R4 無 Organization compartment、SMART tenant 只是 launch context）→ 須**伺服器端逐物件授權**，每個 read/search/chained/_include/history/Bundle/export 都要擋。

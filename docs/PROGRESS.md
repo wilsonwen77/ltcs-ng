@@ -300,3 +300,5 @@
 補錄（2026-11-02）：`OCR-LOCAL-AGENT-E2E-RUNNER-20261102`—新增 `scripts/ocr-local-agent-e2e-gate.mjs`，只送 synthetic bytes，驗證 202、64 hex opaque handle、provider blocked 與 FHIR confirmation gate；agent/token 不可用時輸出 blocked 並退出 1。
 
 補錄（2026-11-02）：`FUNCTIONAL-DOMAIN-ROADMAP-20261102`—依原始 238 模組基線建立功能域收斂路線；第一波五模組改以正式交付收尾為優先，後續按機構／人員／個案／床位等功能域批次施工，金流與政府介接紅線獨立隔離。
+
+補錄（2026-11-02）：`SPEC-V2.5-FUNCTIONAL-DOMAIN-DELIVERY-20261102`—已將功能域交付規則正式寫入 `SPEC-BASELINE.md` 與 `docs/SYSTEM-MAP.md`：238 模組改作 parity 基線，功能域成為施工／驗收單位，第一波五模組先完成 deployment closure，紅線域獨立管理。

@@ -4,6 +4,8 @@
 > 本檔是「現行系統地圖」唯一入口，不取代 `MODULE-MATRIX.md`（施工藍圖）、`PROGRESS.md`（進度日誌）或舊系統盤點。
 > 盤點基準：Git HEAD `99666336130152c2e21352ccb9f65c61f122de85`；原始 238 模組逐筆基線見 `docs/evidence/original-parity-baseline-20261101.md`。
 
+> **2026-11-02 交付規則更新（SPEC v2.5）**：238 個原始模組只作 parity 基線；實際施工與驗收改以 `docs/FUNCTIONAL-DOMAIN-ROADMAP.md` 的功能域波次為單位。第一波五模組須先完成正式 deployment closure，後續依波次推進；金流／申報／薪資／法定通報仍是獨立紅線。
+
 ## 1. 一頁總覽
 
 | 層 | 現行內容 | 主要證據 | 狀態 |
