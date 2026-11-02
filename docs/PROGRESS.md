@@ -312,3 +312,17 @@
 補錄（2026-11-02）：`ORG-ROLE-UI-INACTIVE-GUARD-20261102`—機構／人員角色頁同步停用人員規則：停用人員在指派下拉選單顯示「已停用」並禁用，按鈕 fail-closed；UI smoke 1/1、前端 typecheck 與 production build 通過。
 
 補錄（2026-11-02）：`CASE-CAREPLAN-PATIENT-REFERENCE-20261102`—個案／照顧關係功能域補上 Patient 相依驗證：`/careplan/case` 建立前要求 `Patient.r`，並確認 caseId 為同租戶既有 Patient；不存在回 400，不呼叫 transaction。原子交易測試 36/36、backend typecheck 通過。
+
+## Codex 連續施工交接紀錄（2026-11-02）
+
+本段由 Codex 依「一次一個功能域波次」施工，保留以下可追溯 commit 與證據：
+
+| Commit | 功能域／修改 | 新鮮驗證 |
+|---|---|---|
+| `9deb9d2` | 人員建立時驗證 `registeredOrganizationId` 為同租戶既有 Organization；補 personnel 測試 | personnel 14/14、backend typecheck |
+| `7b83f36` | PractitionerRole 督導角色必須與新角色同 Organization | practitioner-role 9/9、backend typecheck |
+| `582e123` | `Practitioner.active=false` 不得建立新 PractitionerRole | practitioner-role 10/10、backend typecheck |
+| `5998e20` | 機構／角色 UI 標示並禁用停用人員；新增 UI smoke | frontend UI 1/1、相關前端 11/11、typecheck、production build |
+| `12edc89` | `/careplan/case` 建立前要求 Patient.r，並驗證同租戶既有 Patient | cpcase atomic 36/36、backend typecheck |
+
+本段累計結果：機構／人員／角色核心 API＋UI 已形成可用閉環；個案／照顧關係已開始並完成 Patient 參照完整性第一段。尚未宣稱整個功能域或全案正式交付；真 HAPI／Keycloak、正式部署、完整 UI 點擊驗收與 QF final gate 仍是殘留。工作樹中 `frontend/src/styles.css` 為既有使用者變更，未由本段修改、未納入上述 commit。

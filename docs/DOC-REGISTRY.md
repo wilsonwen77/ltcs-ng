@@ -253,3 +253,5 @@
 補錄（2026-11-02）：`ORG-ROLE-UI-INACTIVE-GUARD-20261102` — `frontend/src/pages/OrgRolePage.tsx`、`frontend/src/i18n/locales/zh-Hant.ts`、`frontend/src/__tests__/org-role.test.tsx`；停用人員不可在 UI 指派角色，UI smoke 1/1、typecheck、production build 通過。
 
 補錄（2026-11-02）：`CASE-CAREPLAN-PATIENT-REFERENCE-20261102` — `backend/src/careplan/careplan.controller.ts` 與 `backend/test/cpcase-atomic.spec.ts`；照顧計畫交易前驗證同租戶既有 Patient 與 Patient.r，原子交易測試 36/36、typecheck 通過。
+
+補錄（2026-11-02）：`CODEX-CONTINUOUS-SESSION-HANDOFF-20261102` — 本段 Codex 施工交接紀錄集中於 `docs/PROGRESS.md`「Codex 連續施工交接紀錄」；列出 `9deb9d2`、`7b83f36`、`582e123`、`5998e20`、`12edc89` 的修改範圍、測試證據、殘留與未納入的使用者 dirty file。後續 AI 接手先讀此段，再依功能域路線繼續，不把局部綠燈誤報成全案完成。
