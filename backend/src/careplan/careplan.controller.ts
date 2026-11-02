@@ -1,4 +1,4 @@
-import { Body, Controller, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
@@ -75,10 +75,22 @@ export class CarePlanController {
     }
 
     // 建檔 scope 檢查。
+    if (!scopesAllow(ctx.scopes, 'Patient', 'r')) {
+      throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, 'need Patient.r');
+    }
     this.requireCreate(ctx, 'CarePlan');
     this.requireCreate(ctx, 'Goal');
     if (Array.isArray(body?.tasks) && body!.tasks.length > 0) this.requireCreate(ctx, 'Task');
     if (Array.isArray(body?.teamIds) && body!.teamIds.length > 0) this.requireCreate(ctx, 'CareTeam');
+
+    // caseId 必須是本租戶既有 Patient，避免建立沒有臨床主體的孤兒照護計畫。
+    const patient = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Patient', caseId), ctx.tenant);
+    if (patient.resourceType !== 'Patient' || patient.id !== caseId) {
+      throw new BadRequestException({
+        code: 'LTCS-CAREPLAN-400-PATIENT-NOT-FOUND',
+        message: '找不到個案（Patient）',
+      });
+    }
 
     // subject＝既有個案 literal 參照(非 urn；Patient 已存在)。reference 白名單(prepare)會擋非法 caseId。
     // 建交易 Bundle entries(抽成 seam：供接線突變測試注入 malformed entry，驗 guard 確實在交易前把關)。

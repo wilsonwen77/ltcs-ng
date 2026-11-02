@@ -310,3 +310,5 @@
 補錄（2026-11-02）：`ORG-PRACTITIONER-ROLE-INACTIVE-20261102`—補強角色建立生命週期：`Practitioner.active=false` 的停用人員不可建立新 PractitionerRole；角色定向測試 10/10、backend typecheck 通過。此為功能域內整合修正，不代表整個功能域或正式部署完成。
 
 補錄（2026-11-02）：`ORG-ROLE-UI-INACTIVE-GUARD-20261102`—機構／人員角色頁同步停用人員規則：停用人員在指派下拉選單顯示「已停用」並禁用，按鈕 fail-closed；UI smoke 1/1、前端 typecheck 與 production build 通過。
+
+補錄（2026-11-02）：`CASE-CAREPLAN-PATIENT-REFERENCE-20261102`—個案／照顧關係功能域補上 Patient 相依驗證：`/careplan/case` 建立前要求 `Patient.r`，並確認 caseId 為同租戶既有 Patient；不存在回 400，不呼叫 transaction。原子交易測試 36/36、backend typecheck 通過。

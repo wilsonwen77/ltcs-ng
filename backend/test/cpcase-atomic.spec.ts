@@ -13,7 +13,11 @@ import { FakeFhirStore, mintToken, TENANT_A, TENANT_B, TENANT_SYSTEM } from './f
  * CarePlan+Goal+Task+CareTeam(urn 內部參照連結)，全成或全不成。鏡像 /intake/case 安全層。
  */
 async function makeApp(): Promise<{ app: INestApplication; store: FakeFhirStore }> {
-  const store = new FakeFhirStore(false, []);
+  const store = new FakeFhirStore(false, [
+    { resourceType: 'Patient', id: 'pat-A1', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] } },
+    { resourceType: 'Patient', id: 'pat-OTHER', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] } },
+    { resourceType: 'Patient', id: 'pat-B1', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_B }] } },
+  ]);
   const m = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(FHIR_CLIENT).useValue(store).compile();
   const app = m.createNestApplication();
@@ -23,6 +27,11 @@ async function makeApp(): Promise<{ app: INestApplication; store: FakeFhirStore 
 
 const supA = () => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/*.cruds' } });
 const famA = (patient: string) => mintToken({ tenant: TENANT_A, role: 'family', patient, overrides: { scope: 'patient/*.cruds' } });
+const patientSeed = (): any[] => [
+  { resourceType: 'Patient', id: 'pat-A1', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] } },
+  { resourceType: 'Patient', id: 'pat-OTHER', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] } },
+  { resourceType: 'Patient', id: 'pat-B1', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_B }] } },
+];
 
 describe('照顧計畫原子交易端點 POST /careplan/case', () => {
   let app: INestApplication;
@@ -66,6 +75,12 @@ describe('照顧計畫原子交易端點 POST /careplan/case', () => {
     expect(r.status).toBe(403);
   });
 
+  it('dependency：caseId 不存在 → 400，且不呼叫 transaction', async () => {
+    const r = await post(supA(), { caseId: 'pat-missing', title: 'x', goals: ['g'] });
+    expect(r.status).toBe(400);
+    expect(r.body.code).toBe('LTCS-CAREPLAN-400-PATIENT-NOT-FOUND');
+  });
+
   it('🔴 deny：scope 不足(唯讀) → 403 INSUFFICIENT-SCOPE', async () => {
     const ro = mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/*.rs' } });
     const r = await post(ro, sampleBody);
@@ -89,7 +104,7 @@ describe('照顧計畫原子交易端點 POST /careplan/case', () => {
   });
 
   it('🔴 安全活證：交易中途失敗(Task) → 整筆回滾 503、無 CarePlan 落地', async () => {
-    const s2 = new FakeFhirStore(false, []);
+    const s2 = new FakeFhirStore(false, patientSeed());
     s2.failTransactionOnType = 'Task';
     const m = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(s2).compile();
     const app2 = m.createNestApplication();
@@ -103,7 +118,7 @@ describe('照顧計畫原子交易端點 POST /careplan/case', () => {
   });
 
   it('🔴 Stage2：location-only 回應→信任 B1 由 location 萃取 id 回 201(不再逐筆讀回)', async () => {
-    const s2 = new FakeFhirStore(false, []);
+    const s2 = new FakeFhirStore(false, patientSeed());
     s2.transactionLocationOnly = true; // 回應僅 location、無 inline resource(真 HAPI POST 常態)
     const m = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(s2).compile();
     const app2 = m.createNestApplication();
@@ -116,7 +131,7 @@ describe('照顧計畫原子交易端點 POST /careplan/case', () => {
   });
 
   it('🔴 Stage2 defense-in-depth 活證：交易回應夾帶 inline 跨租戶 CarePlan → 出口 enforce 擋 403', async () => {
-    const s2 = new FakeFhirStore(false, []);
+    const s2 = new FakeFhirStore(false, patientSeed());
     // 注入異常回應：inline CarePlan 標他租戶(tenant-B)。出口單次 enforce(非逐筆讀回)仍須擋下。
     // 註：location-only 的跨租戶最終防線＝HAPI 層 B1 pre-commit(TenantProvenanceGuard，integration 驗)；
     //     BFF 出口 enforce 僅能擋 inline 回應裡的跨租戶/跨病人資源(輕量 defense-in-depth)。
@@ -139,7 +154,7 @@ describe('照顧計畫原子交易端點 POST /careplan/case', () => {
   });
 
   it('allow：patient-scope + location-only 綁本 launch patient → 201(未誤殺)', async () => {
-    const s2 = new FakeFhirStore(false, []);
+    const s2 = new FakeFhirStore(false, patientSeed());
     s2.transactionLocationOnly = true;
     const m = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(s2).compile();
     const app2 = m.createNestApplication();
@@ -174,7 +189,7 @@ describe('照顧計畫原子交易端點 POST /careplan/case', () => {
   // 回應契約活證(關 cp4 Major1)：以 transactionResponseOverride 餵「違反逐位置契約」的回應，
   // 端點須 503、零外送 id（不信自稱型別/舊 id/缺漏/拼接）。請求 {goals:['g']} → expectedTypes=[Goal,CarePlan]。
   const contractApp = async (override: Record<string, unknown>) => {
-    const s2 = new FakeFhirStore(false, []);
+    const s2 = new FakeFhirStore(false, patientSeed());
     s2.transactionResponseOverride = override as any;
     const m = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(s2).compile();
     const app2 = m.createNestApplication();
@@ -319,7 +334,7 @@ describe('照顧計畫原子交易端點 POST /careplan/case', () => {
   });
 
   it('🔴 F2 接線突變活證：注入 malformed entry(帶 client id) → guard 擋 403 BUNDLE_SHAPE_REJECTED、transaction 未呼叫(零落地)', async () => {
-    const s2 = new FakeFhirStore(false, []);
+    const s2 = new FakeFhirStore(false, patientSeed());
     const m = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(s2).compile();
     const app2 = m.createNestApplication();
     const ctrl = app2.get(CarePlanController);
