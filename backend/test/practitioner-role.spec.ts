@@ -84,6 +84,24 @@ describe('PractitionerRole（人員角色／督導）endpoint', () => {
     expect(role2.body.code).toBe('LTCS-PR-400-SELF-SUPERVISION');
   });
 
+  it('督導角色若隸屬不同機構 → 400，避免跨機構團隊關聯', async () => {
+    const supervisorOrgId = await newOrg('org-sup-owner');
+    const workerOrgId = await newOrg('org-worker-owner');
+    const supId = await newPractitioner('跨機構督導', 'p-cross-sup');
+    const workerId = await newPractitioner('跨機構員工', 'p-cross-worker');
+    const supRole = await submitRole(
+      { practitionerId: supId, organizationId: supervisorOrgId, category: 'home-service-supervisor' },
+      'r-cross-sup',
+    );
+    expect(supRole.status).toBe(201);
+    const workerRole = await submitRole(
+      { practitionerId: workerId, organizationId: workerOrgId, category: 'care-service', supervisorRoleId: supRole.body.resource.id },
+      'r-cross-worker',
+    );
+    expect(workerRole.status).toBe(400);
+    expect(workerRole.body.code).toBe('LTCS-PR-400-SUPERVISOR-ORG-MISMATCH');
+  });
+
   it('dependency：人員/機構/督導角色不存在 → 各自 400', async () => {
     const orgId = await newOrg('org-dep');
     const pid = await newPractitioner('照服員丁', 'p-dep');

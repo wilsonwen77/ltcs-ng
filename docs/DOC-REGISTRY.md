@@ -245,3 +245,5 @@
 補錄（2026-11-02）：`SPEC-V2.5-FUNCTIONAL-DOMAIN-DELIVERY-20261102` — `SPEC-BASELINE.md` 與 `SYSTEM-MAP.md` 已同步功能域交付規則；後續 AI 接手前必讀 v2.5 與功能域路線圖。
 
 補錄（2026-11-02）：`ORG-PERSONNEL-ORG-REFERENCE-20261102` — `backend/src/personnel/personnel.controller.ts` 與 `backend/test/personnel.spec.ts`；建立人員時驗證登錄機構為同租戶既有 Organization，定向測試 14/14、typecheck 通過。驗收範圍為本輪資料完整性修正，非整個功能域完成。
+
+補錄（2026-11-02）：`ORG-PRACTITIONER-ROLE-SUPERVISOR-ORG-20261102` — `backend/src/practitioner-role/practitioner-role.controller.ts` 與 `backend/test/practitioner-role.spec.ts`；督導角色與被建立角色必須同 Organization，定向測試 9/9、typecheck 通過。驗收範圍為本輪資料完整性修正，非整個功能域完成。

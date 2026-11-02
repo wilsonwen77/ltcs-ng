@@ -76,6 +76,13 @@ export class PractitionerRoleController {
       if (supPractitioner === `Practitioner/${practitionerId}`) {
         throw new BadRequestException({ code: 'LTCS-PR-400-SELF-SUPERVISION', message: '不得督導自己' });
       }
+      const supOrganization = (supRole as { organization?: { reference?: unknown } }).organization?.reference;
+      if (supOrganization !== `Organization/${organizationId}`) {
+        throw new BadRequestException({
+          code: 'LTCS-PR-400-SUPERVISOR-ORG-MISMATCH',
+          message: '督導角色必須隸屬同一機構',
+        });
+      }
     }
 
     const resource = {
