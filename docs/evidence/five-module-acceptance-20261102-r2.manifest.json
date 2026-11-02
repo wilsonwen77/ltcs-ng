@@ -27,12 +27,12 @@
   "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "aca478329f1eb7083bee3a876b1dfd8e0eb4b37b", "explicitPathCommit": true, "secretScan": {"status": "pass", "evidencePath": "five-module-secret-scan-20261102-r2.json", "evidenceSha256": "9DD1DB2E0B44A7A289300D05470364E774F59EFC05B8FBF66C162EE86C479298"}},
   "evidence": [
     {"id": "five-module-smoke-recheck", "kind": "batch-regression", "status": "pass", "path": "five-module-smoke-recheck-20261102-r2.json", "summary": "新驗收時間窗 smoke 15/15 通過。"},
-    {"id": "frontend-regression", "kind": "test-summary", "status": "pass", "path": "five-module-frontend-regression-20261102.json", "summary": "新驗收時間窗 171 suites／524 tests 全部通過。"},
+    {"id": "frontend-regression", "kind": "test-summary", "status": "pass", "path": "five-module-frontend-regression-20261102-r2.json", "summary": "新驗收時間窗 171 suites／524 tests 全部通過。"},
     {"id": "secret-scan-r2", "kind": "secret-path-scan", "status": "pass", "path": "five-module-secret-scan-20261102-r2.json", "summary": "新驗收時間窗未發現 credential-shaped matches。"},
-    {"id": "backend-five-module-regression", "kind": "test-summary", "status": "pass", "path": "five-module-backend-regression-20261102.json", "summary": "新驗收時間窗 5 suites／36 tests 全部通過。"},
-    {"id": "ocr-worker-full-regression", "kind": "test-summary", "status": "pass", "path": "five-module-ocr-regression-20261102.json", "summary": "新驗收時間窗 19 files／89 passed／1 skipped／0 failed。"}
+    {"id": "backend-five-module-regression", "kind": "test-summary", "status": "pass", "path": "five-module-backend-regression-20261102-r2.json", "summary": "新驗收時間窗 5 suites／36 tests 全部通過。"},
+    {"id": "ocr-worker-full-regression", "kind": "test-summary", "status": "pass", "path": "five-module-ocr-regression-20261102-r2.json", "summary": "新驗收時間窗 19 files／89 passed／1 skipped／0 failed。"}
   ],
-  "ledger": {"checked": true, "status": "reviewed", "reviewedAt": "2026-11-02T05:20:00+08:00", "note": "獨立檢視五模組程式、測試、compose 與文件；將裝置入口、正式部署與 final gate 明確保留為紅項，未把隔離環境證據升格為 production 通過。", "matchedKnownErrors": ["R-OCR-PROD", "R-DEVICE-ENTRY", "R-FINAL-GATE"], "newCandidateErrors": []},
+  "ledger": {"checked": true, "status": "reviewed", "reviewedAt": "2026-11-02T10:56:00+08:00", "note": "r2 新驗收時間窗重新檢視五模組程式、測試、compose 與部署殘留；正式部署與 final gate 明確保留為紅項，未把隔離環境證據升格為 production 通過。", "matchedKnownErrors": ["R-OCR-PROD", "R-DEVICE-ENTRY", "R-FINAL-GATE"], "newCandidateErrors": []},
   "residuals": [
     {"severity": "red", "id": "R-DEVICE-ENTRY", "description": "本機 OCR agent listener 已實作並通過合約測試，但尚未在正式工作站啟用 token/CORS 並完成真機 HTTP 端到端驗證。", "next": "在隔離工作站啟用 local agent，執行瀏覽器→agent→opaque descriptor→BFF 狀態回報的真機測試。"},
     {"severity": "red", "id": "R-OCR-PROD", "description": "正式 Redis 5+、TLS、服務認證尚未綁定。", "next": "由 infra 在核准變更窗完成部署設定。"},

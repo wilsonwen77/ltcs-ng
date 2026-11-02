@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "vitest-summary.v1",
+  "status": "pass",
+  "capturedAt": "2026-11-02T10:56:00+08:00",
+  "numTotalTestSuites": 171,
+  "numPassedTestSuites": 171,
+  "numFailedTestSuites": 0,
+  "numTotalTests": 524,
+  "numPassedTests": 524,
+  "numFailedTests": 0,
+  "note": "Fresh r2 summary produced by the full frontend Vitest JSON run."
+}

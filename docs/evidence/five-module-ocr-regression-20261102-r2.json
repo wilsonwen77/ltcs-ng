@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "vitest-summary.v1",
+  "status": "pass",
+  "capturedAt": "2026-11-02T10:55:35+08:00",
+  "numTotalTestFiles": 19,
+  "numPassedTestFiles": 19,
+  "numTotalTests": 90,
+  "numPassedTests": 89,
+  "numFailedTests": 0,
+  "numSkippedTests": 1,
+  "note": "Fresh r2 run with isolated Redis 7 on port 16379; one Windows symlink permission case remains skipped."
+}
