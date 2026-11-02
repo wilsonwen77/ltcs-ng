@@ -12,7 +12,7 @@
     "runtimeModel": "Codex runtime"
   },
   "scope": {
-    "willChange": ["backend", "frontend", "infra/ocr-worker", "infra/docker-compose.yml", "docs", "scripts/five-module-gate-smoke.mjs", "five-module-gate-smoke.mjs", "frontend/src/api/pharmacistLocalAgent.ts", "frontend/src/__tests__/pharmacist-local-agent.test.ts"],
+    "willChange": ["backend", "frontend", "infra/ocr-worker", "infra/docker-compose.yml", "docs", "scripts/five-module-gate-smoke.mjs", "scripts/ocr-local-agent-deployment-preflight.mjs", "five-module-gate-smoke.mjs", "frontend/src/api/pharmacistLocalAgent.ts", "frontend/src/__tests__/pharmacist-local-agent.test.ts"],
     "willNotChange": ["production data", "external publication", "official reimbursement codes"],
     "riskNotes": ["敏感藥袋與處方箋只走本機 OCR；FHIR 寫入維持人工確認後。"]
   },
@@ -31,6 +31,7 @@
     {"id": "secret-scan-r2", "kind": "secret-path-scan", "status": "pass", "path": "five-module-secret-scan-20261102-r2.json", "summary": "新驗收時間窗未發現 credential-shaped matches。"},
     {"id": "backend-five-module-regression", "kind": "test-summary", "status": "pass", "path": "five-module-backend-regression-20261102-r2.json", "summary": "新驗收時間窗 5 suites／36 tests 全部通過。"},
     {"id": "ocr-worker-full-regression", "kind": "test-summary", "status": "pass", "path": "five-module-ocr-regression-20261102-r2.json", "summary": "新驗收時間窗 19 files／89 passed／1 skipped／0 failed。"}
+    ,{"id": "ocr-local-agent-preflight", "kind": "deployment-preflight", "status": "pass", "path": "ocr-local-agent-preflight-20261102.json", "summary": "缺設定 fail-closed、合成設定通過；不輸出秘密，正式部署仍未完成。"}
   ],
   "ledger": {"checked": true, "status": "reviewed", "reviewedAt": "2026-11-02T10:56:00+08:00", "note": "r2 新驗收時間窗重新檢視五模組程式、測試、compose 與部署殘留；正式部署與 final gate 明確保留為紅項，未把隔離環境證據升格為 production 通過。", "matchedKnownErrors": ["R-OCR-PROD", "R-DEVICE-ENTRY", "R-FINAL-GATE"], "newCandidateErrors": []},
   "residuals": [
