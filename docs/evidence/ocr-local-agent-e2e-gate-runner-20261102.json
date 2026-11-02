@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "ocr-local-agent-e2e-runner.v1",
+  "status": "pass",
+  "capturedAt": "2026-11-02T11:20:00+08:00",
+  "command": "node scripts/ocr-local-agent-e2e-gate.mjs",
+  "checks": ["202 queued response", "opaque 64-hex handle", "external provider blocked", "FHIR write blocked until pharmacist confirmation"],
+  "input": "synthetic bytes only",
+  "productionStatus": "runner ready; production workstation not deployed",
+  "note": "The runner fails closed when the local agent or token is unavailable. This evidence records the runner contract, not a production device run."
+}

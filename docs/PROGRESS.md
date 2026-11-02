@@ -296,3 +296,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-QF-R2-RECHECK-20261102`—以 r2 manifest 執行正式 gate；新鮮 evidence 與 L4 ledger 已通過，紅項由 8 降為 4：repository final gate 未 ready、roundDelta path/frozen 條件、finalGate conditional。這些紅項仍依賴正式交付凍結，不升格。
 
 補錄（2026-11-02）：`OCR-LOCAL-AGENT-PREFLIGHT-20261102`—新增部署前置閘 `scripts/ocr-local-agent-deployment-preflight.mjs`；缺設定 fail-closed、完整合成設定通過，且不輸出秘密。此證據只證明部署前檢查器，不代表正式 token、artifact key 或真機 E2E 已完成。
+
+補錄（2026-11-02）：`OCR-LOCAL-AGENT-E2E-RUNNER-20261102`—新增 `scripts/ocr-local-agent-e2e-gate.mjs`，只送 synthetic bytes，驗證 202、64 hex opaque handle、provider blocked 與 FHIR confirmation gate；agent/token 不可用時輸出 blocked 並退出 1。

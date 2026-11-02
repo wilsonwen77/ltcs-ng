@@ -237,3 +237,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-QF-R2-RECHECK-20261102` — r2 gate 已消除 evidence stale 與 L4 ledger 紅項；剩餘 4 項皆為 finalGate／frozen delivery 相關，未升格交付。
 
 補錄（2026-11-02）：`OCR-LOCAL-AGENT-PREFLIGHT-20261102` — 新增並驗證部署前置閘；缺設定拒絕、合成設定通過、不輸出秘密。正式部署與真機 E2E 仍待外部狀態。
+
+補錄（2026-11-02）：`OCR-LOCAL-AGENT-E2E-RUNNER-20261102` — 新增 fail-closed E2E runner 與機讀證據；正式工作站 agent 不可用時不會假裝通過。
