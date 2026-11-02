@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "five-module-smoke.v1",
+  "status": "pass",
+  "capturedAt": "2026-11-02T10:56:00+08:00",
+  "command": "node scripts/five-module-gate-smoke.mjs",
+  "result": {"ok": true, "modules": 5, "checks": 15},
+  "note": "Fresh recheck for the new delivery attempt; smoke coverage does not replace deployment or final QF gate."
+}

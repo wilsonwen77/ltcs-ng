@@ -290,3 +290,5 @@
 補錄（2026-11-02）：`FIVE-MODULE-RESIDUAL-TRUTH-RECHECK-20261102`—重新檢視 compose、local-agent listener 與 manifest 後，將 R-DEVICE-ENTRY 從「尚未接線」校正為「listener 已實作／測試通過，但正式工作站尚未啟用 token/CORS 並完成真機 E2E」；同步修正 selfAssessment 的 deployment evidence 描述。QF final gate 仍維持 conditional，未升格交付。
 
 補錄（2026-11-02）：`FIVE-MODULE-LOCAL-AGENT-ISOLATED-E2E-20261102`—在隔離 Redis 7 與本機 OCR worker listener 實跑 HTTP intake：合法 token／MIME 回 202，錯 token 回 401；Redis job 只含 opaque handle，原始 11 bytes 僅落本機來源目錄。使用開發限定的 unverified-model override 與合成截斷影像，故只證明隱私／接線邊界，不升格正式部署或真機 UX。
+
+補錄（2026-11-02）：`FIVE-MODULE-DELIVERY-RECHECK-R2-20261102`—建立新的驗收時間窗，不改寫舊 manifest；重新產生前端 171 suites／524 tests、backend 5 suites／36 tests、OCR Redis 7 89/90（1 skipped）與 secret scan／smoke 證據。新 manifest 仍保留正式部署與 finalGate 紅項，未冒稱交付。

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "quality-federation.v8",
+  "projectId": "ltcs-ng-five-module-wave-1-r2",
+  "canonicalRoot": "D:/life/ltcs-ng",
+  "task": {
+    "id": "FIVE-MODULE-WAVE-1-20261102-R2",
+    "title": "第一波五模組整批整合與交付前驗證",
+    "level": "L",
+    "types": ["T1", "T2", "T3", "T4"],
+    "startedAt": "2026-11-02T10:56:00+08:00",
+    "owner": "Codex root controller",
+    "runtimeModel": "Codex runtime"
+  },
+  "scope": {
+    "willChange": ["backend", "frontend", "infra/ocr-worker", "infra/docker-compose.yml", "docs", "scripts/five-module-gate-smoke.mjs", "five-module-gate-smoke.mjs", "frontend/src/api/pharmacistLocalAgent.ts", "frontend/src/__tests__/pharmacist-local-agent.test.ts"],
+    "willNotChange": ["production data", "external publication", "official reimbursement codes"],
+    "riskNotes": ["敏感藥袋與處方箋只走本機 OCR；FHIR 寫入維持人工確認後。"]
+  },
+  "intent": {"status": "frozen", "path": "docs/evidence/five-module-batch-acceptance-20261102.md"},
+  "requiredChecks": {
+    "MT1": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "五模組關鍵檔、測試檔、OCR 隱私接線與 compose BFF binding 可重跑檢查。"},
+    "MT2": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "批次 scope 與紅線接線檢查可重跑；其他 build／integration 結果已入 PROGRESS。"},
+    "MT3": {"status": "pass", "command": ["node", "five-module-gate-smoke.mjs"], "expectExit": 0, "evidence": "smoke gate 15/15 通過；正式裝置入口與部署層仍列為 residual，不冒稱完成。"},
+    "P9": {"status": "pass", "ui": "pharmacist workbench、menu、inventory、caregiver、assistive pages；frontend targeted/full regression", "cli": "five-module smoke、backend 36/36、OCR regression", "visitor": "n/a; local-only delivery"}
+  },
+  "roundDeltaTest": {"changeKind": "added", "artifactKind": "program-test", "failureClass": "contract", "requiredCheckId": "MT1", "evidenceId": "five-module-smoke-recheck", "authoredBy": "Codex", "verifiedBy": "independent local regression", "testPath": "five-module-gate-smoke.mjs", "command": ["node", "five-module-gate-smoke.mjs"], "coverage": {"allow": true, "deny": true, "dependency": true, "mutation": true}},
+  "repositoryControl": {"mode": "git", "root": "D:/life/ltcs-ng", "baselineCommit": "235fcda5cabd945f3a2fd3145d4a77e679ba8611", "deliveryCommit": "57855afb607bd3404b22ce9b0b969c51a634b798", "explicitPathCommit": true, "secretScan": {"status": "pass", "evidencePath": "five-module-secret-scan-20261102-r2.json", "evidenceSha256": "9DD1DB2E0B44A7A289300D05470364E774F59EFC05B8FBF66C162EE86C479298"}},
+  "evidence": [
+    {"id": "five-module-smoke-recheck", "kind": "batch-regression", "status": "pass", "path": "five-module-smoke-recheck-20261102-r2.json", "summary": "新驗收時間窗 smoke 15/15 通過。"},
+    {"id": "frontend-regression", "kind": "test-summary", "status": "pass", "path": "five-module-frontend-regression-20261102.json", "summary": "新驗收時間窗 171 suites／524 tests 全部通過。"},
+    {"id": "secret-scan-r2", "kind": "secret-path-scan", "status": "pass", "path": "five-module-secret-scan-20261102-r2.json", "summary": "新驗收時間窗未發現 credential-shaped matches。"},
+    {"id": "backend-five-module-regression", "kind": "test-summary", "status": "pass", "path": "five-module-backend-regression-20261102.json", "summary": "新驗收時間窗 5 suites／36 tests 全部通過。"},
+    {"id": "ocr-worker-full-regression", "kind": "test-summary", "status": "pass", "path": "five-module-ocr-regression-20261102.json", "summary": "新驗收時間窗 19 files／89 passed／1 skipped／0 failed。"}
+  ],
+  "ledger": {"checked": true, "status": "reviewed", "reviewedAt": "2026-11-02T05:20:00+08:00", "note": "獨立檢視五模組程式、測試、compose 與文件；將裝置入口、正式部署與 final gate 明確保留為紅項，未把隔離環境證據升格為 production 通過。", "matchedKnownErrors": ["R-OCR-PROD", "R-DEVICE-ENTRY", "R-FINAL-GATE"], "newCandidateErrors": []},
+  "residuals": [
+    {"severity": "red", "id": "R-DEVICE-ENTRY", "description": "本機 OCR agent listener 已實作並通過合約測試，但尚未在正式工作站啟用 token/CORS 並完成真機 HTTP 端到端驗證。", "next": "在隔離工作站啟用 local agent，執行瀏覽器→agent→opaque descriptor→BFF 狀態回報的真機測試。"},
+    {"severity": "red", "id": "R-OCR-PROD", "description": "正式 Redis 5+、TLS、服務認證尚未綁定。", "next": "由 infra 在核准變更窗完成部署設定。"},
+    {"severity": "red", "id": "R-FINAL-GATE", "description": "manifest 尚未取得 exit 0 final gate。", "next": "更新 delivery commit 與 secret evidence 後重跑。"}
+  ],
+  "closureAudit": {"required": true, "worktreeStatus": "新驗收時間窗 manifest；提交後工作樹應乾淨。", "untrackedArtifacts": "新 r2 evidence 與 manifest 需 explicit-path commit。", "legacyManifests": "不改寫既有舊 manifest。", "blockedManifests": "舊 manifest 仍維持 pending-final-gate，不升格。", "deploymentStatus": "LOCAL ONLY / NOT DEPLOYED", "residualDisposition": "Critical 0／Major 0；Red 3 保留", "nextAction": "補正式 token/CORS、真機 E2E 與 final gate closure。", "waitingOnWilsonCount": 0},
+  "finalGate": {"status": "conditional", "updatedAt": "2026-11-02T10:56:00+08:00", "command": "bash ~/.claude/scripts/quality-check.sh --manifest docs/evidence/five-module-acceptance-20261102-r2.manifest.json"},
+  "selfAssessment": {"green": "五模組程式與回歸證據已集中。", "yellow": "正式環境未部署。", "orange": "正式 agent token/CORS 與真機 E2E 尚未綁定 machine-readable deployment evidence。", "red": "部署設定、真機入口、final gate 未閉合。", "p9": "UI 與 CLI 證據存在；無外部 visitor。", "fourSide": "上：baseline/delivery commits；下：測試與 diff；左：working tree；右：部署／final gate。"}
+}
