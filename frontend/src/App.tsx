@@ -53,6 +53,7 @@ import TransportBoardPage from './pages/TransportBoardPage';
 import StatisticsPage from './pages/StatisticsPage';
 import PharmacistWorkbenchPage from './pages/PharmacistWorkbenchPage';
 import AssessmentSelfEvaluationPage from './pages/AssessmentSelfEvaluationPage';
+import CaseRespitePage from './pages/CaseRespitePage';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session, loading } = useApp();
@@ -108,6 +109,7 @@ export default function App() {
                 <Route path="/cases/:id/pain" element={<CasePainPage />} />
                 <Route path="/cases/:id/devices" element={<CaseDevicePage />} />
                 <Route path="/cases/:id/caregiver-support" element={<CaseCaregiverSupportPage />} />
+                <Route path="/cases/:id/respite" element={<CaseRespitePage />} />
                 <Route path="/cases/:id/assistive-device-registration" element={<CaseAssistiveDeviceRegistrationPage />} />
                 <Route path="/cases/:id/appointments" element={<CaseAppointmentPage />} />
                 <Route path="/cases/:id/transport" element={<CaseTransportPage />} />
