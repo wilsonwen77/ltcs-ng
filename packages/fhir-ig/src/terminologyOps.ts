@@ -837,6 +837,35 @@ function run(): number {
   // 集合相等：須含盤點的 physical-fitness(體適能)，不得有未列的 nutrition（Codex 揪錯置）。
   log(validateCode("AssessmentType", "physical-fitness") === true && validateCode("AssessmentType", "nutrition") === false, "$validate-code AssessmentType ∋ physical-fitness ∌ nutrition(集合正確)");
 
+  // GB-GOV v2.4 §1.5a/§1.5b：機構服務類型 + 人員六類 CodeSystem（非紅線分類碼、無金額）。
+  log(validateCode("FacilityServiceType", "home") === true && validateCode("FacilityServiceType", "residential") === true && validateCode("FacilityServiceType", "comprehensive") === true && validateCode("FacilityServiceType", "institutional") === false, "$validate-code FacilityServiceType ∋ home/residential/comprehensive ∌ institutional(§1.5a 四分、非 ServiceType)");
+  { const fs = readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json"));
+    const fcodes = (fs.concept ?? []).map((c: any) => c.code);
+    const FOUR = ["home", "community", "residential", "comprehensive"];
+    log(fs.content === "complete" && fs.count === 4 && FOUR.every((c) => fcodes.includes(c)) && fcodes.every((c: string) => FOUR.includes(c)) && fs.concept.every((c: any) => typeof c.definition === "string" && c.definition.length > 0), "FacilityServiceType content=complete/精確四碼(home/community/residential/comprehensive)/每碼含 definition", `count=${fs.count} codes=${fcodes.join(",")}`); }
+  log(validateCode("PersonnelCategory", "care-service") === true && validateCode("PersonnelCategory", "community-integrated-case-management") === true && validateCode("PersonnelCategory", "announced-other") === true && validateCode("PersonnelCategory", "bogus") === false, "$validate-code PersonnelCategory ∋ 六類含新增2碼 ∌ bogus(L0070045 115/3/17)");
+  { const pc = readJson(resolve(outDir, "CodeSystem-PersonnelCategory.json"));
+    const codes = (pc.concept ?? []).map((c: any) => c.code);
+    const SIX = ["care-service", "home-service-supervisor", "professional-service", "care-management", "community-integrated-case-management", "announced-other"];
+    log(pc.content === "complete" && pc.count === 6 && SIX.every((c) => codes.includes(c)) && codes.every((c: string) => SIX.includes(c)) && pc.concept.every((c: any) => typeof c.definition === "string"), "PersonnelCategory content=complete/精確六類/每碼含 definition", `count=${pc.count}`);
+    const ao = pc.concept.find((c: any) => c.code === "announced-other");
+    log(/pending-official-code/.test(ao?.definition ?? ""), "PersonnelCategory announced-other 標 pending-official-code(動態、禁寫死)"); }
+  // 紅線硬掃(控制中樞紅線＝禁寫死金額/給付碼；Codex 拒絕揪出 definition 曾含 GA 給付碼→補掃)：
+  //  ①金額數字樣式 ②LTC 給付碼 token(BA/BB/BD/CA-CD/DA/GA/AA/E/F 接數字) ③「給付碼 XX」字樣。描述性提及「給付碼」一詞但不帶實際碼＝允許(標待官方)。
+  { const amt = /(\d[\d,]*\s*元|NT\$|\$\s*\d|月額|單價|給付額|額度\s*\d|補助\s*\d)/;
+    const payCode = /\b(BA|BB|BD|CA|CB|CC|CD|DA|GA|AA|E|F)\d/;          // 實際給付碼 token，如 GA09/BA02/DA01
+    // 先 NFKC 正規化(全形→半形：ＧＡ０９→GA09、＄→$、全形數字→ASCII)，一步涵蓋全形變體(Codex R2 揪漏)。
+    const scan = (s: string) => { const n = (s ?? "").normalize("NFKC"); return amt.test(n) || payCode.test(n); };
+    const fsc = readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json")).concept;
+    const pcc = readJson(resolve(outDir, "CodeSystem-PersonnelCategory.json")).concept;
+    const hits: string[] = [];
+    for (const c of [...fsc, ...pcc]) { if (scan(c.definition ?? "") || scan(c.display ?? "")) hits.push(c.code); }
+    log(hits.length === 0, "GB-GOV 紅線硬掃：2 CS definition/display 無金額數字且無實際給付碼 token(GA09/BA02…)", hits.length ? `命中:${hits.join(",")}` : "clean");
+    // mutation：注入金額「月額10020元」與給付碼「GA09」→ 硬掃皆命中(證明為真鎖，非恆真)。
+    log(scan("月額10020元") === true && scan("居家喘息 GA09") === true && scan("牽動服務給付類別(待官方)") === false, "GB-GOV mutation: 注入半形金額/給付碼 GA09→命中、純描述「服務給付類別(待官方)」不誤判");
+    // mutation：全形變體 ＧＡ０９／月額１００２０元 經 NFKC 正規化後亦命中(防全形繞過)。
+    log(scan("居家喘息 ＧＡ０９") === true && scan("月額１００２０元") === true, "GB-GOV mutation: 全形 ＧＡ０９／全形金額 → NFKC 正規化後命中(防全形繞過)"); }
+
   // BedAssignment profile $validate — conformant instance passes
   const profile = readJson(resolve(sdDir, "StructureDefinition-BedAssignment.json"));
   const codeEl = (profile.differential.element as any[]).find((e) => e.id === "Basic.code");

@@ -260,7 +260,7 @@ const DIAGNOSTIC_REPORT_TYPES: string[] = [
  * (居住狀況/服務型態/福利身份/常用語言) plus CareSetting and the assessment-type discriminator.
  * ⚠️ PoC codes; final mapping to official government/TW LTC codes is a residual (ConceptMap).
  */
-export const VENDOR_TERMINOLOGY: { name: string; title: string; concepts: { code: string; display: string }[] }[] = [
+export const VENDOR_TERMINOLOGY: { name: string; title: string; concepts: { code: string; display: string; definition?: string }[] }[] = [
   { name: "CareSetting", title: "照護情境", concepts: [
     { code: "homecare", display: "居家" }, { code: "daycare", display: "日照" }, { code: "livecare", display: "住民" } ] },
   { name: "ResidenceStatus", title: "居住狀況", concepts: [
@@ -283,6 +283,21 @@ export const VENDOR_TERMINOLOGY: { name: string; title: string; concepts: { code
   { name: "OperationalIndicator", title: "營運/統計報表指標(PoC)", concepts: OPERATIONAL_INDICATORS.map((d) => deriveConcept("OperationalIndicator", d)) },
   // 健康報告智能歸檔：診斷報告類型，內容雜湊碼；vendor PoC、官方 LOINC/category 碼殘留。
   { name: "ReportType", title: "診斷報告類型(PoC)", concepts: DIAGNOSTIC_REPORT_TYPES.map((d) => deriveConcept("ReportType", d)) },
+  // v2.4 §1.5a 機構服務類型三分（獨立資料軸；牽動評鑑分別計分/適用給付碼/人員配置/額度扣抵）。非紅線、無金額。
+  // 註：另有既有 ServiceType(home/community/institutional/mixed「服務型態」)語意相近但碼不同；本軸依 §1.5a 官方四分，二者對映待控制中樞裁（不自行合併）。
+  { name: "FacilityServiceType", title: "機構服務類型(§1.5a 法定軸)", concepts: [
+    { code: "home", display: "居家式", definition: "居家式服務：到宅提供照顧/專業服務。牽動適用之喘息/服務給付類別、人員配置、評鑑計分(安全環境設備項得免)。(給付碼對映＝紅線、待官方正本)" },
+    { code: "community", display: "社區式", definition: "社區式服務：日間照顧/家庭托顧/巷弄等社區據點。牽動適用之日照喘息/服務給付類別、人員配置、評鑑分別計分。(給付碼對映＝紅線、待官方正本)" },
+    { code: "residential", display: "住宿式", definition: "住宿式服務：機構24小時住宿照顧。牽動適用之機構喘息/服務給付類別、床位/人力配置、住宿補助、中央評鑑。(給付碼/補助金額＝紅線、待官方正本)" },
+    { code: "comprehensive", display: "綜合式", definition: "綜合式：同一機構提供二種以上服務類型，各服務類型須分別計分(任一未達合格門檻則整機構不合格；確切門檻＝官方基準)。" } ] },
+  // v2.4 §1.5b 長照人員六類（L0070045 民國115/3/17 修正；更正原白名單4類）。非紅線分類碼、無金額；資格生命週期細格待官方正本。
+  { name: "PersonnelCategory", title: "長照人員類別(L0070045 六類)", concepts: [
+    { code: "care-service", display: "照顧服務人員", definition: "第一款。下屬：照顧服務員、家庭托顧服務員。機構內部員工(employmentRelation=internal)。" },
+    { code: "home-service-supervisor", display: "居家服務督導人員", definition: "第二款。下屬：居家服務督導員。機構內部員工(internal)。" },
+    { code: "professional-service", display: "專業服務人員", definition: "第三款。下屬：教保員、社工師/社工人員、醫事人員。機構內部員工(internal)。" },
+    { code: "care-management", display: "照顧管理人員", definition: "第四款。下屬：照顧管理專員、照顧管理督導。長照管理中心核定/監督＝外部參照(employmentRelation=external-reference)。" },
+    { code: "community-integrated-case-management", display: "社區整合型服務中心個案管理人員(A單位個管)", definition: "第五款。A 單位個管，無固定下屬職類。對本機構多為外部協作/轉介；預設 external-reference 可覆寫(視是否自營 A 單位＝產品定位)。" },
+    { code: "announced-other", display: "其他經中央公告之人員", definition: "第六款。依中央主管機關公告認定，無固定附件一資格。動態類別：實際公告職類/資格＝pending-official-code，禁寫死、待官方公告正本。" } ] },
 ];
 
 // ---- Profile specs --------------------------------------------------------------------
