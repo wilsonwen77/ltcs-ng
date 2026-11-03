@@ -4,8 +4,13 @@ import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
 import { scopesAllow } from '../auth/scope';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
-import { HOUSEHOLD_TYPES, HouseholdType } from '../charge-item/pricing.contract';
-import { ChargeEstimate, ChargeEstimateInput, estimateCharge } from '../charge-item/charge-estimate';
+import {
+  ChargeEstimate,
+  ChargeEstimateInput,
+  ESTIMATE_HOUSEHOLD_TYPES,
+  EstimateHouseholdType,
+  estimateCharge,
+} from '../charge-item/charge-estimate';
 
 /**
  * 月帳單唯讀試算端點（第1包 照顧及專業）。路由 /billing/estimate。
@@ -45,8 +50,8 @@ export class EstimateController {
       throw new BadRequestException('invalid cmsLevel (需 2-8 整數；第1級未失能不給付)');
     }
     const householdType = b.householdType;
-    if (typeof householdType !== 'string' || !(HOUSEHOLD_TYPES as readonly string[]).includes(householdType)) {
-      throw new BadRequestException('invalid householdType (general|mid-low-income|low-income)');
+    if (typeof householdType !== 'string' || !(ESTIMATE_HOUSEHOLD_TYPES as readonly string[]).includes(householdType)) {
+      throw new BadRequestException('invalid householdType (general|middle-low|low)');
     }
     if (b.foreignCaregiver !== undefined && typeof b.foreignCaregiver !== 'boolean') {
       throw new BadRequestException('invalid foreignCaregiver (需 boolean)');
@@ -54,25 +59,25 @@ export class EstimateController {
     if (b.remoteIsland !== undefined && typeof b.remoteIsland !== 'boolean') {
       throw new BadRequestException('invalid remoteIsland (需 boolean)');
     }
-    if (!Array.isArray(b.lines) || b.lines.length === 0) {
-      throw new BadRequestException('lines must be a non-empty array');
+    if (!Array.isArray(b.items) || b.items.length === 0) {
+      throw new BadRequestException('items must be a non-empty array');
     }
-    const lines = b.lines.map((raw) => {
+    const items = b.items.map((raw) => {
       const l = (raw ?? {}) as Record<string, unknown>;
       if (typeof l.code !== 'string' || !/^[A-Za-z0-9]{1,16}$/.test(l.code)) {
-        throw new BadRequestException('invalid line code (英數 1-16)');
+        throw new BadRequestException('invalid item code (英數 1-16)');
       }
       if (typeof l.quantity !== 'number' || !Number.isInteger(l.quantity) || l.quantity < 1 || l.quantity > 9999) {
-        throw new BadRequestException('invalid line quantity (正整數 1-9999)');
+        throw new BadRequestException('invalid item quantity (正整數 1-9999)');
       }
       return { code: l.code, quantity: l.quantity };
     });
     return {
       cmsLevel,
-      householdType: householdType as HouseholdType,
+      householdType: householdType as EstimateHouseholdType,
       foreignCaregiver: b.foreignCaregiver as boolean | undefined,
       remoteIsland: b.remoteIsland as boolean | undefined,
-      lines,
+      items,
     };
   }
 }
