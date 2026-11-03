@@ -3,10 +3,13 @@
  * 來源：全國法規 L0070059 附表四 PDF FileId=0000398331（控制中樞本機 pdftotext 解壓、非捏造）。
  *   https://law.moj.gov.tw/LawClass/LawGetFile.ashx?FileId=0000398331&lan=C
  * 生效：114/9/1 版。unitPrice=一般地區價、remoteIslandPrice=原住民族地區及離島價。
- * 信心：以下 60 碼為確定性解析＋合理性自檢（原民價≥一般價、1~99999）通過者＝HIGH。
- * 🟠 待官方視覺核對（排版不同被誤抽、已排除、禁臆造）：BB07 / EA01 / EB03 / ED01 / ED02 / ED03 / ED06 / EE02 / EE03 / EE04 / EE05 / EF01 / EF02 / EF03。
- * 🟠 未納入（格式不同/分區核定）：DA 交通接送（各縣市×分區核定）、GA05 機構住宿喘息、部分 E系輔具。
- * ⚠️ 未經 L 級異質審＝官方值初鍵，上線前須非作者對照 PDF 逐值複核。
+ * 信心：以下 66 碼為確定性解析＋合理性自檢（原民價≥一般價、1~99999）通過者＝HIGH。
+ * ✅ 異質審（獨立子代理 pdftotext 逐值複核）＝費率＋原 60 碼零 Discrepancy（2026-11-03）；
+ *    另補錄 6 碼（GA05/GA06/BA09a/BB02/BB03/BA17d2，附附表四行證據）＝共 66 碼。
+ * 🟠 仍 pending：BB07（附表四須 1.2x 反推、維持待核）、DA 交通接送（各縣市×分區核定、格式不同）。
+ * ℹ️ E 系碼（EA01/EB03/ED01/ED02/ED03/ED06/EE02/EE03/EE04/EE05/EF01/EF02/EF03）＝附表四 E 系格式為
+ *    「補助上限＋最低使用年限(年)」、無原民離島價欄（原民差在附表四之一），故「正確地」不納入本單價表＝非誤抽。
+ * ⚠️ 官方值上線前仍須非作者對照 PDF 最終複核（本輪異質審已逐值複核費率＋原 60 碼零不符）。
  */
 export interface ChargeCodePrice {
   code: string;
@@ -314,8 +317,18 @@ export const CHARGE_CODE_PRICES: ChargeCodePrice[] = [
     "code": "GA09",
     "unitPrice": 770,
     "remoteIslandPrice": 925
-  }
+  },
+  // ── 異質審補錄（獨立子代理 pdftotext 逐值複核、附表四行證據，2026-11-03；值由控制中樞提供、逐字轉錄）──
+  { "code": "GA05", "unitPrice": 2310, "remoteIslandPrice": 2775 }, // 機構住宿喘息（t4 line1821-1822）
+  { "code": "GA06", "unitPrice": 2000, "remoteIslandPrice": 2400 }, // 小規模多機能夜間喘息（line1823-1824）
+  { "code": "BA09a", "unitPrice": 2500, "remoteIslandPrice": 3000 }, // line645
+  { "code": "BB02", "unitPrice": 340, "remoteIslandPrice": 405 }, // 日照半日第1型
+  { "code": "BB03", "unitPrice": 840, "remoteIslandPrice": 1005 }, // 日照全日第2型
+  { "code": "BA17d2", "unitPrice": 50, "remoteIslandPrice": 60 }
 ];
 
-/** 排版誤抽、已排除、待官方 PDF 視覺核對後補。 */
-export const CHARGE_CODE_PRICES_PENDING_REVIEW: string[] = ["BB07","EA01","EB03","ED01","ED02","ED03","ED06","EE02","EE03","EE04","EE05","EF01","EF02","EF03"];
+/**
+ * 仍待官方複核後補價（真正 pending）：BB07＝附表四須 1.2x 反推（維持待核，禁臆造）。
+ * （DA 交通接送為各縣市×分區核定、格式不同，於檔頭註明；E 系碼為格式不同「正確不納入」、非 pending，見檔頭。）
+ */
+export const CHARGE_CODE_PRICES_PENDING_REVIEW: string[] = ["BB07"];

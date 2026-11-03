@@ -37,10 +37,12 @@ describe('ChargeReference（規範即時查詢，唯讀）endpoint', () => {
     const r = await getCodes();
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(CHARGE_CODE_PRICES.length);
+    expect(r.body.total).toBe(66); // 原 60 ＋ 異質審補錄 6
     expect(r.body.source).toContain('官方參考值');
     expect(r.body.source).toContain('L0070059');
     expect(r.body.source).toContain('待'); // 待逐格視覺核對
-    expect(Array.isArray(r.body.pendingReview)).toBe(true);
+    // pendingReview 僅剩真正待核 BB07；E 系碼已釐清為「格式不同、正確不納入」非 pending
+    expect(r.body.pendingReview).toEqual(['BB07']);
     const sample = r.body.entries[0];
     expect(sample).toEqual(expect.objectContaining({
       code: expect.any(String), unitPrice: expect.any(Number), remoteIslandPrice: expect.any(Number),
@@ -52,6 +54,13 @@ describe('ChargeReference（規範即時查詢，唯讀）endpoint', () => {
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(1);
     expect(r.body.entries[0]).toMatchObject({ code: 'BA01', unitPrice: 260, remoteIslandPrice: 310 });
+  });
+
+  it('異質審補錄碼可查（GA05 機構住宿喘息）', async () => {
+    const r = await getCodes('?code=GA05');
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(1);
+    expect(r.body.entries[0]).toMatchObject({ code: 'GA05', unitPrice: 2310, remoteIslandPrice: 2775 });
   });
 
   it('?prefix 前綴過濾（不分大小寫）→ 回同前綴全碼', async () => {
