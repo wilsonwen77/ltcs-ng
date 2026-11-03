@@ -50,6 +50,7 @@ import { AssessmentSelfEvaluationModule } from './assessment-self-evaluation/ass
 import { AssistiveDeviceRegistrationModule } from './assistive-device-registration/assistive-device-registration.module';
 import { PharmacistWorkbenchModule } from './pharmacist-workbench/pharmacist-workbench.module';
 import { RespiteModule } from './respite/respite.module';
+import { ChargeReferenceModule } from './charge-reference/charge-reference.module';
 
 /**
  * LTCS-NG 業務 BFF 根模組。
@@ -57,7 +58,7 @@ import { RespiteModule } from './respite/respite.module';
  * FhirModule 示範代理。
  */
 @Module({
-  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule, AppointmentStatsModule, TransportModule, FallStatsModule, WoundStatsModule, ServiceStatsModule, CaregiverSupportModule, AssessmentSelfEvaluationModule, AssistiveDeviceRegistrationModule, PharmacistWorkbenchModule, RespiteModule],
+  imports: [AuthModule, TenantModule, DeidModule, FhirModule, ClaimsModule, FlagsModule, IntakeModule, CarePlanModule, MedicationModule, MedicationStatementModule, MedicationRequestModule, PersonnelModule, ServiceRecordModule, MedicationAdministrationModule, OrganizationModule, PractitionerRoleModule, VitalSignsModule, HandoverModule, HandoverTaskModule, NutritionOrderModule, AllergyModule, ConditionModule, ImmunizationModule, WoundModule, FallModule, ChargeItemModule, RestraintModule, PainModule, DeviceModule, LocationModule, RepositionModule, EliminationModule, FluidIntakeModule, HygieneModule, GlucoseModule, DashboardModule, BedAssignmentModule, InventoryModule, MenuModule, AppointmentModule, AppointmentStatsModule, TransportModule, FallStatsModule, WoundStatsModule, ServiceStatsModule, CaregiverSupportModule, AssessmentSelfEvaluationModule, AssistiveDeviceRegistrationModule, PharmacistWorkbenchModule, RespiteModule, ChargeReferenceModule],
   controllers: [HealthController],
 })
 export class AppModule {}
