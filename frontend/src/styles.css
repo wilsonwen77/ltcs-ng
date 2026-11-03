@@ -129,21 +129,23 @@ button { font: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 8px;
   background: transparent; border: 0; color: var(--nav-ink);
   font-weight: 700; font-size: 1.05rem; min-height: var(--touch);
+  order: 1;
 }
 .brand-mark {
   background: var(--brand); color: #fff;
   width: 28px; height: 28px; border-radius: 8px;
   display: grid; place-items: center; font-weight: 900;
 }
-.topnav-links { display: flex; gap: 4px; margin-left: 8px; flex: 1; }
+.topnav-links { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-left: 0; order: 3; flex: 1 1 100%; }
 .navlink {
   color: var(--nav-ink); text-decoration: none;
-  padding: 10px 12px; border-radius: 10px; min-height: var(--touch);
+  padding: 8px 12px; border-radius: 10px; min-height: 38px;
   display: inline-flex; align-items: center; opacity: .82;
+  white-space: nowrap; font-size: .92rem;
 }
 .navlink:hover { opacity: 1; background: var(--nav-active); }
 .navlink.active { background: var(--nav-active); opacity: 1; font-weight: 600; }
-.topnav-user { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; color: var(--nav-ink); }
+.topnav-user { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; color: var(--nav-ink); order: 2; margin-left: auto; }
 .role-badge, .tenant-badge {
   background: var(--nav-chip); color: var(--nav-ink); border: 1px solid var(--nav-border);
   padding: 4px 9px; border-radius: 999px;
