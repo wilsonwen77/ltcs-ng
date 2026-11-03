@@ -8,6 +8,7 @@ import { scopesAllow, hasPatientScope } from '../auth/scope';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
+import { ltc3EligibilityExtension, ltc3IntakeEligibility } from './intake-eligibility.contract';
 
 /** 開案冪等鍵的 FHIR business identifier system (蓋在 EpisodeOfCare 作為 case 錨點)。 */
 export const INTAKE_IDEMPOTENCY_SYSTEM = 'https://ltcs-ng.tw/fhir/intake-idempotency';
@@ -205,6 +206,12 @@ export class IntakeController {
     if (typeof cmsLevel === 'string' && cmsLevel !== '') types.push({ coding: [{ system: CMS_LEVEL_SYSTEM, code: cmsLevel }] });
     if (typeof serviceType === 'string' && serviceType !== '') types.push({ coding: [{ system: SERVICE_TYPE_SYSTEM, code: serviceType }] });
     if (types.length > 0) out.type = types;
+    // 長照3.0 開案資格放寬（參數化、以服務發生日選版本）：記錄已套用的放寬旗標於 EpisodeOfCare。
+    // intake 不設年齡/外籍看護拒收路徑＝放寬即「不擋」；此 extension 純記錄、無金額（四包錢＝紅線）。
+    const period = rest.period && typeof rest.period === 'object' ? (rest.period as { start?: unknown }) : undefined;
+    const serviceDate = typeof period?.start === 'string' ? period.start : undefined;
+    const existingExt = Array.isArray(rest.extension) ? rest.extension : [];
+    out.extension = [...existingExt, ltc3EligibilityExtension(ltc3IntakeEligibility(serviceDate))];
     return out;
   }
 
