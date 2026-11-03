@@ -612,3 +612,73 @@ button { font: inherit; cursor: pointer; }
   --shadow-lg: 0 12px 34px rgba(0, 0, 0, .50);
   --brand-grad: linear-gradient(135deg, #0e3b34 0%, #16806f 100%);
 }
+
+/* ===== bodyHub 健康中樞（頁②）：人體置中＋八系統面板環繞；沿用主題變數、不改主題 ===== */
+.bodyhub-stage {
+  display: grid;
+  grid-template-columns: 1fr minmax(200px, 300px) 1fr;
+  gap: 16px;
+  align-items: start;
+  margin-top: 8px;
+}
+.bodyhub-col { display: flex; flex-direction: column; gap: 12px; }
+.bodyhub-body {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+.bodyhub-figure { width: 100%; max-width: 300px; height: auto; filter: drop-shadow(var(--glow)); }
+.bodyhub-panel {
+  --sys: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--border, var(--surface-2));
+  border-left: 4px solid var(--sys);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.08));
+}
+.bodyhub-panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.bodyhub-ic {
+  flex: 0 0 auto;
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  font-size: 18px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sys) 20%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sys) 35%, transparent);
+}
+.bodyhub-titles h3 { margin: 0; font-size: 1rem; line-height: 1.2; }
+.bodyhub-titles p { margin: 2px 0 0; font-size: .78rem; }
+.bodyhub-metrics { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bodyhub-metric {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px dashed color-mix(in srgb, var(--text-muted) 22%, transparent);
+}
+.bodyhub-metric:first-child { border-top: 0; }
+.bodyhub-metric-label { color: var(--text-muted); font-size: .85rem; }
+.bodyhub-metric-value { font-size: .95rem; color: var(--text); white-space: nowrap; }
+.bodyhub-metric-value b { font-size: 1.1rem; font-weight: 800; }
+.bodyhub-metric-value.tone-good { color: var(--ok, #1f9d55); font-weight: 700; }
+.bodyhub-metric-value.tone-warn { color: var(--warn, #c77700); font-weight: 700; }
+.bodyhub-unit { color: var(--text-muted); font-size: .78rem; }
+.bodyhub-spark { color: var(--sys); display: inline-flex; min-width: 56px; justify-content: flex-end; }
+.bodyhub-demo {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: .68rem;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+@media (max-width: 900px) {
+  .bodyhub-stage { grid-template-columns: 1fr; }
+  .bodyhub-body { order: -1; position: static; }
+  .bodyhub-figure { max-width: 220px; }
+}

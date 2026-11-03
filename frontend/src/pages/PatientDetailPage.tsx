@@ -15,6 +15,7 @@ const CARE_LINKS: { seg: string; key: string; icon: IconName; tone: string }[] =
   { seg: 'careplan', key: 'cases.carePlan', icon: 'careplan', tone: 'care' },
   { seg: 'schedule', key: 'cases.schedule', icon: 'calendar', tone: 'care' },
   { seg: 'health', key: 'cases.healthReport', icon: 'health', tone: 'care' },
+  { seg: 'body-hub', key: 'cases.bodyHub', icon: 'health', tone: 'vital' },
   { seg: 'assessment-results', key: 'cases.assessmentResults', icon: 'chart', tone: 'care' },
   { seg: 'careplan-view', key: 'cases.carePlanView', icon: 'careplan', tone: 'care' },
   { seg: 'medication', key: 'cases.medication', icon: 'medication', tone: 'med' },

@@ -13,6 +13,7 @@ import AssessmentPage from './pages/AssessmentPage';
 import CarePlanPage from './pages/CarePlanPage';
 import SchedulePage from './pages/SchedulePage';
 import HealthReportPage from './pages/HealthReportPage';
+import BodyHubPage from './pages/BodyHubPage';
 import AssessmentResultsPage from './pages/AssessmentResultsPage';
 import CarePlanViewPage from './pages/CarePlanViewPage';
 import MedicationPage from './pages/MedicationPage';
@@ -86,6 +87,7 @@ export default function App() {
                 <Route path="/cases/:id/careplan" element={<CarePlanPage />} />
                 <Route path="/cases/:id/schedule" element={<SchedulePage />} />
                 <Route path="/cases/:id/health" element={<HealthReportPage />} />
+                <Route path="/cases/:id/body-hub" element={<BodyHubPage />} />
                 <Route path="/cases/:id/assessment-results" element={<AssessmentResultsPage />} />
                 <Route path="/cases/:id/careplan-view" element={<CarePlanViewPage />} />
                 <Route path="/cases/:id/medication" element={<CaseMedicationPage />} />
