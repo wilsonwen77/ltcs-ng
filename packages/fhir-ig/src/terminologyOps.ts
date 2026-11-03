@@ -865,6 +865,14 @@ function run(): number {
     log(scan("月額10020元") === true && scan("居家喘息 GA09") === true && scan("牽動服務給付類別(待官方)") === false, "GB-GOV mutation: 注入半形金額/給付碼 GA09→命中、純描述「服務給付類別(待官方)」不誤判");
     // mutation：全形變體 ＧＡ０９／月額１００２０元 經 NFKC 正規化後亦命中(防全形繞過)。
     log(scan("居家喘息 ＧＡ０９") === true && scan("月額１００２０元") === true, "GB-GOV mutation: 全形 ＧＡ０９／全形金額 → NFKC 正規化後命中(防全形繞過)"); }
+  // ServiceType→FacilityServiceType 完整對映(控制中樞裁定 A)：4 對映、target.code 真存在於 FacilityServiceType、institutional→residential/mixed→comprehensive。
+  { const cm = readJson(resolve(outDir, "conceptmaps", "ConceptMap-ServiceTypeToFacilityServiceType.json"));
+    const fcodes = new Set((readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json")).concept ?? []).map((c: any) => c.code));
+    const els = cm.group?.[0]?.element ?? [];
+    const bysrc: Record<string, string> = {}; for (const e of els) bysrc[e.code] = e.target?.[0]?.code;
+    log(cm.sourceCanonical === `${IG.canonicalBase}/ValueSet/ServiceType` && cm.targetCanonical === `${IG.canonicalBase}/ValueSet/FacilityServiceType` && els.length === 4, "ServiceType→FacilityServiceType ConceptMap：source/target canonical + 4 對映", `n=${els.length}`);
+    log(bysrc["institutional"] === "residential" && bysrc["mixed"] === "comprehensive" && bysrc["home"] === "home" && bysrc["community"] === "community", "ConceptMap 對映正確：institutional→residential、mixed→comprehensive、home/community 一對一");
+    log(els.every((e: any) => fcodes.has(e.target?.[0]?.code)) && els.every((e: any) => typeof e.target?.[0]?.equivalence === "string"), "ConceptMap 每 target.code 真存在於 FacilityServiceType + equivalence 具值(非捏造)"); }
 
   // BedAssignment profile $validate — conformant instance passes
   const profile = readJson(resolve(sdDir, "StructureDefinition-BedAssignment.json"));
