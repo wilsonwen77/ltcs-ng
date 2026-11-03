@@ -27,7 +27,11 @@ export const LTC_PERSONNEL_EXTENSIONS = {
   lifecycleEventDate: 'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-lifecycle-event-date',
 } as const;
 
-/** v2.4 六類（《長期照顧服務人員訓練認證繼續教育及登錄辦法》）。 */
+/**
+ * v2.4 六類（《長期照顧服務人員訓練認證繼續教育及登錄辦法》）。
+ * 版本鎖定：法源 L0070045、民國 115/3/17 修正版六職類；此清單對齊該版，異動須同步更新本註解。
+ * 第 6 類「其他經中央主管機關公告」為動態產品碼（pending-official-code），待官方正碼發布前不得冒充官方碼。
+ */
 export const LTC_PERSONNEL_CATEGORIES = [
   'care-service', // 照顧服務人員（照顧服務員、家庭托顧服務員）
   'home-service-supervisor', // 居家服務督導人員
