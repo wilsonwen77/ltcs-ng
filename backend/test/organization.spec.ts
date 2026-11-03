@@ -4,9 +4,8 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { FACILITY_SERVICE_TYPES, FACILITY_SERVICE_TYPE_CODESYSTEM } from '../src/organization/organization.contract';
+import { VENDOR_TERMINOLOGY } from '../../packages/fhir-ig/src/clinicalProfiles';
 
 const token = (scope = 'user/Organization.cr') => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
 const body = (overrides: Record<string, unknown> = {}) => ({ name: '示範長照機構', ...overrides });
@@ -104,19 +103,25 @@ describe('Organization（機構）endpoint', () => {
 
 /**
  * 服務類型軸「接 Lane-G FacilityServiceType CodeSystem」一致性（防漂移）：
- * 後端白名單碼必須與 Lane-G 的 CodeSystem 概念完全一致；Lane-G 改碼而後端未同步即紅燈。
+ * 後端白名單碼必須與 Lane-G 的概念碼完全一致；Lane-G 改碼而後端未同步即紅燈。
+ *
+ * 來源＝Lane-G committed 上游真源 clinicalProfiles.ts 的 VENDOR_TERMINOLOGY（CodeSystem JSON 由此產生），
+ * 刻意「不」讀 gitignore 的建置物 output/CodeSystem-*.json——後者在乾淨 CI/容器未先建 IG 時不存在，
+ * 會讓整組 organization 測試 failed-to-run。改讀 committed 來源即免建 IG 可重現、且仍防漂移。
  */
 describe('FacilityServiceType 接 Lane-G CodeSystem 一致性', () => {
-  const laneG = JSON.parse(
-    readFileSync(join(__dirname, '../../packages/fhir-ig/output/CodeSystem-FacilityServiceType.json'), 'utf8'),
-  ) as { url: string; concept: Array<{ code: string }> };
+  const laneGEntry = VENDOR_TERMINOLOGY.find((t) => t.name === 'FacilityServiceType');
 
-  it('CodeSystem URL 常數對齊 Lane-G', () => {
-    expect(FACILITY_SERVICE_TYPE_CODESYSTEM).toBe(laneG.url);
+  it('Lane-G 來源存在 FacilityServiceType 術語集', () => {
+    expect(laneGEntry).toBeDefined();
   });
 
-  it('後端白名單碼集合 ≡ Lane-G CodeSystem 概念碼集合', () => {
-    const laneGCodes = laneG.concept.map((c) => c.code).sort();
+  it('CodeSystem URL 常數對齊 §1.5a 法定軸 canonical URL', () => {
+    expect(FACILITY_SERVICE_TYPE_CODESYSTEM).toBe('https://fhir.ltcs-ng.tw/CodeSystem/FacilityServiceType');
+  });
+
+  it('後端白名單碼集合 ≡ Lane-G FacilityServiceType 概念碼集合（防漂移）', () => {
+    const laneGCodes = (laneGEntry?.concepts ?? []).map((c) => c.code).sort();
     expect([...FACILITY_SERVICE_TYPES].sort()).toEqual(laneGCodes);
   });
 });
