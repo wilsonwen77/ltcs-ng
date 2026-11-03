@@ -4,6 +4,7 @@ import {
   FACILITY_SERVICE_TYPES,
   createOrganization,
   facilityServiceTypesOf,
+  lastSource,
   listOrganizations,
   orgName,
   type FacilityServiceType,
@@ -35,6 +36,7 @@ export default function OrgRolePage() {
   const [people, setPeople] = useState<PractitionerResource[]>([]);
   const [roles, setRoles] = useState<PractitionerRoleResource[]>([]);
   const [loadErr, setLoadErr] = useState(false);
+  const [orgSource, setOrgSource] = useState<'live' | 'mock'>('live');
 
   // 建機構
   const [orgNameInput, setOrgNameInput] = useState('');
@@ -54,9 +56,13 @@ export default function OrgRolePage() {
   useEffect(() => {
     let live = true;
     setLoadErr(false);
-    Promise.all([listOrganizations(), listPersonnel(), listRoles()])
-      .then(([o, p, r]) => { if (live) { setOrgs(o); setPeople(p); setRoles(r); } })
-      .catch(() => { if (live) { setOrgs([]); setPeople([]); setRoles([]); setLoadErr(true); } });
+    // 機構（服務類型軸）獨立載入：DEV 後端未起時退示範機構，軸仍可呈現；不被人員/角色端點拖垮。
+    listOrganizations()
+      .then((o) => { if (live) { setOrgs(o); setOrgSource(lastSource); } })
+      .catch(() => { if (live) { setOrgs([]); setLoadErr(true); } });
+    Promise.all([listPersonnel(), listRoles()])
+      .then(([p, r]) => { if (live) { setPeople(p); setRoles(r); } })
+      .catch(() => { if (live) { setPeople([]); setRoles([]); } });
     return () => { live = false; };
   }, [refresh]);
 
@@ -117,7 +123,14 @@ export default function OrgRolePage() {
       {loadErr && <p className="alert" role="alert">{t('orgRole.loadErr')}</p>}
 
       <section className="card" aria-label={t('orgRole.orgTitle')}>
-        <h2>{t('orgRole.orgTitle')}</h2>
+        <div className="list-head">
+          <h2>{t('orgRole.orgTitle')}</h2>
+          {!loadErr && (
+            <span className={`source-pill ${orgSource}`}>
+              {orgSource === 'mock' ? t('orgRole.sourceMock') : t('orgRole.sourceLive')}
+            </span>
+          )}
+        </div>
         <label className="field">
           <span>{t('orgRole.orgNameLabel')}</span>
           <input value={orgNameInput} maxLength={200} onChange={(e) => setOrgNameInput(e.target.value)} />

@@ -64,3 +64,44 @@ describe('organization api', () => {
     })).toEqual(['home', 'comprehensive']);
   });
 });
+
+// 🔴 機構服務類型軸 mock fallback / fail-closed：PROD 失敗一律丟；DEV 後端不可用退示範機構（lastSource=mock），軸仍可呈現。
+async function loadOrg(env: Record<string, string | boolean> = {}) {
+  vi.resetModules();
+  vi.unstubAllEnvs();
+  for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v as never);
+  return import('../api/organization');
+}
+
+describe('organization 服務類型軸 mock fallback', () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  it('PROD + 後端連線被拒 → listOrganizations 拋錯，不得退 mock', async () => {
+    const org = await loadOrg({ PROD: true });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+    await expect(org.listOrganizations()).rejects.toThrow();
+  });
+
+  it('反向對照：DEV 後端不可用 → 退示範機構（lastSource=mock，含綜合式）', async () => {
+    const org = await loadOrg({ PROD: false });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+    const rows = await org.listOrganizations();
+    expect(org.lastSource).toBe('mock');
+    expect(rows.length).toBeGreaterThan(0);
+    // 示範機構的服務類型軸可解析（居家/社區/綜合）皆有
+    const allTypes = new Set(rows.flatMap((o) => org.facilityServiceTypesOf(o)));
+    expect(allTypes.has('home')).toBe(true);
+    expect(allTypes.has('community')).toBe(true);
+    expect(allTypes.has('comprehensive')).toBe(true);
+  });
+
+  it('FORCE_MOCK（DEV + VITE_USE_MOCK=true）→ 不打後端直接示範機構', async () => {
+    const org = await loadOrg({ PROD: false, VITE_USE_MOCK: 'true' });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const rows = await org.listOrganizations();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(org.lastSource).toBe('mock');
+    expect(rows.length).toBe(3);
+  });
+});

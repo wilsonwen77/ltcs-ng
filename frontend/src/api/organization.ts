@@ -1,4 +1,5 @@
-import { API_BASE } from '../config';
+import { API_BASE, FORCE_MOCK, NO_FALLBACK } from '../config';
+import { ORGANIZATION_MOCK } from '../data/organizationMock';
 
 export const FACILITY_SERVICE_TYPES = ['home', 'community', 'residential'] as const;
 export type FacilityServiceType = (typeof FACILITY_SERVICE_TYPES)[number];
@@ -71,11 +72,31 @@ export async function createOrganization(input: OrganizationInput): Promise<Orga
   return resource;
 }
 
-/** 列本租戶機構。 */
+/** 來源旗標：頁層據此顯示「示範資料（後端未連線）」標記。 */
+export let lastSource: 'live' | 'mock' = FORCE_MOCK ? 'mock' : 'live';
+
+function mockOrganizations(): OrganizationResource[] {
+  lastSource = 'mock';
+  return ORGANIZATION_MOCK as OrganizationResource[];
+}
+
+/**
+ * 列本租戶機構（含服務類型軸 extension）。
+ * 🔴 fail-closed：PROD(NO_FALLBACK) 失敗一律拋錯、不退 mock；DEV 後端未起時退示範機構（lastSource=mock），
+ * 讓服務類型軸（居家/社區/住宿/綜合）仍可呈現。
+ */
 export async function listOrganizations(): Promise<OrganizationResource[]> {
-  const res = await fetch(`${API_BASE}/organizations`, {
-    method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
-  });
-  const body = (await responseJson(res, 'GET')) as { entries?: unknown };
-  return Array.isArray(body.entries) ? (body.entries as OrganizationResource[]) : [];
+  if (FORCE_MOCK) return mockOrganizations();
+  try {
+    const res = await fetch(`${API_BASE}/organizations`, {
+      method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
+    });
+    const body = (await responseJson(res, 'GET')) as { entries?: unknown };
+    lastSource = 'live';
+    return Array.isArray(body.entries) ? (body.entries as OrganizationResource[]) : [];
+  } catch (err) {
+    if (NO_FALLBACK) throw err; // 🔴 PROD fail-closed
+    console.warn('[organization] 後端不可用，fallback 到示範機構：', (err as Error).message);
+    return mockOrganizations();
+  }
 }
