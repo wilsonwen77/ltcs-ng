@@ -842,29 +842,41 @@ function run(): number {
   { const fs = readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json"));
     const fcodes = (fs.concept ?? []).map((c: any) => c.code);
     const FOUR = ["home", "community", "residential", "comprehensive"];
-    log(fs.content === "complete" && fs.count === 4 && FOUR.every((c) => fcodes.includes(c)) && fcodes.every((c: string) => FOUR.includes(c)) && fs.concept.every((c: any) => typeof c.definition === "string" && c.definition.length > 0), "FacilityServiceType content=complete/精確四碼(home/community/residential/comprehensive)/每碼含 definition", `count=${fs.count} codes=${fcodes.join(",")}`); }
+    log(fs.content === "complete" && fs.count === 4 && fcodes.length === 4 && new Set(fcodes).size === 4 && FOUR.every((c) => fcodes.includes(c)) && fcodes.every((c: string) => FOUR.includes(c)) && fs.concept.every((c: any) => typeof c.definition === "string" && c.definition.length > 0), "FacilityServiceType content=complete/精確四碼(含長度+唯一性真鎖)/每碼含 definition", `count=${fs.count} codes=${fcodes.join(",")}`); }
   log(validateCode("PersonnelCategory", "care-service") === true && validateCode("PersonnelCategory", "community-integrated-case-management") === true && validateCode("PersonnelCategory", "announced-other") === true && validateCode("PersonnelCategory", "bogus") === false, "$validate-code PersonnelCategory ∋ 六類含新增2碼 ∌ bogus(L0070045 115/3/17)");
   { const pc = readJson(resolve(outDir, "CodeSystem-PersonnelCategory.json"));
     const codes = (pc.concept ?? []).map((c: any) => c.code);
     const SIX = ["care-service", "home-service-supervisor", "professional-service", "care-management", "community-integrated-case-management", "announced-other"];
-    log(pc.content === "complete" && pc.count === 6 && SIX.every((c) => codes.includes(c)) && codes.every((c: string) => SIX.includes(c)) && pc.concept.every((c: any) => typeof c.definition === "string"), "PersonnelCategory content=complete/精確六類/每碼含 definition", `count=${pc.count}`);
+    log(pc.content === "complete" && pc.count === 6 && codes.length === 6 && new Set(codes).size === 6 && SIX.every((c) => codes.includes(c)) && codes.every((c: string) => SIX.includes(c)) && pc.concept.every((c: any) => typeof c.definition === "string"), "PersonnelCategory content=complete/精確六類(含長度+唯一性真鎖)/每碼含 definition", `count=${pc.count}`);
     const ao = pc.concept.find((c: any) => c.code === "announced-other");
     log(/pending-official-code/.test(ao?.definition ?? ""), "PersonnelCategory announced-other 標 pending-official-code(動態、禁寫死)"); }
+  // Wave2 §1.5g 喘息服務型態(場域分類)：5 場域 + outdoor-extension 旗標。
+  log(validateCode("RespiteServiceSetting", "home") === true && validateCode("RespiteServiceSetting", "community-station") === true && validateCode("RespiteServiceSetting", "outdoor-extension") === true && validateCode("RespiteServiceSetting", "GA09") === false, "$validate-code RespiteServiceSetting ∋ home/community-station/outdoor-extension ∌ GA09(場域分類、非給付碼)");
+  { const rs = readJson(resolve(outDir, "CodeSystem-RespiteServiceSetting.json"));
+    const rcodes = (rs.concept ?? []).map((c: any) => c.code);
+    const SIX = ["home", "day-care", "residential", "small-scale-night", "community-station", "outdoor-extension"];
+    log(rs.content === "complete" && rs.count === 6 && rcodes.length === 6 && new Set(rcodes).size === 6 && SIX.every((c) => rcodes.includes(c)) && rcodes.every((c: string) => SIX.includes(c)) && rs.concept.every((c: any) => typeof c.definition === "string" && c.definition.length > 0), "RespiteServiceSetting content=complete/精確(5場域+outdoor-extension 旗標、含長度+唯一性真鎖)/每碼含 definition", `count=${rs.count} codes=${rcodes.join(",")}`); }
   // 紅線硬掃(控制中樞紅線＝禁寫死金額/給付碼；Codex 拒絕揪出 definition 曾含 GA 給付碼→補掃)：
   //  ①金額數字樣式 ②LTC 給付碼 token(BA/BB/BD/CA-CD/DA/GA/AA/E/F 接數字) ③「給付碼 XX」字樣。描述性提及「給付碼」一詞但不帶實際碼＝允許(標待官方)。
-  { const amt = /(\d[\d,]*\s*元|NT\$|\$\s*\d|月額|單價|給付額|額度\s*\d|補助\s*\d)/;
-    const payCode = /\b(BA|BB|BD|CA|CB|CC|CD|DA|GA|AA|E|F)\d/;          // 實際給付碼 token，如 GA09/BA02/DA01
-    // 先 NFKC 正規化(全形→半形：ＧＡ０９→GA09、＄→$、全形數字→ASCII)，一步涵蓋全形變體(Codex R2 揪漏)。
-    const scan = (s: string) => { const n = (s ?? "").normalize("NFKC"); return amt.test(n) || payCode.test(n); };
+  { const amt = /(\d[\d,]*\s*元|NT\$|\$\s*\d|月額|單價|給付額|額度\s*\d|補助\s*\d|部分負擔\s*\d|自付\s*\d|\d\s*[%％])/;
+    const payCode = /\b(BA|BB|BD|CA|CB|CC|CD|DA|GA|AA|E|F)\s?\d/;       // 實際給付碼 token，如 GA09/BA02/DA01；容空格變體 GA 09
+    const cutoff = /[≥≤≧≦<>＜＞]=?\s*\d/;                               // 資格門檻/切點數字(如 <70、≥65)；喘息對象資格門檻＝紅線
+    // 先 NFKC 正規化(全形→半形：ＧＡ０９→GA09、＄→$、全形數字→ASCII) + toUpperCase(小寫 ga09→GA09)，一步涵蓋全形/大小寫變體(Codex R1/R2 揪漏)。
+    const scan = (s: string) => { const n = (s ?? "").normalize("NFKC").toUpperCase(); return amt.test(n) || payCode.test(n) || cutoff.test(n); };
     const fsc = readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json")).concept;
     const pcc = readJson(resolve(outDir, "CodeSystem-PersonnelCategory.json")).concept;
+    const rsc = readJson(resolve(outDir, "CodeSystem-RespiteServiceSetting.json")).concept;
     const hits: string[] = [];
-    for (const c of [...fsc, ...pcc]) { if (scan(c.definition ?? "") || scan(c.display ?? "")) hits.push(c.code); }
-    log(hits.length === 0, "GB-GOV 紅線硬掃：2 CS definition/display 無金額數字且無實際給付碼 token(GA09/BA02…)", hits.length ? `命中:${hits.join(",")}` : "clean");
+    for (const c of [...fsc, ...pcc, ...rsc]) { if (scan(c.definition ?? "") || scan(c.display ?? "")) hits.push(c.code); }
+    log(hits.length === 0, "GB-GOV 紅線硬掃：3 gov CS(服務類型/人員/喘息型態) definition/display 無金額/部分負擔/資格門檻數字且無實際給付碼 token(GA09/BA02…)", hits.length ? `命中:${hits.join(",")}` : "clean");
     // mutation：注入金額「月額10020元」與給付碼「GA09」→ 硬掃皆命中(證明為真鎖，非恆真)。
     log(scan("月額10020元") === true && scan("居家喘息 GA09") === true && scan("牽動服務給付類別(待官方)") === false, "GB-GOV mutation: 注入半形金額/給付碼 GA09→命中、純描述「服務給付類別(待官方)」不誤判");
     // mutation：全形變體 ＧＡ０９／月額１００２０元 經 NFKC 正規化後亦命中(防全形繞過)。
-    log(scan("居家喘息 ＧＡ０９") === true && scan("月額１００２０元") === true, "GB-GOV mutation: 全形 ＧＡ０９／全形金額 → NFKC 正規化後命中(防全形繞過)"); }
+    log(scan("居家喘息 ＧＡ０９") === true && scan("月額１００２０元") === true, "GB-GOV mutation: 全形 ＧＡ０９／全形金額 → NFKC 正規化後命中(防全形繞過)");
+    // mutation(Codex R1 補繞過缺口)：小寫 ga09／空格 GA 09／部分負擔 20%／資格門檻 <70 皆命中。
+    log(scan("居家喘息 ga09") === true && scan("居家喘息 GA 09") === true && scan("部分負擔 20%") === true && scan("資格門檻 <70") === true, "GB-GOV mutation(Codex R1 補): 小寫 ga09/空格 GA 09/部分負擔 20%/資格門檻切點 <70 皆命中(補繞過缺口)");
+    // 陰性對照：政策版本「長照3.0」、純描述「給付碼對映＝紅線待官方」、場域「社區巷弄長照站」不得誤判(證明非恆真命中)。
+    log(scan("長照3.0 起可延伸至安全戶外地點") === false && scan("給付碼對映＝紅線待官方") === false && scan("社區巷弄長照站") === false, "GB-GOV 陰性對照: 政策版本長照3.0/純描述待官方/場域描述 不誤判(非恆真掃描)"); }
   // ServiceType→FacilityServiceType 完整對映(控制中樞裁定 A)：4 對映、target.code 真存在於 FacilityServiceType、institutional→residential/mixed→comprehensive。
   { const cm = readJson(resolve(outDir, "conceptmaps", "ConceptMap-ServiceTypeToFacilityServiceType.json"));
     const fcodes = new Set((readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json")).concept ?? []).map((c: any) => c.code));

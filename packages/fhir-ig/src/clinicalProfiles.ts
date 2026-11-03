@@ -290,6 +290,14 @@ export const VENDOR_TERMINOLOGY: { name: string; title: string; concepts: { code
     { code: "community", display: "社區式", definition: "社區式服務：日間照顧/家庭托顧/巷弄等社區據點。牽動適用之日照喘息/服務給付類別、人員配置、評鑑分別計分。(給付碼對映＝紅線、待官方正本)" },
     { code: "residential", display: "住宿式", definition: "住宿式服務：機構24小時住宿照顧。牽動適用之機構喘息/服務給付類別、床位/人力配置、住宿補助、中央評鑑。(給付碼/補助金額＝紅線、待官方正本)" },
     { code: "comprehensive", display: "綜合式", definition: "綜合式：同一機構提供二種以上服務類型，各服務類型須分別計分(任一未達合格門檻則整機構不合格；確切門檻＝官方基準)。" } ] },
+  // Wave2 §1.5g 喘息服務「型態」＝服務在何處提供(場域分類)。非紅線、**無 GA 給付碼/金額/額度**(那是紅線待官方)；給付碼對映待官方。
+  { name: "RespiteServiceSetting", title: "喘息服務型態(場域分類)", concepts: [
+    { code: "home", display: "居家喘息", definition: "喘息服務於個案住家提供(到宅照顧替代主要照顧者)。長照3.0 起可延伸至安全戶外地點(見 outdoor-extension 旗標)。給付碼對映＝紅線待官方。" },
+    { code: "day-care", display: "日間照顧喘息", definition: "喘息服務於日間照顧據點提供(日間時段)。給付碼對映＝紅線待官方。" },
+    { code: "residential", display: "機構住宿喘息", definition: "喘息服務於住宿式機構提供(短期全日住宿替代家屬照顧)。給付碼對映＝紅線待官方。" },
+    { code: "small-scale-night", display: "小規模多機能夜間喘息", definition: "喘息服務於小規模多機能據點之夜間時段提供。給付碼對映＝紅線待官方。" },
+    { code: "community-station", display: "巷弄喘息", definition: "喘息服務於社區巷弄長照站提供(在地化據點)。給付碼對映＝紅線待官方。" },
+    { code: "outdoor-extension", display: "居家喘息延伸安全戶外(旗標)", definition: "長照3.0 旗標：居家喘息可延伸至安全戶外地點。純場域旗標、無金額/額度；與 home 併用標示。" } ] },
   // v2.4 §1.5b 長照人員六類（L0070045 民國115/3/17 修正；更正原白名單4類）。非紅線分類碼、無金額；資格生命週期細格待官方正本。
   { name: "PersonnelCategory", title: "長照人員類別(L0070045 六類)", concepts: [
     { code: "care-service", display: "照顧服務人員", definition: "第一款。下屬：照顧服務員、家庭托顧服務員。機構內部員工(employmentRelation=internal)。" },
