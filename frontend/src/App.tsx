@@ -56,6 +56,7 @@ import PharmacistWorkbenchPage from './pages/PharmacistWorkbenchPage';
 import AssessmentSelfEvaluationPage from './pages/AssessmentSelfEvaluationPage';
 import CaseRespitePage from './pages/CaseRespitePage';
 import ChargeReferencePage from './pages/ChargeReferencePage';
+import ChargeEstimatePage from './pages/ChargeEstimatePage';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session, loading } = useApp();
@@ -130,6 +131,7 @@ export default function App() {
                 <Route path="/assessment-self-evaluation" element={<AssessmentSelfEvaluationPage />} />
                 <Route path="/pharmacy-workbench" element={<PharmacistWorkbenchPage />} />
                 <Route path="/charge-reference" element={<ChargeReferencePage />} />
+                <Route path="/charge-estimate" element={<ChargeEstimatePage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </AppShell>

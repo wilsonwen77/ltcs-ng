@@ -682,3 +682,11 @@ button { font: inherit; cursor: pointer; }
   .bodyhub-body { order: -1; position: static; }
   .bodyhub-figure { max-width: 220px; }
 }
+
+/* ===== 四包錢計價試算（頁①）：沿用 .card/.field/.compare-table，僅補加入列與強調列 ===== */
+.field-check { flex-direction: row; align-items: center; gap: 8px; }
+.field-check input { width: 20px; height: 20px; flex: 0 0 auto; }
+.ce-add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.ce-add-row .field { flex: 1 1 180px; margin: 0; }
+.ce-add-row .ce-qty { flex: 0 1 100px; }
+.kv-row.ce-strong dt, .kv-row.ce-strong dd { font-weight: 800; color: var(--text); }

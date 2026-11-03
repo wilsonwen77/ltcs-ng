@@ -73,6 +73,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <NavLink to="/charge-reference" className="navlink">
               {t('app.navChargeReference')}
             </NavLink>
+            <NavLink to="/charge-estimate" className="navlink">
+              {t('app.navChargeEstimate')}
+            </NavLink>
           </nav>
           <div className="topnav-user">
             <LanguageSwitcher />
