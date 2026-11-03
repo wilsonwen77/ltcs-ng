@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { listCases } from '../api/cases';
 import { listPersonnel } from '../api/personnel';
-import { listLocationBoard, type LocationAlertRow } from '../api/location';
+import { listLocationBoard, lastSource, type LocationAlertRow } from '../api/location';
 
 /**
  * 室內定位告警看板：接外部定位平台即時事件（住民安全＋照服員調度）。
@@ -16,11 +16,12 @@ export default function LocationBoardPage() {
   const [caseNames, setCaseNames] = useState<Map<string, string>>(new Map());
   const [staffNames, setStaffNames] = useState<Map<string, string>>(new Map());
   const [loadErr, setLoadErr] = useState(false);
+  const [source, setSource] = useState<'live' | 'mock'>('live');
 
   useEffect(() => {
     let live = true;
     setLoadErr(false);
-    listLocationBoard().then((r) => { if (live) setAlerts(r); }).catch(() => { if (live) setLoadErr(true); });
+    listLocationBoard().then((r) => { if (live) { setAlerts(r); setSource(lastSource); } }).catch(() => { if (live) setLoadErr(true); });
     listCases(undefined).then((cs) => { if (live) setCaseNames(new Map(cs.map((c) => [c.id, c.displayName]))); }).catch(() => {});
     listPersonnel().then((ps) => {
       if (!live) return;
@@ -64,7 +65,14 @@ export default function LocationBoardPage() {
 
   return (
     <div className="intake-page location-board-page">
-      <header className="list-head"><h1>{t('locationBoard.title')}</h1></header>
+      <header className="list-head">
+        <h1>{t('locationBoard.title')}</h1>
+        {!loadErr && (
+          <span className={`source-pill ${source}`}>
+            {source === 'mock' ? t('locationBoard.sourceMock') : t('locationBoard.sourceLive')}
+          </span>
+        )}
+      </header>
       <p className="muted">{t('locationBoard.intro')}</p>
       {loadErr && <p className="alert" role="alert">{t('locationBoard.loadErr')}</p>}
 

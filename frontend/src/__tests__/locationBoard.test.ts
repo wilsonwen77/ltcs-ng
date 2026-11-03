@@ -73,9 +73,74 @@ describe('location board api', () => {
     expect(badData).toMatchObject({ floor: '', zone: '', severity: 'warning' });
   });
 
-  it('board 403（patient 層）→ 丟', async () => {
-    const fetchSpy = vi.fn().mockResolvedValueOnce(jsonResponse({ message: 'forbidden' }, 403));
+});
+
+// 🔴 mock fallback / fail-closed：PROD 失敗一律丟、不退 mock；DEV 後端不可用退示範事件（lastSource=mock）。
+// 作法同 fail-closed.test：stub import.meta.env 後 resetModules + 動態 import，使 config/location 以當輪環境重算。
+async function loadLocation(env: Record<string, string | boolean> = {}) {
+  vi.resetModules();
+  vi.unstubAllEnvs();
+  for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v as never);
+  return import('../api/location');
+}
+
+describe('location board mock fallback（示範事件）', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('PROD + 後端 403 → 拋錯，不得退 mock（fail-closed）', async () => {
+    const loc = await loadLocation({ PROD: true });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ message: 'forbidden' }, 403)));
+    await expect(loc.listLocationBoard()).rejects.toThrow();
+  });
+
+  it('PROD + 後端連線被拒 → 拋錯（fail-closed）', async () => {
+    const loc = await loadLocation({ PROD: true });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+    await expect(loc.listLocationBoard()).rejects.toThrow();
+  });
+
+  it('反向對照：DEV 後端不可用 → 退示範事件（lastSource=mock，含跌倒/SOS/離開範圍/調度）', async () => {
+    const loc = await loadLocation({ PROD: false });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+    const rows = await loc.listLocationBoard();
+    expect(loc.lastSource).toBe('mock'); // 驗來源而非筆數，避免未來空 fixture 假紅
+    const events = rows.map((r) => r.event).sort();
+    expect(events).toEqual(['dispatch-available', 'fall-suspected', 'geofence-exit', 'sos']);
+    // critical 在最前（fall 08:12 早於 sos 08:05 以時間降冪排在前）
+    expect(rows[0]).toMatchObject({ event: 'fall-suspected', severity: 'critical' });
+  });
+
+  it('DEV + 後端 403 → 退示範事件（患者層失敗不致整頁紅字）', async () => {
+    const loc = await loadLocation({ PROD: false });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ message: 'forbidden' }, 403)));
+    const rows = await loc.listLocationBoard();
+    expect(loc.lastSource).toBe('mock');
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it('FORCE_MOCK（DEV + VITE_USE_MOCK=true）→ 不打後端直接示範事件', async () => {
+    const loc = await loadLocation({ PROD: false, VITE_USE_MOCK: 'true' });
+    const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    await expect(listLocationBoard()).rejects.toThrow();
+    const rows = await loc.listLocationBoard();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(loc.lastSource).toBe('mock');
+    expect(rows.length).toBe(4);
+  });
+
+  it('🔴 隱私：示範事件僅含樓層/區域脈絡、不含任何原始座標', async () => {
+    const { LOCATION_BOARD_MOCK } = await import('../data/locationBoardMock');
+    const serialized = JSON.stringify(LOCATION_BOARD_MOCK);
+    expect(serialized).not.toMatch(/lat|lng|longitude|latitude|coord|geo(?!fence)/i);
+    const loc = await loadLocation({ PROD: false, VITE_USE_MOCK: 'true' });
+    const rows = await loc.listLocationBoard();
+    // 列模型本身無座標欄位，只有 floor/zone 脈絡
+    for (const r of rows) {
+      expect(Object.keys(r)).not.toContain('coordinate');
+      if (r.floor || r.zone) expect(typeof (r.floor + r.zone)).toBe('string');
+    }
   });
 });

@@ -1,4 +1,5 @@
-import { API_BASE } from '../config';
+import { API_BASE, FORCE_MOCK, NO_FALLBACK } from '../config';
+import { LOCATION_BOARD_MOCK } from '../data/locationBoardMock';
 
 const LOCATION_EVENT_SYSTEM = 'https://fhir.ltcs-ng.tw/CodeSystem/ltc-location-event';
 const FLAG_SEVERITY_EXT = 'https://ltcs-ng.tw/fhir/StructureDefinition/flag-severity';
@@ -36,19 +37,11 @@ interface FlagResource {
 
 const SEVERITY_RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 
-/** 機構層定位告警看板：全租戶 active 定位 Flag（住民＋人員調度）。僅機構員工可用。失敗一律丟。 */
-export async function listLocationBoard(): Promise<LocationAlertRow[]> {
-  const res = await fetch(`${API_BASE}/location-events/board`, {
-    method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
-  });
-  if (!res.ok) throw new Error(`location: board ${res.status}`);
-  let body: { entries?: unknown };
-  try {
-    body = (await res.json()) as { entries?: unknown };
-  } catch {
-    throw new Error('location: board 回應無效');
-  }
-  const entries = Array.isArray(body.entries) ? body.entries : [];
+/** 來源旗標：頁層據此顯示「示範資料（後端未連線）」標記。 */
+export let lastSource: 'live' | 'mock' = FORCE_MOCK ? 'mock' : 'live';
+
+/** FHIR Flag 陣列 → 看板列（過濾非定位碼/非 active、依嚴重度與時間排序）。 */
+function toBoard(entries: unknown[]): LocationAlertRow[] {
   const rows: LocationAlertRow[] = [];
   for (const entry of entries) {
     const row = toRow(entry as FlagResource);
@@ -60,6 +53,37 @@ export async function listLocationBoard(): Promise<LocationAlertRow[]> {
     return b.effectiveDateTime.localeCompare(a.effectiveDateTime);
   });
   return rows;
+}
+
+function mockBoard(): LocationAlertRow[] {
+  lastSource = 'mock';
+  return toBoard(LOCATION_BOARD_MOCK);
+}
+
+/**
+ * 機構層定位告警看板：全租戶 active 定位 Flag（住民＋人員調度）。僅機構員工可用。
+ * 🔴 fail-closed：PROD(NO_FALLBACK) 失敗一律拋錯、不退 mock；DEV 後端未起時退示範事件（lastSource=mock）。
+ */
+export async function listLocationBoard(): Promise<LocationAlertRow[]> {
+  if (FORCE_MOCK) return mockBoard();
+  try {
+    const res = await fetch(`${API_BASE}/location-events/board`, {
+      method: 'GET', credentials: 'include', headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`location: board ${res.status}`);
+    let body: { entries?: unknown };
+    try {
+      body = (await res.json()) as { entries?: unknown };
+    } catch {
+      throw new Error('location: board 回應無效');
+    }
+    lastSource = 'live';
+    return toBoard(Array.isArray(body.entries) ? body.entries : []);
+  } catch (err) {
+    if (NO_FALLBACK) throw err; // 🔴 PROD fail-closed：不靜默退 mock
+    console.warn('[location] 後端不可用，fallback 到示範事件：', (err as Error).message);
+    return mockBoard();
+  }
 }
 
 function eventOf(r: FlagResource): LocationEvent | null {
