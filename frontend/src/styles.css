@@ -2,15 +2,15 @@
    原則：行動優先 RWD、大按鈕(床邊)、最少點擊、無障礙(對比/焦點/觸控目標)、WCAG 2.2 AA 方向。 */
 
 :root {
-  --brand: #0b5c4f;        /* 深綠，對白字對比 > 7:1 */
+  --brand: #2f73b5;        /* 淡藍主色（粉藍版），對白字對比 ≈ 4.8:1（大按鈕 AA） */
   --brand-ink: #ffffff;
   --accent: #0d6efd;
-  --bg: #f4f6f8;
+  --bg: #eef4fb;           /* 帶淡藍的淺底 */
   --surface: #ffffff;
-  --surface-2: #eef2f1;
-  --text: #16201d;         /* 對 --bg 對比 > 12:1 */
-  --text-muted: #51605b;   /* 對 --surface 對比 > 4.5:1 (AA) */
-  --border: #cdd6d2;
+  --surface-2: #e6eff9;    /* 淺藍卡片層 */
+  --text: #16222e;         /* 對 --bg 對比 > 12:1 */
+  --text-muted: #51607a;   /* 對 --surface 對比 > 4.5:1 (AA) */
+  --border: #c7d9ee;       /* 淡藍邊框 */
   --ok: #1a7f4b;
   --warn: #9a6400;
   --danger: #b42318;
@@ -23,7 +23,13 @@
   --shadow-sm: 0 1px 2px rgba(16, 32, 29, .06);
   --shadow: 0 2px 8px rgba(16, 32, 29, .07), 0 1px 2px rgba(16, 32, 29, .05);
   --shadow-lg: 0 10px 30px rgba(16, 32, 29, .10), 0 2px 6px rgba(16, 32, 29, .06);
-  --brand-grad: linear-gradient(135deg, #0b5c4f 0%, #10897a 100%);
+  --brand-grad: linear-gradient(135deg, #2f73b5 0%, #5aa0e0 100%);
+  /* 淡藍泛光（Wilson 2026-11-02）：背景光暈＋元件藍色發光 */
+  --bloom: radial-gradient(1100px 560px at 50% -12%, rgba(120,180,240,.38), rgba(120,180,240,0) 62%),
+           radial-gradient(800px 420px at 90% 8%, rgba(150,200,250,.22), rgba(150,200,250,0) 60%);
+  --glow: 0 6px 18px rgba(47,115,181,.28), 0 0 0 1px rgba(47,115,181,.08);
+  --glow-strong: 0 8px 26px rgba(47,115,181,.42), 0 0 18px rgba(90,160,224,.35);
+  --glow-card: 0 2px 10px rgba(47,115,181,.10), 0 10px 30px rgba(47,115,181,.14);
   /* 主功能欄（導航列）淺藍系；內容區維持原樣（Wilson 2026-10-30） */
   --nav-bg: linear-gradient(180deg, #e6f1fe 0%, #d4e7fb 100%);
   --nav-ink: #16324f;         /* 深藍字，對淺藍底對比 > 7:1 */
@@ -36,8 +42,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --brand: #16c79a;
-    --brand-ink: #04211b;
+    --brand: #5aa0e8;
+    --brand-ink: #07192b;
     --accent: #7cb3ff;
     --bg: #0d1513;
     --surface: #152020;
@@ -72,7 +78,9 @@ html, body, #root { height: 100%; }
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--bloom), var(--bg);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   color: var(--text);
   font-size: 16px;            /* 高齡照護 UI 研究：內文 ≥16px 起跳 */
   line-height: 1.5;
@@ -172,17 +180,21 @@ button { font: inherit; cursor: pointer; }
 .card {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: 18px; margin-bottom: 16px;
-  box-shadow: var(--shadow); transition: box-shadow .18s ease, transform .18s ease;
+  box-shadow: var(--glow-card); transition: box-shadow .18s ease, transform .18s ease;
 }
+.card:hover { box-shadow: var(--glow-strong); }
 .alert {
   background: color-mix(in srgb, var(--danger) 12%, var(--surface));
   color: var(--danger); border: 1px solid var(--danger);
   padding: 10px 12px; border-radius: 10px;
 }
 .btn-primary {
-  background: var(--brand); color: var(--brand-ink); border: 0;
+  background: var(--brand-grad); color: var(--brand-ink); border: 0;
   border-radius: 12px; padding: 12px 18px; font-weight: 700; min-height: var(--touch);
+  box-shadow: var(--glow); transition: box-shadow .18s ease, transform .18s ease, filter .18s ease;
 }
+.btn-primary:hover { box-shadow: var(--glow-strong); filter: brightness(1.05); }
+.btn-primary:active { transform: translateY(1px); }
 .btn-lg { width: 100%; min-height: 54px; font-size: 1.05rem; }
 
 .source-pill {
@@ -197,10 +209,10 @@ button { font: inherit; cursor: pointer; }
 .login-card {
   background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
   padding: 26px 20px; width: 100%; max-width: 420px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.08);
+  box-shadow: var(--glow-card);
 }
 .login-brand { display: flex; align-items: center; gap: 10px; }
-.login-brand .brand-mark { background: var(--brand); color: var(--brand-ink); width: 34px; height: 34px; }
+.login-brand .brand-mark { background: var(--brand-grad); color: var(--brand-ink); width: 34px; height: 34px; box-shadow: var(--glow); }
 .login-brand h1 { font-size: 1.25rem; margin: 0; }
 .login-sub { color: var(--text-muted); margin: 6px 0 18px; }
 .field { display: block; margin-bottom: 14px; }
