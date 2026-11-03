@@ -1,0 +1,90 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Resident Detail</title>
+<style>
+:root{--g1:#2e8370;--g2:#1f6a58;--ink:#12352c;--muted:#6b8b82;--bg:#eef4f2;--card:#fff;--line:#e4eeea;
+--mint:#dcefe8;--green:#1f8a6d;--danger:#e0493a;--radius:18px;}
+*{box-sizing:border-box;}body{margin:0;background:#cfd8d5;font:16px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif;color:var(--ink);}
+.phone{max-width:420px;margin:0 auto;background:var(--bg);min-height:100vh;position:relative;padding-bottom:72px;}
+.statusbar{background:var(--g1);color:#fff;font-size:.78rem;display:flex;justify-content:space-between;padding:6px 18px 0;}
+.header{background:linear-gradient(160deg,var(--g1),var(--g2));color:#fff;padding:8px 18px 18px;}
+.hrow{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.1rem;}
+.icon{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+.profile{display:flex;align-items:center;gap:14px;margin-top:14px;}
+.avatar{width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;flex:none;}
+.avatar svg{width:34px;height:34px;}
+.profile h1{font-size:1.25rem;margin:0;font-weight:800;}
+.profile .meta{font-size:.82rem;opacity:.88;margin:2px 0 8px;}
+.chips{display:flex;gap:6px;flex-wrap:wrap;}
+.chip-tag{background:rgba(255,255,255,.18);border-radius:999px;padding:4px 11px;font-size:.76rem;display:inline-flex;align-items:center;gap:5px;}
+.body{padding:16px;}
+.card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:0 4px 14px rgba(18,53,44,.06);margin-bottom:14px;}
+.gt-head{display:flex;align-items:center;gap:8px;color:var(--green);font-weight:700;margin-bottom:8px;}
+.gt-main{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;}
+.gt-l .v{font-size:2rem;font-weight:800;line-height:1;}
+.gt-l .v small{font-size:.85rem;font-weight:600;color:var(--muted);}
+.gt-badge{display:inline-flex;align-items:center;gap:4px;background:#fde3df;color:var(--danger);font-weight:700;font-size:.78rem;padding:3px 10px;border-radius:999px;margin-top:6px;}
+.gt-target{font-size:.76rem;color:var(--muted);margin-top:4px;}
+.gt-chart{flex:1;max-width:210px;}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.tile{background:var(--card);border-radius:16px;padding:14px;box-shadow:0 3px 10px rgba(18,53,44,.05);display:flex;align-items:flex-start;gap:10px;position:relative;}
+.tile .ic{width:40px;height:40px;border-radius:12px;background:var(--mint);color:var(--green);display:grid;place-items:center;flex:none;}
+.tile .t1{font-weight:700;}
+.tile .t2{font-size:.76rem;color:var(--muted);}
+.tile .arr{position:absolute;right:12px;top:14px;color:#b9cfc8;}
+.alert-banner{background:#fdeceb;border:1px solid #f4c3bd;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:flex-start;margin-top:14px;}
+.alert-banner .ic{width:34px;height:34px;border-radius:10px;background:#fbd5d0;color:var(--danger);display:grid;place-items:center;flex:none;}
+.alert-banner .t1{color:var(--danger);font-weight:800;}
+.alert-banner .t2{font-size:.82rem;color:#8a4a44;}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:420px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 0 10px;}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:.72rem;text-decoration:none;}
+.nav a.on{color:var(--green);font-weight:700;}
+</style></head><body><div class="phone">
+<div class="statusbar"><span>9:41</span><span>● ▮ ▮</span></div>
+<header class="header">
+<div class="hrow"><svg class="icon" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Resident Detail</div>
+<div class="profile">
+<span class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+<div><h1>Alex Morgan</h1><div class="meta">Room 214 · Male · Age 78</div>
+<div class="chips">
+<span class="chip-tag"><svg class="icon" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10z"/></svg>Stable</span>
+<span class="chip-tag"><svg class="icon" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 3s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9z"/></svg>Diabetes</span>
+<span class="chip-tag"><svg class="icon" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M9 4.5l1.5 4.5M7 11l3-2 4 1 3 4M5 20l4-2"/></svg>Fall Risk</span>
+</div></div></div>
+</header>
+
+<div class="body">
+<div class="card">
+<div class="gt-head"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9z"/></svg>Glucose Trend</div>
+<div class="gt-main">
+<div class="gt-l"><div class="v">218<small> mg/dL</small></div>
+<span class="gt-badge"><svg class="icon" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M12 19V5M5 12l7-7 7 7"/></svg>High</span>
+<div class="gt-target">Target 70 – 180 mg/dL</div></div>
+<div class="gt-chart"><svg viewBox="0 0 210 110" width="100%" fill="none" preserveAspectRatio="none">
+<line x1="0" y1="20" x2="210" y2="20" stroke="#eef2f1"/><line x1="0" y1="55" x2="210" y2="55" stroke="#eef2f1"/><line x1="0" y1="90" x2="210" y2="90" stroke="#eef2f1"/>
+<path d="M4 78 L30 72 L56 76 L82 66 L108 60 L134 52 L160 40 L186 30" stroke="#1f8a6d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="4" cy="78" r="3" fill="#1f8a6d"/><circle cx="56" cy="76" r="3" fill="#1f8a6d"/><circle cx="108" cy="60" r="3" fill="#1f8a6d"/><circle cx="160" cy="40" r="3" fill="#1f8a6d"/><circle cx="186" cy="30" r="4" fill="#e0493a"/>
+<text x="196" y="18" font-size="9" fill="#9bb0a9">300</text><text x="196" y="55" font-size="9" fill="#9bb0a9">200</text><text x="196" y="92" font-size="9" fill="#9bb0a9">100</text>
+<text x="4" y="106" font-size="8" fill="#9bb0a9">12a</text><text x="52" y="106" font-size="8" fill="#9bb0a9">6a</text><text x="100" y="106" font-size="8" fill="#9bb0a9">12p</text><text x="150" y="106" font-size="8" fill="#9bb0a9">6p</text><text x="192" y="106" font-size="8" fill="#9bb0a9">12a</text>
+</svg></div>
+</div></div>
+
+<div class="tiles">
+<div class="tile"><span class="ic"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3s5.5 6 5.5 10a5.5 5.5 0 0 1-11 0C6.5 9 12 3 12 3z"/></svg></span><div><div class="t1">Water</div><div class="t2">Offer fluids</div></div><span class="arr">›</span></div>
+<div class="tile"><span class="ic"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9z"/><path d="M9.5 13.5l5-5"/></svg></span><div><div class="t1">Glucose</div><div class="t2">Check &amp; record</div></div><span class="arr">›</span></div>
+<div class="tile"><span class="ic"><svg class="icon" viewBox="0 0 24 24"><path d="M5 4h11v6a5.5 5.5 0 0 1-11 0V4zM16 6h2a2 2 0 0 1 0 4h-2"/></svg></span><div><div class="t1">Elimination</div><div class="t2">Toileting / brief change</div></div><span class="arr">›</span></div>
+<div class="tile"><span class="ic"><svg class="icon" viewBox="0 0 24 24"><path d="M6 3v6M6 9h10M8 9a2 2 0 0 1 4 0M7 13v1M10 15v1M13 13v1M16 15v1"/></svg></span><div><div class="t1">Bathing</div><div class="t2">Assist with hygiene</div></div><span class="arr">›</span></div>
+<div class="tile"><span class="ic"><svg class="icon" viewBox="0 0 24 24"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 18h18M7 10V8a2 2 0 0 1 2-2h2"/></svg></span><div><div class="t1">Reposition</div><div class="t2">Change position</div></div><span class="arr">›</span></div>
+<div class="tile"><span class="ic"><svg class="icon" viewBox="0 0 24 24"><path d="M12 21c4-4 7-7.5 7-11a7 7 0 1 0-14 0c0 3.5 3 7 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><div><div class="t1">Location</div><div class="t2">View current location</div></div><span class="arr">›</span></div>
+</div>
+
+<div class="alert-banner"><span class="ic"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+<div><div class="t1">Safety Alert</div><div class="t2">Glucose is 218 mg/dL (high). Please follow care plan and notify clinical team if it remains elevated.</div></div>
+<span style="color:var(--danger);align-self:center">›</span></div>
+</div>
+<nav class="nav">
+<a class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0"/></svg>Residents</a>
+<a><svg class="icon" viewBox="0 0 24 24"><path d="M8 4h8v3H8zM6 6h2M16 6h2v14H6V6h2M9 12h6"/></svg>Care Tasks</a>
+<a><svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9zM13.5 21a2 2 0 0 1-3 0"/></svg>Alerts</a>
+<a><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Settings</a>
+</nav>
+</div></body></html>

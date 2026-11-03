@@ -1,0 +1,85 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Care Dashboard — Mobile</title>
+<style>
+:root{--ink:#2b3650;--muted:#8a93a8;--bg:#eef1fb;--card:#fff;--line:#e7ebf5;
+--pink:#f3a9c9;--pinkbg1:#fce4ef;--pinkbg2:#fdf1f7;--blue:#7bace8;--bluebg1:#dcebfb;--bluebg2:#eef5fe;
+--red:#e06b7a;--redbg1:#fde6ea;--redbg2:#fdf1f3;--amber:#e4a94e;--green:#57b98b;--radius:18px;}
+*{box-sizing:border-box;}body{margin:0;background:#c9cedd;font:15px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif;color:var(--ink);}
+.phone{max-width:412px;margin:0 auto;background:var(--bg);min-height:100vh;position:relative;padding-bottom:70px;}
+.statusbar{font-size:.78rem;display:flex;justify-content:space-between;padding:8px 18px 2px;color:#2b3650;}
+.icon{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+.header{background:linear-gradient(135deg,#e7ecfb,#fbe6f0);padding:8px 18px 16px;display:flex;align-items:center;gap:12px;}
+.header .lg{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#f3a9c9,#7bace8);color:#fff;display:grid;place-items:center;flex:none;}
+.header h1{font-size:1.2rem;margin:0;font-weight:800;}.header .s{font-size:.78rem;color:#6b7392;}
+.rchip{margin-left:auto;background:#fff;border-radius:12px;padding:6px 10px;display:flex;align-items:center;gap:7px;box-shadow:0 2px 8px rgba(43,54,80,.07);}
+.rchip .av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#dcebfb,#fce4ef);display:grid;place-items:center;color:#7bace8;}
+.rchip .t{font-size:.7rem;color:var(--muted);}.rchip b{font-size:.8rem;}
+.body{padding:14px;}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.sc{border-radius:var(--radius);padding:14px;position:relative;overflow:hidden;min-height:112px;}
+.sc.pink{background:linear-gradient(160deg,var(--pinkbg1),var(--pinkbg2));}
+.sc.blue{background:linear-gradient(160deg,var(--bluebg1),var(--bluebg2));}
+.sc.red{background:linear-gradient(160deg,var(--redbg1),var(--redbg2));}
+.sc .top{display:flex;align-items:center;gap:8px;}
+.sc .chip{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#fff;}
+.sc.pink .chip{background:var(--pink);}.sc.blue .chip{background:var(--blue);}.sc.red .chip{background:var(--red);}
+.sc .lab{font-weight:700;font-size:.82rem;}.sc .u{font-size:.68rem;color:var(--muted);}
+.sc .v{font-size:1.7rem;font-weight:800;margin-top:6px;display:flex;align-items:baseline;gap:7px;}
+.sc .v .tr{font-size:.72rem;font-weight:700;color:var(--green);}
+.sc .spk{position:absolute;left:0;right:0;bottom:0;height:26px;}
+.card{background:#fff;border-radius:var(--radius);padding:16px;box-shadow:0 3px 12px rgba(43,54,80,.05);margin-bottom:12px;}
+.prog{display:flex;align-items:center;gap:16px;}
+.prog .r{flex:1;}.prog h3{margin:0 0 2px;font-size:.95rem;}.prog .s{font-size:.76rem;color:var(--muted);}
+.prog .pill{display:inline-flex;align-items:center;gap:6px;background:#eef5fe;color:#5b8def;border-radius:999px;padding:5px 11px;font-size:.74rem;font-weight:600;margin-top:8px;}
+.tl-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.tl-head h3{margin:0;font-size:.95rem;}.tl-head .s{font-size:.72rem;color:var(--muted);}
+.tl-head .ic{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#f3a9c9,#7bace8);color:#fff;display:grid;place-items:center;}
+.it{display:flex;align-items:center;gap:11px;padding:9px 0;border-top:1px solid var(--line);}
+.it:first-of-type{border-top:0;}
+.it .d{width:9px;height:9px;border-radius:50%;flex:none;}
+.it .bic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;}
+.it .m{flex:1;min-width:0;}.it .t1{font-weight:700;font-size:.86rem;}.it .t2{font-size:.74rem;color:var(--muted);}
+.it .tm{font-size:.74rem;color:var(--muted);white-space:nowrap;}
+.it .arr{color:#c2cadd;}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:412px;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 0 11px;}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:.72rem;text-decoration:none;}
+.nav a.on{color:#e07aa6;font-weight:700;}
+</style></head><body><div class="phone">
+<div class="statusbar"><span>9:41</span><span>● ▮ ▮</span></div>
+<header class="header"><span class="lg"><svg class="icon" viewBox="0 0 24 24"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10z"/></svg></span>
+<div><h1>Good morning,</h1><div class="s">Here's how things are going today.</div></div>
+<div class="rchip"><span class="av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><div><div class="t">Resident</div><b>Margaret L.</b></div></div></header>
+
+<div class="body">
+<div class="cards">
+<div class="sc pink"><div class="top"><span class="chip"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3s5.5 6 5.5 10a5.5 5.5 0 0 1-11 0C6.5 9 12 3 12 3z"/></svg></span><div><div class="lab">Water Intake</div><div class="u">mL</div></div></div><div class="v">1,200<span class="tr">▲ +12%</span></div><svg class="spk" viewBox="0 0 200 26" preserveAspectRatio="none"><path d="M0 16 Q25 8 50 14 T100 10 T150 16 T200 9" fill="none" stroke="#f3a9c9" stroke-width="2"/></svg></div>
+<div class="sc blue"><div class="top"><span class="chip"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3s5 5.5 5 9a5 5 0 0 1-10 0c0-3.5 5-9 5-9z"/></svg></span><div><div class="lab">Glucose</div><div class="u">mg/dL</div></div></div><div class="v">118<span class="tr">▲ +6%</span></div><svg class="spk" viewBox="0 0 200 26" preserveAspectRatio="none"><path d="M0 12 Q25 18 50 13 T100 16 T150 10 T200 14" fill="none" stroke="#7bace8" stroke-width="2"/></svg></div>
+<div class="sc blue"><div class="top"><span class="chip"><svg class="icon" viewBox="0 0 24 24"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 18h18"/></svg></span><div><div class="lab">Repositioning</div><div class="u">per day</div></div></div><div class="v">6<span class="tr">▲ +33%</span></div><svg class="spk" viewBox="0 0 200 26" preserveAspectRatio="none"><path d="M0 18 Q25 10 50 16 T100 8 T150 15 T200 7" fill="none" stroke="#7bace8" stroke-width="2"/></svg></div>
+<div class="sc red"><div class="top"><span class="chip"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l9 16H3L12 3zM12 10v4M12 17h.01"/></svg></span><div><div class="lab">Alerts</div><div class="u">today</div></div></div><div class="v">2<span class="tr" style="color:#e06b7a">▲ +100%</span></div><svg class="spk" viewBox="0 0 200 26" preserveAspectRatio="none"><path d="M0 16 Q25 18 50 11 T100 17 T150 9 T200 14" fill="none" stroke="#e06b7a" stroke-width="2"/></svg></div>
+</div>
+
+<div class="card"><div class="prog">
+<svg viewBox="0 0 120 72" width="108"><defs><linearGradient id="mg" x1="0" x2="1"><stop offset="0" stop-color="#f3a9c9"/><stop offset="1" stop-color="#7bace8"/></linearGradient></defs>
+<path d="M8 62 A52 52 0 0 1 112 62" fill="none" stroke="#eef1fb" stroke-width="12" stroke-linecap="round"/>
+<path d="M8 62 A52 52 0 0 1 98 32" fill="none" stroke="url(#mg)" stroke-width="12" stroke-linecap="round"/>
+<text x="60" y="54" text-anchor="middle" font-size="22" font-weight="800" fill="#2b3650">78%</text>
+<text x="60" y="68" text-anchor="middle" font-size="9" fill="#8a93a8">Care Completed</text></svg>
+<div class="r"><h3>Daily Care Progress</h3><div class="s">Great progress today! Keep it up.</div>
+<span class="pill"><svg class="icon" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 21s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 5.65-7 10-7 10z"/></svg>4 of 5 key tasks completed</span></div>
+</div></div>
+
+<div class="card">
+<div class="tl-head"><span class="ic"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6l7-3z"/></svg></span><div><h3>Safety Timeline</h3><div class="s">Recent events and observations</div></div></div>
+<div class="it"><span class="d" style="background:#e06b7a"></span><span class="bic" style="background:#fde6ea;color:#e06b7a"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 3l9 16H3L12 3zM12 10v4"/></svg></span><div class="m"><div class="t1">Possible Fall Risk</div><div class="t2">Bed sensor detected movement</div></div><span class="tm">8:42 AM</span><span class="arr">›</span></div>
+<div class="it"><span class="d" style="background:#e4a94e"></span><span class="bic" style="background:#fdf0dc;color:#e4a94e"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M8 3h8M10 3v4M7 7h10v12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7z"/></svg></span><div class="m"><div class="t1">Medication Due</div><div class="t2">Morning dose (Metformin)</div></div><span class="tm">8:15 AM</span><span class="arr">›</span></div>
+<div class="it"><span class="d" style="background:#5b8def"></span><span class="bic" style="background:#dcebfb;color:#5b8def"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M3 12h4l2-4 3 8 2-4h5"/></svg></span><div class="m"><div class="t1">Vitals Check</div><div class="t2">Heart rate within normal range</div></div><span class="tm">6:50 AM</span><span class="arr">›</span></div>
+<div class="it"><span class="d" style="background:#57b98b"></span><span class="bic" style="background:#e3f3ea;color:#57b98b"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 18h18"/></svg></span><div class="m"><div class="t1">Repositioned</div><div class="t2">Turned to left side</div></div><span class="tm">5:32 AM</span><span class="arr">›</span></div>
+</div>
+</div>
+<nav class="nav">
+<a class="on"><svg class="icon" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Home</a>
+<a><svg class="icon" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/></svg>Trends</a>
+<a><svg class="icon" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6l7-3z"/></svg>Safety</a>
+<a><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Settings</a>
+</nav>
+</div></body></html>

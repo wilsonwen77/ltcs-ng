@@ -35,6 +35,7 @@
 | 政府規劃缺口彙整研究 | `D:/life/ltcs-ng/docs/research/GOV-PLANNING-GAP-RESEARCH-20261101.md` | 2026-11-01 四條平行研究：人員六類／四包錢計價／長照3.0＋申報介接／評鑑＋服務類型＋喘息輔具照顧者；含官方來源＋生效日鎖定＋紅線旗標；SPEC-BASELINE v2.4 依據 |
 | 機構地端節點 SPEC | `D:/life/ltcs-ng/docs/SPEC-offline-edge-node.md` | 離線續用+地端 OCR 分流+同步+硬體+資安（2026-10-27，實作路線待 Tamanu 評估） |
 | 地端節點研究記錄 | `D:/life/ltcs-ng/docs/research/OFFLINE-EDGE-NODE-RESEARCH.md` | Tamanu/offline-first/FHIR ETag/硬體/資安研究彙整 |
+| UI 視覺資產總索引 | `D:/life/ltcs-ng/docs/ui-mockups/README.md` | 全部 UI 視覺參考唯一索引：人體模型圖（figures 6 張 3D/解剖/扁平粉藍男女）＋八系統面板參考（references）＋HTML 原型（html 4 份：care-dashboard／resident-detail／粉藍儀表板桌面＋手機）。非實作程式、不被 build 引用；bodyHub 依此實作 |
 
 ## 二、日誌與進度（自動記錄「做了什麼」）
 
@@ -125,6 +126,7 @@
 - 2026-11-01 `MEDICATION-ATTEMPT-IDEMPOTENCY-FRONTEND-20261101`（多 session 序列第 1 段）：前端 `medicationStatement` 新增 UUID v4 attempt key、重試沿用同一 `Idempotency-Key`、成功讀回後清除 pending key；commit `beddb70`。前端定點 24/24、全量 45 files／501 passed、typecheck、production build 通過。後端接線前不得宣稱完整冪等。
 - 2026-11-01 `MEDICATION-ATTEMPT-IDEMPOTENCY-BACKEND-20261101`（多 session 序列第 2 段）：既有 MedicationStatement controller 改為強制 UUID v4 `Idempotency-Key`；attempt identifier、subject＋tenant conditional、同鍵 replay 200、同鍵異內容 409、body FHIR injection 400、readback mismatch 503；變更 `backend/src/medication-statement/medication-statement.controller.ts`、`backend/test/medication-statement-idempotency.spec.ts`、`backend/test/integration.hapi.spec.ts`、`docs/PROGRESS.md`、本登記。RED 9 failed/13 passed → GREEN 28/28；藥品回歸 4 suites／40 passed，typecheck 通過。🟡 真 HAPI `REQUIRE_HAPI` 未設定，40 tests skipped；不得宣稱真實 HAPI 並發/partition 驗收。Claude/其他 AI 接手前置：先讀 `docs/task-packets/ltcs-ng-medication-attempt-frontend-20261101.json` 與 `...backend-20261101.json`，沿用 attempt system/409 契約，不得新增第二路由或恢復舊 active 去重語義。
 - 2026-10-31 `B3-ASSESSMENT-CANONICAL-COMPLETE-20261031`（Lane-G）：Batch3 評估量表 canonical **34/34 完成**（控制中樞 committed-source 複驗通過）。公開 6（iadl 0–8/spmsq 0–10/ad8 0–8/gds15 0–15/eat10 0–40/pain 0–10；只結構性值域、零臨床切點）＋residual 28（display 骨架、題項/計分待官方 MOHW 26·28）。每量表 Questionnaire canonical＋值域 dispatch（`output/assessment-value-domains.json`，後端 assessment-validation 讀此擴充，同 barthel/cms 模型）＋source 標注＋clinicalThresholds=residual-L-level。常駐護欄（GB-B3 selftest）：精確 34-code 集合鎖＋切點硬掃（半/全形、遞迴 free-text）＋全 item display＋que-1 遞迴＋多 mutation。分批 commit：B3-1 9e81d78／B3-2 9bd5efc／B3-3 8290563／B3-4 a477c58／B3-5 ecfd904。殘留：residual 28 待官方表單增量（Wilson 待辦）；臨床判讀門檻 L 級回 Wilson；新 34 Questionnaire 待官方 L2；中文數字詞切點掃＝L4 殘留。交棒後端 assessment-validation 擴充。
+- 2026-11-03 `UI-NAV-FIX-AND-VISUAL-ARCHIVE-20261103`（Wilson 指示「視窗很醜」＋「這些視覺請紀錄」＋「之前有提供人體模型」）：①S 級前端修正頂部導覽列擠壓致中文標籤逐字直疊（只動 `frontend/src/styles.css`：topnav-links 可換行成塊、navlink 不斷字、brand/user 用 CSS order 左右對齊），桌機與 375px 手機實機驗證，commit `03bfaf9`。②UI 視覺資產歸檔：4 份 HTML 原型（care-dashboard／resident-detail／粉藍儀表板桌面＋手機）自 scratchpad 收進 `docs/ui-mockups/html/`；人體模型圖（`figures/` 6 張，早已追蹤）與八系統面板參考（`references/`）一併納入新建視覺總索引 `docs/ui-mockups/README.md`。皆為視覺方向參考、非實作程式、不被 build 引用。影響前端 lane 與接手 AI：設計對齊請讀 `docs/ui-mockups/README.md`；粉藍為主視覺語言、bodyHub 依此實作。無金流／碼表／申報紅線。
 
 ---
 
