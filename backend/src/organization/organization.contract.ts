@@ -21,6 +21,12 @@ export const FACILITY_SERVICE_TYPES = ['home', 'community', 'residential', 'comp
 export type FacilityServiceType = (typeof FACILITY_SERVICE_TYPES)[number];
 export const FACILITY_SERVICE_TYPE_EXTENSION =
   'https://fhir.ltcs-ng.tw/StructureDefinition/ltc-facility-service-type';
+/**
+ * 接 Lane-G `FacilityServiceType` CodeSystem（§1.5a 法定軸）。本白名單 4 碼與該 CodeSystem 概念一致，
+ * 由 organization.spec 的一致性測試防漂移。給付碼對映＝紅線、待官方正本（本模組不碰）。
+ */
+export const FACILITY_SERVICE_TYPE_CODESYSTEM =
+  'https://fhir.ltcs-ng.tw/CodeSystem/FacilityServiceType';
 
 /** POST body（便利欄位；伺服器映射為 FHIR Organization）。 */
 export interface SubmitOrganizationBody {

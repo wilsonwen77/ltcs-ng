@@ -4,6 +4,9 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { FACILITY_SERVICE_TYPES, FACILITY_SERVICE_TYPE_CODESYSTEM } from '../src/organization/organization.contract';
 
 const token = (scope = 'user/Organization.cr') => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
 const body = (overrides: Record<string, unknown> = {}) => ({ name: '示範長照機構', ...overrides });
@@ -96,5 +99,24 @@ describe('Organization（機構）endpoint', () => {
 
   it('deny：列表缺 Organization.r → 403', async () => {
     expect((await list('user/Observation.r')).status).toBe(403);
+  });
+});
+
+/**
+ * 服務類型軸「接 Lane-G FacilityServiceType CodeSystem」一致性（防漂移）：
+ * 後端白名單碼必須與 Lane-G 的 CodeSystem 概念完全一致；Lane-G 改碼而後端未同步即紅燈。
+ */
+describe('FacilityServiceType 接 Lane-G CodeSystem 一致性', () => {
+  const laneG = JSON.parse(
+    readFileSync(join(__dirname, '../../packages/fhir-ig/output/CodeSystem-FacilityServiceType.json'), 'utf8'),
+  ) as { url: string; concept: Array<{ code: string }> };
+
+  it('CodeSystem URL 常數對齊 Lane-G', () => {
+    expect(FACILITY_SERVICE_TYPE_CODESYSTEM).toBe(laneG.url);
+  });
+
+  it('後端白名單碼集合 ≡ Lane-G CodeSystem 概念碼集合', () => {
+    const laneGCodes = laneG.concept.map((c) => c.code).sort();
+    expect([...FACILITY_SERVICE_TYPES].sort()).toEqual(laneGCodes);
   });
 });
