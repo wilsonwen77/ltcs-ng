@@ -306,6 +306,12 @@ export const VENDOR_TERMINOLOGY: { name: string; title: string; concepts: { code
     { code: "care-management", display: "照顧管理人員", definition: "第四款。下屬：照顧管理專員、照顧管理督導。長照管理中心核定/監督＝外部參照(employmentRelation=external-reference)。" },
     { code: "community-integrated-case-management", display: "社區整合型服務中心個案管理人員(A單位個管)", definition: "第五款。A 單位個管，無固定下屬職類。對本機構多為外部協作/轉介；預設 external-reference 可覆寫(視是否自營 A 單位＝產品定位)。" },
     { code: "announced-other", display: "其他經中央公告之人員", definition: "第六款。依中央主管機關公告認定，無固定附件一資格。動態類別：實際公告職類/資格＝pending-official-code，禁寫死、待官方公告正本。" } ] },
+  // Wave2 機構評鑑四大項「結構分類碼」（評鑑自評頁 C2 結構碼）。非紅線、**絕不寫官方配分/題數/合格門檻數字**(滿分/合格基準＝紅線待官方正本)。
+  { name: "FacilityAccreditationDomain", title: "機構評鑑四大項(結構分類)", concepts: [
+    { code: "management-efficiency", display: "經營管理效能", definition: "評鑑四大項之一：機構經營管理與行政效能(組織治理、人力資源、財務制度、品質管理機制)。配分/題數/合格基準＝官方正本。" },
+    { code: "care-quality", display: "專業照護品質", definition: "評鑑四大項之一：專業照護服務品質(照顧計畫、專業服務執行、照護成效與個案管理)。配分/題數/合格基準＝官方正本。" },
+    { code: "safety-environment", display: "安全環境設備", definition: "評鑑四大項之一：安全、環境與設備(消防公安、無障礙、感染控制、設施設備維護)。住宿式/社區式適用、居家式服務類得免。配分/題數/合格基準＝官方正本。" },
+    { code: "client-rights", display: "個案權益保障", definition: "評鑑四大項之一：個案(住民/服務對象)權益保障(知情同意、申訴管道、隱私、自主與尊嚴、權益維護機制)。配分/題數/合格基準＝官方正本。" } ] },
 ];
 
 // ---- Profile specs --------------------------------------------------------------------

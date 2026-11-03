@@ -856,27 +856,44 @@ function run(): number {
     const rcodes = (rs.concept ?? []).map((c: any) => c.code);
     const SIX = ["home", "day-care", "residential", "small-scale-night", "community-station", "outdoor-extension"];
     log(rs.content === "complete" && rs.count === 6 && rcodes.length === 6 && new Set(rcodes).size === 6 && SIX.every((c) => rcodes.includes(c)) && rcodes.every((c: string) => SIX.includes(c)) && rs.concept.every((c: any) => typeof c.definition === "string" && c.definition.length > 0), "RespiteServiceSetting content=complete/精確(5場域+outdoor-extension 旗標、含長度+唯一性真鎖)/每碼含 definition", `count=${rs.count} codes=${rcodes.join(",")}`); }
+  // Wave2 機構評鑑四大項(結構分類)：management-efficiency/care-quality/safety-environment/client-rights。禁配分/題數/合格數字。
+  log(validateCode("FacilityAccreditationDomain", "management-efficiency") === true && validateCode("FacilityAccreditationDomain", "care-quality") === true && validateCode("FacilityAccreditationDomain", "safety-environment") === true && validateCode("FacilityAccreditationDomain", "client-rights") === true && validateCode("FacilityAccreditationDomain", "bogus") === false, "$validate-code FacilityAccreditationDomain ∋ 四大項(含 care-quality) ∌ bogus(結構分類、非配分)");
+  { const ad = readJson(resolve(outDir, "CodeSystem-FacilityAccreditationDomain.json"));
+    const acodes = (ad.concept ?? []).map((c: any) => c.code);
+    const FOUR = ["management-efficiency", "care-quality", "safety-environment", "client-rights"];
+    log(ad.content === "complete" && ad.count === 4 && acodes.length === 4 && new Set(acodes).size === 4 && FOUR.every((c) => acodes.includes(c)) && acodes.every((c: string) => FOUR.includes(c)) && ad.concept.every((c: any) => typeof c.definition === "string" && c.definition.length > 0), "FacilityAccreditationDomain content=complete/精確四大項(含長度+唯一性真鎖)/每碼含 definition", `count=${ad.count} codes=${acodes.join(",")}`); }
   // 紅線硬掃(控制中樞紅線＝禁寫死金額/給付碼；Codex 拒絕揪出 definition 曾含 GA 給付碼→補掃)：
   //  ①金額數字樣式 ②LTC 給付碼 token(BA/BB/BD/CA-CD/DA/GA/AA/E/F 接數字) ③「給付碼 XX」字樣。描述性提及「給付碼」一詞但不帶實際碼＝允許(標待官方)。
   { const amt = /(\d[\d,]*\s*元|NT\$|\$\s*\d|月額|單價|給付額|額度\s*\d|補助\s*\d|部分負擔\s*\d|自付\s*\d|\d\s*[%％])/;
     const payCode = /\b(BA|BB|BD|CA|CB|CC|CD|DA|GA|AA|E|F)\s?\d/;       // 實際給付碼 token，如 GA09/BA02/DA01；容空格變體 GA 09
     const cutoff = /[≥≤≧≦<>＜＞]=?\s*\d/;                               // 資格門檻/切點數字(如 <70、≥65)；喘息對象資格門檻＝紅線
-    // 先 NFKC 正規化(全形→半形：ＧＡ０９→GA09、＄→$、全形數字→ASCII) + toUpperCase(小寫 ga09→GA09)，一步涵蓋全形/大小寫變體(Codex R1/R2 揪漏)。
-    const scan = (s: string) => { const n = (s ?? "").normalize("NFKC").toUpperCase(); return amt.test(n) || payCode.test(n) || cutoff.test(n); };
+    // 評鑑配分/題數/合格門檻數字＝紅線待官方。關鍵詞容內部空白(防「配 分」拆開)、擴關鍵詞(門檻/核定/權重/級分)、距離放寬至 12、兼抓阿拉伯與中文數字(Codex R2 揪繞過)。純描述「配分…＝官方正本」(無數字)不命中。
+    const accKw = "(配\\s*分|題\\s*數|滿\\s*分|及\\s*格|合\\s*格|門\\s*檻|權\\s*重|級\\s*分)"; // 移除「核定」(「核定日期2026」誤判，Codex R2)
+    const accredNum = new RegExp(accKw + "[^。；，\\n]{0,16}\\d");                        // 關鍵詞 + 近距離阿拉伯數字(NFKC 後含全形數字)；有界掃描=已知限制(極長距離黑名單先天漏)
+    const accredCjk = new RegExp(accKw + "[^。；，\\n]{0,16}[零〇一二三四五六七八九十百千兩壹貳參叁肆伍陸柒捌玖拾佰仟萬廿卅]"); // 關鍵詞 + 近距離中文數字(含大寫壹佰/〇/廿卅)
+    // 先 NFKC 正規化(全形→半形：ＧＡ０９→GA09、全形空白→半形、全形數字→ASCII) + toUpperCase(小寫 ga09→GA09)，一步涵蓋全形/大小寫變體(Codex R1/R2 揪漏)。
+    const scan = (s: string) => { const n = (s ?? "").normalize("NFKC").toUpperCase(); return amt.test(n) || payCode.test(n) || cutoff.test(n) || accredNum.test(n) || accredCjk.test(n); };
     const fsc = readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json")).concept;
     const pcc = readJson(resolve(outDir, "CodeSystem-PersonnelCategory.json")).concept;
     const rsc = readJson(resolve(outDir, "CodeSystem-RespiteServiceSetting.json")).concept;
+    const fad = readJson(resolve(outDir, "CodeSystem-FacilityAccreditationDomain.json")).concept;
     const hits: string[] = [];
-    for (const c of [...fsc, ...pcc, ...rsc]) { if (scan(c.definition ?? "") || scan(c.display ?? "")) hits.push(c.code); }
-    log(hits.length === 0, "GB-GOV 紅線硬掃：3 gov CS(服務類型/人員/喘息型態) definition/display 無金額/部分負擔/資格門檻數字且無實際給付碼 token(GA09/BA02…)", hits.length ? `命中:${hits.join(",")}` : "clean");
+    for (const c of [...fsc, ...pcc, ...rsc, ...fad]) { if (scan(c.definition ?? "") || scan(c.display ?? "")) hits.push(c.code); }
+    log(hits.length === 0, "GB-GOV 紅線硬掃：4 gov CS(服務類型/人員/喘息型態/評鑑四大項) definition/display 無金額/部分負擔/資格門檻/評鑑配分數字且無實際給付碼 token(GA09/BA02…)", hits.length ? `命中:${hits.join(",")}` : "clean");
     // mutation：注入金額「月額10020元」與給付碼「GA09」→ 硬掃皆命中(證明為真鎖，非恆真)。
     log(scan("月額10020元") === true && scan("居家喘息 GA09") === true && scan("牽動服務給付類別(待官方)") === false, "GB-GOV mutation: 注入半形金額/給付碼 GA09→命中、純描述「服務給付類別(待官方)」不誤判");
     // mutation：全形變體 ＧＡ０９／月額１００２０元 經 NFKC 正規化後亦命中(防全形繞過)。
     log(scan("居家喘息 ＧＡ０９") === true && scan("月額１００２０元") === true, "GB-GOV mutation: 全形 ＧＡ０９／全形金額 → NFKC 正規化後命中(防全形繞過)");
     // mutation(Codex R1 補繞過缺口)：小寫 ga09／空格 GA 09／部分負擔 20%／資格門檻 <70 皆命中。
     log(scan("居家喘息 ga09") === true && scan("居家喘息 GA 09") === true && scan("部分負擔 20%") === true && scan("資格門檻 <70") === true, "GB-GOV mutation(Codex R1 補): 小寫 ga09/空格 GA 09/部分負擔 20%/資格門檻切點 <70 皆命中(補繞過缺口)");
-    // 陰性對照：政策版本「長照3.0」、純描述「給付碼對映＝紅線待官方」、場域「社區巷弄長照站」不得誤判(證明非恆真命中)。
-    log(scan("長照3.0 起可延伸至安全戶外地點") === false && scan("給付碼對映＝紅線待官方") === false && scan("社區巷弄長照站") === false, "GB-GOV 陰性對照: 政策版本長照3.0/純描述待官方/場域描述 不誤判(非恆真掃描)"); }
+    // mutation(評鑑配分紅線)：滿分100／合格70分／配分 20／題數15 皆命中。
+    log(scan("滿分100") === true && scan("合格70分") === true && scan("配分 20") === true && scan("題數15") === true, "GB-GOV mutation(評鑑): 滿分100/合格70/配分20/題數15 皆命中(禁官方配分題數合格數字)");
+    // mutation(Codex R2 補繞過缺口)：全形空白拆關鍵詞「配　分：１００」、長距離「合格門檻為官方核定數字：70」、中文數字「滿分一百」皆命中。
+    log(scan("配　分：１００") === true && scan("合格門檻為官方核定數字：70") === true && scan("滿分一百分") === true && scan("權重占十五") === true, "GB-GOV mutation(Codex R2 補): 全形空白拆關鍵詞/長距離/中文數字 皆命中(補繞過缺口)");
+    // mutation(Codex R2 再補)：大寫中文數字「滿分壹佰」、異體「配分廿五」、「級分〇」皆命中。
+    log(scan("滿分壹佰") === true && scan("配分廿五") === true && scan("級分〇") === true, "GB-GOV mutation(Codex R2 再補): 大寫中文數字壹佰/廿/〇 皆命中");
+    // 陰性對照：政策版本「長照3.0」、純描述「待官方」、場域、評鑑純描述「配分/題數/合格基準＝官方正本」、含中文「一」但非配分的「四大項之一」、移除核定關鍵詞後「核定日期2026」不得誤判(證明非恆真/非誤判)。
+    log(scan("長照3.0 起可延伸至安全戶外地點") === false && scan("給付碼對映＝紅線待官方") === false && scan("社區巷弄長照站") === false && scan("配分/題數/合格基準＝官方正本") === false && scan("任一未達合格門檻則整機構不合格") === false && scan("評鑑四大項之一：安全環境設備") === false && scan("核定日期2026年") === false, "GB-GOV 陰性對照: 長照3.0/待官方/場域/配分題數合格基準＝官方正本/四大項之一/核定日期2026(非配分) 不誤判(非恆真掃描)"); }
   // ServiceType→FacilityServiceType 完整對映(控制中樞裁定 A)：4 對映、target.code 真存在於 FacilityServiceType、institutional→residential/mixed→comprehensive。
   { const cm = readJson(resolve(outDir, "conceptmaps", "ConceptMap-ServiceTypeToFacilityServiceType.json"));
     const fcodes = new Set((readJson(resolve(outDir, "CodeSystem-FacilityServiceType.json")).concept ?? []).map((c: any) => c.code));
