@@ -1,6 +1,6 @@
 # 🔆 長照 ltcs-ng — 即時工作狀態板
 
-> **最後更新：2026-11-04 13:46 台北** ｜ 維護：控制中樞（主控）
+> **最後更新：2026-11-05 23:08 台北** ｜ 維護：控制中樞（主控）
 > 手機可開。這是六條 AI lane 的即時工作板；詳細進度見 `docs/PROGRESS.md`；文件索引見 `docs/DOC-REGISTRY.md`。
 > 控制中樞每次狀態變化（派工／完成／暫停）都會刷新本檔的時間戳與下表。
 
@@ -17,7 +17,7 @@
 | **G FHIR-IG** | B3 評估量表 canonical 34/34 完成；**工作樹 147 檔 date-only churn 已根治**（Wilson 授權，`igDate()` 決定性化 commit `53a67c5`、檔案已復原） | 💤 idle 待命（工作樹乾淨） |
 | **R 可靠性** | 整條收束；durable scheduler/outbox（Codex C-02）待部署階段 | 💤 待命（live 待部署階段） |
 
-**一句話**：四包錢計價（A 接線＋B 試算頁/bodyHub）、規範即時查詢、粉藍主題 A 都已交付並驗收；今日完成規格↔進度定期審查，修補了過期狀態板、工作樹 82MB 二進位污染與廣播缺口。金額/碼表/配分紅線維持待官方正本＋Wilson。
+**一句話**：四包錢計價（A 接線＋B 試算頁/bodyHub）、規範即時查詢、粉藍主題 A 都已交付並驗收；11/05 依「依序做」收 C-01 地基——複驗確認逐物件授權早已到位，補掉申報台帳去重的跨病人 IDOR＋領域端點 leaky 攻防，異質審查 PASS（905 測試綠）。C-01 僅剩生產級 IdP（RS256）待你定。金額/碼表/配分紅線維持待官方正本＋Wilson。
 
 > 📦 **版本控制**：2026-10-27 建立 git 基線。密鑰 `infra/secrets/bff.env` 已排除未入版。2026-11-04 審核修補：OCR 模型 `*.traineddata`（82MB）已加 `.gitignore` 擋入版；Lane-G 的 147 檔 SD delta（純 date 戳 churn）Wilson 授權接管，已根治根因（`igDate()` 決定性化 `53a67c5`）並復原檔案，**工作樹已全乾淨**。OCR 語言模型改「包進映像/安裝包、客戶端解壓即用不下載」（`fab8452`：Dockerfile 烘入＋建置守門＋`prepare:models`＋sha256 驗證）。
 
@@ -31,7 +31,9 @@
 - 🔴 **依賴升級債**：backend production audit 尚有 5 high（Nest/Express/body-parser/multer/path-to-regexp 鏈；完整修復要求 Nest major migration）；frontend Router 6.30.6 high 清零，仍有 2 moderate 要到 Router 7；OCR 已升 BullMQ/ioredis，production audit 0。其餘不得在未做相容性回歸下強制升級。
 - 🔴 **四包錢所有金額/碼表/部分負擔/官方評鑑配分＝紅線**，須官方附表正本＋Wilson 終覆核（研究已佔位、禁寫死；官方值已異質審零不符但上線前仍須人工覆核）。
 - 🔴 Batch7-8 申報/薪資（金流紅線）、政府支審 API 現行版次、Tier2 醫師簽章（醫事卡）＝待官方與 Wilson。
-- 🟠 **規格未凍結 + Codex 兩 Critical（C-01 伺服器逐物件授權、C-02 durable scheduler/outbox）未閉**＝垂直模組疊在地基之上，需安排收束。
+- 🟢 ~~C-01 伺服器逐物件授權~~：2026-11-05 複驗，C-01 逐物件授權早已實作且 Codex 多輪審過；本輪補掉唯一殘留漏洞（申報台帳去重命中回傳未綁 patient-scope → 跨病人 IDOR，`d3729d8`）＋領域端點 leaky 攻防（`bcb2d46`），異質審查 PASS。殘留：其餘領域端點 leaky 覆蓋、update/remove 真 HAPI 回歸（HAPI 未起時 skip）。
+- 🔴 **C-01 生產級 token 驗證待你定 IdP**：目前 RS256/JWKS 未實作，後端對非本機環境 boot 直接擋（fail-closed，不是可繞過）；上線前須你指定正式身分提供者（IdP）才能接。
+- 🟠 **規格未凍結 + Codex Critical C-02（durable scheduler/outbox）未閉**＝可靠性骨幹待部署階段收束；C-01 地基已收（見上）。
 - ✅ ~~Lane-G 工作樹 147 檔 SD delta~~：2026-11-04 Wilson 授權接管，根因（`igDate()` 牆鐘）已修、檔案復原、工作樹乾淨。（殘留：產生器輸出 LF 與 repo CRLF 偶有換行噪音，git diff 歸零、benign；要永久靜音可加 `.gitattributes`。）
 
 ## 圖例
