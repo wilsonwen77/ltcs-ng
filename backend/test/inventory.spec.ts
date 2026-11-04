@@ -166,4 +166,98 @@ describe('Inventory（倉儲庫存品項）endpoint', () => {
     expect(r.status).toBe(403);
     expect(JSON.stringify(r.body)).toContain('CROSS-TENANT');
   });
+
+  // ---- 庫存進出異動（append-only 流水帳；落版門檻「庫存異動」）----
+  const createItem = async (qty = 120, idemKey = 'inv-mv-item'): Promise<string> => {
+    const r = await submit(body({ quantity: qty }), idemKey);
+    return r.body.resource.id as string;
+  };
+  const move = (itemId: string, payload: Record<string, unknown>, idemKey: string, scope = 'user/Basic.cr') =>
+    request(app.getHttpServer())
+      .post(`/inventory-items/${itemId}/movements`)
+      .set({ Authorization: `Bearer ${token(scope)}`, 'Idempotency-Key': idemKey })
+      .send(payload);
+  const listMoves = (itemId: string) =>
+    request(app.getHttpServer()).get(`/inventory-items/${itemId}/movements`)
+      .set({ Authorization: `Bearer ${token('user/Basic.r')}` });
+
+  it('庫存異動：out/in/adjust 改變餘額；GET 回流水帳＋目前庫存', async () => {
+    await boot(false);
+    const id = await createItem(120);
+    expect((await move(id, { type: 'out', quantity: 20 }, 'mv-out')).body.balanceAfter).toBe(100);
+    expect((await move(id, { type: 'in', quantity: 30 }, 'mv-in')).body.balanceAfter).toBe(130);
+    expect((await move(id, { type: 'adjust', delta: -5 }, 'mv-adj')).body.balanceAfter).toBe(125);
+    const list = await listMoves(id);
+    expect(list.status).toBe(200);
+    expect(list.body.base).toBe(120);
+    expect(list.body.balance).toBe(125);
+    expect(list.body.total).toBe(3);
+  });
+
+  it('庫存異動防呆：扣超過現有 → 409 INSUFFICIENT-STOCK（不落帳）', async () => {
+    await boot(false);
+    const id = await createItem(10);
+    const over = await move(id, { type: 'out', quantity: 11 }, 'mv-over');
+    expect(over.status).toBe(409);
+    expect(JSON.stringify(over.body)).toContain('INSUFFICIENT-STOCK');
+    const list = await listMoves(id);
+    expect(list.body.balance).toBe(10);
+    expect(list.body.total).toBe(0);
+  });
+
+  it('庫存異動冪等：同 Idempotency-Key 重放只扣一次', async () => {
+    await boot(false);
+    const id = await createItem(100);
+    expect((await move(id, { type: 'out', quantity: 40 }, 'mv-dup')).body.balanceAfter).toBe(60);
+    const replay = await move(id, { type: 'out', quantity: 40 }, 'mv-dup');
+    expect(replay.status).toBe(200);
+    expect(replay.body.created).toBe(false);
+    const list = await listMoves(id);
+    expect(list.body.balance).toBe(60);
+    expect(list.body.total).toBe(1);
+  });
+
+  it('庫存異動冪等衝突：同 key 不同內容 → 409 IDEMPOTENCY-CONFLICT', async () => {
+    await boot(false);
+    const id = await createItem(100);
+    await move(id, { type: 'out', quantity: 40 }, 'mv-cf');
+    const conflict = await move(id, { type: 'out', quantity: 10 }, 'mv-cf');
+    expect(conflict.status).toBe(409);
+    expect(JSON.stringify(conflict.body)).toContain('IDEMPOTENCY-CONFLICT');
+  });
+
+  it('庫存異動硬擋：型別外/量非正整數/adjust delta=0 → 400；不存在品項 → 400 NOT-FOUND', async () => {
+    await boot(false);
+    const id = await createItem(50);
+    expect((await move(id, { type: 'teleport', quantity: 1 }, 'mv-bt')).status).toBe(400);
+    expect((await move(id, { type: 'out', quantity: 0 }, 'mv-bq')).status).toBe(400);
+    expect((await move(id, { type: 'out', quantity: 1.5 }, 'mv-bf')).status).toBe(400);
+    expect((await move(id, { type: 'adjust', delta: 0 }, 'mv-ba')).status).toBe(400);
+    const notFound = await move('nonexistent-item', { type: 'in', quantity: 5 }, 'mv-nf');
+    expect(notFound.status).toBe(400);
+    expect(JSON.stringify(notFound.body)).toContain('NOT-FOUND');
+  });
+
+  it('庫存異動 deny：patient 層 → 403；缺 Basic.c → 403', async () => {
+    await boot(false);
+    const id = await createItem(50);
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Basic.cr' } });
+    const pt = await request(app.getHttpServer()).post(`/inventory-items/${id}/movements`)
+      .set({ Authorization: `Bearer ${patientToken}`, 'Idempotency-Key': 'mv-pt' }).send({ type: 'in', quantity: 1 });
+    expect(pt.status).toBe(403);
+    expect((await move(id, { type: 'in', quantity: 1 }, 'mv-noc', 'user/Basic.r')).status).toBe(403);
+  });
+
+  it('庫存異動租戶隔離：A 對 B 租戶品項記異動 → 403 CROSS-TENANT（逐物件授權擋）', async () => {
+    const bInv: FhirResource = {
+      resourceType: 'Basic', id: 'inv-b1',
+      meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_B }], versionId: '1' },
+      code: { coding: [{ system: INVENTORY_CODE_SYSTEM, code: 'inventory-item' }] },
+      extension: [{ url: INVENTORY_EXT.quantity, valueInteger: 50 }],
+    } as FhirResource;
+    await boot(false, [...SEED, bInv]);
+    const r = await move('inv-b1', { type: 'out', quantity: 1 }, 'mv-xt');
+    expect(r.status).toBe(403); // 讀回 B 品項 → enforce 擋跨租戶
+    expect(JSON.stringify(r.body)).toContain('CROSS-TENANT');
+  });
 });

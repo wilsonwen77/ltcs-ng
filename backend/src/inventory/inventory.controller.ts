@@ -6,6 +6,7 @@ import {
   Get,
   Headers,
   Inject,
+  Param,
   Post,
   Req,
   Res,
@@ -31,8 +32,17 @@ import {
   INVENTORY_REQUEST_FP_SYSTEM,
   INVENTORY_QTY_MAX,
   INVENTORY_UNIT_MAX,
+  INVENTORY_MOVEMENT_CODE,
+  INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM,
+  INVENTORY_MOVEMENT_REQUEST_FP_SYSTEM,
+  INVENTORY_MOVEMENT_TYPES,
+  INVENTORY_MOVEMENT_EXT,
+  INVENTORY_MOVEMENT_QTY_MAX,
+  INVENTORY_MOVEMENT_REASON_MAX,
   InventoryCategory,
+  InventoryMovementType,
   SubmitInventoryBody,
+  SubmitInventoryMovementBody,
 } from './inventory.contract';
 
 /**
@@ -147,6 +157,193 @@ export class InventoryController {
     }
     res.status(200);
     return { total: entries.length, entries };
+  }
+
+  /**
+   * 記一筆庫存進出異動（append-only；落版門檻「庫存異動」）。
+   * delta：in→+quantity、out→−quantity、adjust→帶號 delta（非 0）。
+   * 防呆：結果庫存不得為負（out/adjust 扣超過現有 → 409 庫存不足）。
+   * 冪等：同 Idempotency-Key 重放只記一筆、不重複扣（命中既有→跳過負庫存檢查）。
+   */
+  @Post(':id/movements')
+  async createMovement(
+    @Req() req: Request,
+    @Param('id') itemIdRaw: string,
+    @Headers('idempotency-key') idemHeader: string | undefined,
+    @Body() body: SubmitInventoryMovementBody | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const ctx = this.ctx(req);
+    this.rejectPatientScope(ctx);
+    this.requireScope(ctx, 'Basic', 'r');
+    this.requireScope(ctx, 'Basic', 'c');
+
+    const itemId = this.resourceId(itemIdRaw);
+    const idempotencyKey = this.idempotencyKey(idemHeader);
+    const type = this.movementType(body?.type);
+    const delta = this.movementDelta(type, body?.quantity, body?.delta);
+    const reason = this.optionalText(body?.reason, 'reason', INVENTORY_MOVEMENT_REASON_MAX);
+    const requestFp = createHash('sha256').update(JSON.stringify([itemId, type, delta, reason])).digest('hex');
+
+    // 讀品項（必存在、本租戶、確為庫存品項）＋既有異動彙總。
+    const { base, movements } = await this.loadItemAndMovements(ctx, itemId);
+    const sumOf = (ms: FhirResource[]): number => ms.reduce((s, m) => s + (this.extInt(m, INVENTORY_MOVEMENT_EXT.delta) ?? 0), 0);
+
+    // 冪等：同鍵既有異動 → 直接回（不重複扣）；同鍵不同內容 → 409。
+    const replay = movements.find((m) => this.identifierValue(m, INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM) === idempotencyKey);
+    if (replay) {
+      if (this.identifierValue(replay, INVENTORY_MOVEMENT_REQUEST_FP_SYSTEM) !== requestFp) {
+        throw new ConflictException({ code: 'LTCS-INV-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但異動內容不同' });
+      }
+      res.status(200);
+      return { created: false, movement: replay, balanceAfter: base + sumOf(movements) };
+    }
+
+    // 負庫存防呆：結果不得 < 0（out/adjust 扣超過現有）。
+    const balanceBefore = base + sumOf(movements);
+    const balanceAfter = balanceBefore + delta;
+    if (balanceAfter < 0) {
+      throw new ConflictException({
+        code: 'LTCS-INV-409-INSUFFICIENT-STOCK',
+        message: `庫存不足：現有 ${balanceBefore}，本次異動 ${delta}，結果將為負`,
+      });
+    }
+
+    const resource = {
+      resourceType: 'Basic',
+      identifier: [
+        { system: INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM, value: idempotencyKey },
+        { system: INVENTORY_MOVEMENT_REQUEST_FP_SYSTEM, value: requestFp },
+      ],
+      code: { coding: [{ system: INVENTORY_CODE_SYSTEM, code: INVENTORY_MOVEMENT_CODE }], text: '庫存異動' },
+      created: new Date().toISOString().slice(0, 10),
+      extension: [
+        { url: INVENTORY_MOVEMENT_EXT.item, valueString: itemId },
+        { url: INVENTORY_MOVEMENT_EXT.type, valueCode: type },
+        { url: INVENTORY_MOVEMENT_EXT.delta, valueInteger: delta },
+        ...(reason ? [{ url: INVENTORY_MOVEMENT_EXT.reason, valueString: reason }] : []),
+      ],
+    } as FhirResource;
+    const prepared = this.writePipeline.prepare(ctx, resource);
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const ifNoneExist =
+      `identifier=${INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM}|${encodeURIComponent(idempotencyKey)}`
+      + `&${sec.key}=${sec.value}`;
+    const { resource: landed, created } = await this.fhir.conditionalCreate(ctx.tenant, 'Basic', prepared, ifNoneExist);
+
+    const landedId = typeof landed.id === 'string' ? landed.id.trim() : '';
+    if (!/^[A-Za-z0-9\-.]{1,64}$/.test(landedId) || landedId === '.' || landedId === '..') {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory movement 寫入結果缺少可驗證的識別碼');
+    }
+    const readback = await this.fhir.read(ctx.tenant, 'Basic', landedId);
+    const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
+    if (this.identifierValue(authorized, INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM) !== idempotencyKey || !this.isMovement(authorized)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory movement identity mismatch');
+    }
+    res.status(created ? 201 : 200);
+    // created:false 為罕見併發（他人同鍵先落地）；回 balanceBefore 保守（本次未再套用）。
+    return { created, movement: authorized, balanceAfter: created ? balanceAfter : balanceBefore };
+  }
+
+  /** 列某品項的庫存進出異動＋目前庫存（唯讀；append-only 流水帳）。 */
+  @Get(':id/movements')
+  async listMovements(
+    @Req() req: Request,
+    @Param('id') itemIdRaw: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ itemId: string; base: number; balance: number; total: number; movements: FhirResource[] }> {
+    const ctx = this.ctx(req);
+    this.rejectPatientScope(ctx);
+    this.requireScope(ctx, 'Basic', 'r');
+    const itemId = this.resourceId(itemIdRaw);
+    const { base, movements } = await this.loadItemAndMovements(ctx, itemId);
+    const sum = movements.reduce((s, m) => s + (this.extInt(m, INVENTORY_MOVEMENT_EXT.delta) ?? 0), 0);
+    res.status(200);
+    return { itemId, base, balance: base + sum, total: movements.length, movements };
+  }
+
+  /** 讀品項（必存在、本租戶、確為庫存品項）＋其所有異動（本租戶、依 item 過濾）。 */
+  private async loadItemAndMovements(
+    ctx: SmartContext,
+    itemId: string,
+  ): Promise<{ base: number; item: FhirResource; movements: FhirResource[] }> {
+    const item = await this.fhir.read(ctx.tenant, 'Basic', itemId);
+    const authItem = this.tenantAuthz.enforce(item, ctx.tenant);
+    if (authItem.resourceType !== 'Basic' || authItem.id !== itemId || !this.isInventory(authItem)) {
+      throw new BadRequestException({ code: 'LTCS-INV-404-ITEM-NOT-FOUND', message: '庫存品項不存在' });
+    }
+    const base = this.extInt(authItem, INVENTORY_EXT.quantity) ?? 0;
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const bundle = await this.fhir.searchAll(ctx.tenant, 'Basic', { [sec.key]: sec.value, _sort: '-_lastUpdated' });
+    const authBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    const movements: FhirResource[] = [];
+    for (const entry of this.entriesOf(authBundle)) {
+      const r = entry.resource as FhirResource | undefined;
+      if (!r || r.resourceType !== 'Basic' || !this.isMovement(r)) continue;
+      if (this.extStr(r, INVENTORY_MOVEMENT_EXT.item) !== itemId) continue;
+      movements.push(r);
+    }
+    return { base, item: authItem, movements };
+  }
+
+  private isMovement(resource: FhirResource): boolean {
+    const codings = (resource as { code?: { coding?: Array<{ system?: unknown; code?: unknown }> } }).code?.coding;
+    return Array.isArray(codings) && codings.some((c) => c.system === INVENTORY_CODE_SYSTEM && c.code === INVENTORY_MOVEMENT_CODE);
+  }
+
+  private resourceId(value: unknown): string {
+    const id = typeof value === 'string' ? value.trim() : '';
+    if (!/^[A-Za-z0-9\-.]{1,64}$/.test(id) || id === '.' || id === '..') throw new BadRequestException('invalid item id');
+    return id;
+  }
+
+  private movementType(value: unknown): InventoryMovementType {
+    if (typeof value !== 'string' || !INVENTORY_MOVEMENT_TYPES.includes(value as InventoryMovementType)) {
+      throw new BadRequestException('invalid type (異動類型白名單外：in/out/adjust)');
+    }
+    return value as InventoryMovementType;
+  }
+
+  /** 由 type＋quantity/delta 算有號 delta：in→+q、out→−q、adjust→帶號 delta（非 0）。 */
+  private movementDelta(type: InventoryMovementType, quantityRaw: unknown, deltaRaw: unknown): number {
+    if (type === 'adjust') {
+      if (typeof deltaRaw !== 'number' || !Number.isInteger(deltaRaw) || deltaRaw === 0 || Math.abs(deltaRaw) > INVENTORY_MOVEMENT_QTY_MAX) {
+        throw new BadRequestException(`invalid delta (adjust 須為非 0 整數，絕對值 ≤ ${INVENTORY_MOVEMENT_QTY_MAX})`);
+      }
+      return deltaRaw;
+    }
+    if (typeof quantityRaw !== 'number' || !Number.isInteger(quantityRaw) || quantityRaw < 1 || quantityRaw > INVENTORY_MOVEMENT_QTY_MAX) {
+      throw new BadRequestException(`invalid quantity (整數 1–${INVENTORY_MOVEMENT_QTY_MAX})`);
+    }
+    return type === 'in' ? quantityRaw : -quantityRaw;
+  }
+
+  private optionalText(value: unknown, label: string, max: number): string | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (typeof value !== 'string') throw new BadRequestException(`invalid ${label}`);
+    const t = value.trim();
+    if (t === '') return null;
+    if (t.length > max) throw new BadRequestException(`${label} too long`);
+    return t;
+  }
+
+  private extInt(resource: FhirResource, url: string): number | undefined {
+    const exts = (resource as { extension?: Array<{ url?: unknown; valueInteger?: unknown }> }).extension ?? [];
+    const hit = exts.find((e) => e.url === url && typeof e.valueInteger === 'number');
+    return hit && typeof hit.valueInteger === 'number' ? hit.valueInteger : undefined;
+  }
+
+  private extStr(resource: FhirResource, url: string): string | undefined {
+    const exts = (resource as { extension?: Array<{ url?: unknown; valueString?: unknown; valueCode?: unknown }> }).extension ?? [];
+    const hit = exts.find((e) => e.url === url && (typeof e.valueString === 'string' || typeof e.valueCode === 'string'));
+    if (!hit) return undefined;
+    return (typeof hit.valueString === 'string' ? hit.valueString : (hit.valueCode as string));
+  }
+
+  private identifierValue(resource: FhirResource, system: string): string | undefined {
+    const ids = (resource as { identifier?: Array<{ system?: unknown; value?: unknown }> }).identifier ?? [];
+    const hit = ids.find((i) => i.system === system && typeof i.value === 'string');
+    return hit && typeof hit.value === 'string' ? hit.value : undefined;
   }
 
   private isInventory(resource: FhirResource): boolean {

@@ -45,6 +45,46 @@ export const INVENTORY_QTY_MAX = 1_000_000;
 export const INVENTORY_NAME_MAX = 120;
 export const INVENTORY_UNIT_MAX = 32;
 
+// ---- 庫存進出異動（append-only 流水帳；落版門檻「庫存異動」）----
+// 設計：每筆進/出各記一筆 Basic（不直接改品項數量），現有庫存＝品項底數 quantity + Σ(異動 delta)。
+// 可稽核、不覆蓋、避免遺失歷史；機構層、無金流紅線。
+export const INVENTORY_MOVEMENT_CODE = 'inventory-movement';
+export const INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM =
+  'https://ltcs-ng.tw/fhir/inventory-movement-idempotency';
+export const INVENTORY_MOVEMENT_REQUEST_FP_SYSTEM =
+  'https://ltcs-ng.tw/fhir/inventory-movement-request-fingerprint';
+
+/** 異動類型白名單。in=進貨/補充、out=領用/消耗、adjust=盤點調整（delta 可正可負）。 */
+export const INVENTORY_MOVEMENT_TYPES = ['in', 'out', 'adjust'] as const;
+export type InventoryMovementType = (typeof INVENTORY_MOVEMENT_TYPES)[number];
+
+/** 異動欄位 extension（Basic 無原生值欄位）。 */
+export const INVENTORY_MOVEMENT_EXT = {
+  item: 'https://ltcs-ng.tw/fhir/StructureDefinition/inventory-movement-item',
+  type: 'https://ltcs-ng.tw/fhir/StructureDefinition/inventory-movement-type',
+  delta: 'https://ltcs-ng.tw/fhir/StructureDefinition/inventory-movement-delta',
+  reason: 'https://ltcs-ng.tw/fhir/StructureDefinition/inventory-movement-reason',
+} as const;
+
+/** 單筆異動量上限（絕對值；整數、防誤填）。 */
+export const INVENTORY_MOVEMENT_QTY_MAX = 1_000_000;
+export const INVENTORY_MOVEMENT_REASON_MAX = 200;
+
+/** POST /inventory-items/:id/movements body。 */
+export interface SubmitInventoryMovementBody {
+  /** 異動類型：in/out/adjust（硬擋）。 */
+  type?: unknown;
+  /**
+   * 異動量：正整數 1–上限（in/out 用），代表「進多少/出多少」；伺服器依 type 換算 delta
+   * （in→+quantity、out→−quantity）。adjust 則改用 delta 欄位（可正可負）。
+   */
+  quantity?: unknown;
+  /** 盤點調整用的有號增減（adjust 時必填，可正可負、非 0）。in/out 時忽略。 */
+  delta?: unknown;
+  /** 原因備註（選填；經去識別）。 */
+  reason?: unknown;
+}
+
 /** POST body（便利欄位；伺服器映射為 FHIR Basic）。 */
 export interface SubmitInventoryBody {
   /** 品名（必填；經去識別）。 */
