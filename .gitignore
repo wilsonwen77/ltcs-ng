@@ -14,3 +14,7 @@ pgdata/
 packages/fhir-ig/output/
 .idea/
 .vscode/
+# OCR 模型二進位（tesseract traineddata，數十 MB，不進版控；2026-11-04 審核發現 82MB 誤掛工作樹）
+*.traineddata
+# OCR 執行期狀態檔（非原始碼、執行期產物）
+backend/data/pharmacist-ocr-status.ndjson

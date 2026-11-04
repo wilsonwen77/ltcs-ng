@@ -4,7 +4,7 @@
 > 🔒 **規格表鎖定位置**：`D:\life\ltcs-ng\SPEC-BASELINE.md`
 > 📇 **文件唯一索引**：`D:\life\ltcs-ng\docs\DOC-REGISTRY.md`（規格書/日誌/狀態/工作法的正式路徑都在此；新增同類文件前先查，防版本紊亂）
 > 📌 **紀律：每一輪結束前更新本檔**（Wilson 2026-10-22 指示）；維護：Claude
-> 最後更新：2026-11-01 20:47 台北 ｜ 北極星：好用便利真實服務
+> 最後更新：2026-11-04 13:46 台北 ｜ 北極星：好用便利真實服務
 > 依據：`SPEC-BASELINE.md`、各 `docs/*`、`D:\life\LTCS-inventory\*`
 
 - 2026-11-01（循環施工 H / BB4-3）🟢 **Batch4 CarePlan/CareTeam 真 HAPI 隔離整合完成一輪**：使用隔離 `ltcsng-isohapi`（HAPI 18120、Keycloak 18121、預建 tenant-A/B partition）執行 `REQUIRE_HAPI=1` 且啟用 BFF 出站認證的 `integration.hapi.spec.ts -t "Batch4 照護計畫"`；BB4-3 CarePlan 綁 Patient 建/讀＋跨租戶不可見、CareTeam 綁 Patient/contained Practitioner 建/讀＋人員姓名去敏均通過（2 passed、38 skipped）。本輪僅驗證既有端點，不宣稱其餘 HAPI matrix 或 `/careplan/case` 完成；隔離 stack 非正式環境。
@@ -16,6 +16,7 @@
 - **規格錨點**：`SPEC-BASELINE.md`＋`PROJECT-NORTHSTAR.md`＋`docs/MODULE-MATRIX.md`，於兩個審查閘確認多做、少做或做歪並列為 Major。
 
 ## 更新日誌（每輪一行）
+- 13:46 (11/4) 🟢 **定期審查＋記錄修補（Wilson「定期審查」→「修補不足與錯誤」）**：🔍 規格↔進度交叉比對（SPEC-BASELINE v2.4/v2.5、北極星、STATUS、FUNCTIONAL-DOMAIN-ROADMAP、MODULE-MATRIX、git log/status）。**一致**：紅線紀律（金額/碼表/配分全標 🔴 待官方、只做骨架不捏造）、commit 真實性（11/3-11/4 系列全存在、無幽靈）、模組完成度對齊路線圖。**修補**：①`STATUS.md` 過期 3 天（停 11/01）→刷新至 11/4 現況；②`PROGRESS.md` 檔頭時間戳停 11/01→同步；③工作樹掛 82MB OCR 二進位（`*.traineddata`）＋執行期 ndjson→加 `.gitignore` 擋入版；④廣播 Lane-G 147 檔 SD delta（疑重生成 date 戳）待該 writer commit-or-revert（控制中樞**不代提交**）。🔴 殘留（非本輪修補、記錄在案）：規格未凍結＋Codex C-01 逐物件授權/C-02 durable scheduler 兩 Critical 未閉、第一波五模組 deployment closure 未閉合、官方值上線前人工覆核。commit 僅動 docs/治理檔。
 - 17:12 (11/4) 🟢 **粉藍主題精準套用 A（Wilson「套主題」→選 A）**：M 級施工，`frontend/src/styles.css` :root 加粉藍色票（--pink/--blue/-strong/-bg）＋性別語意（--female 粉／--male 藍）＋粉→藍招牌漸層 --grad-pb；品牌標記（頂欄/登入）套粉→藍漸層、白字按鈕維持藍守 WCAG AA；統計卡寫死色碼改色票；個案卡新增「女粉男藍」左緣標色（`.case-card[data-sex]`，PatientListPage 帶 `data-sex`）。case-nav.test 補性別斷言（QF-07）。驗證：typecheck 淨＋60 檔 572 測試全綠＋vite build 成功＋四情境實機（登入/清單/儀表板/深色+手機375px）。commit `4b00051`，只動 3 檔、未掃入他人 fhir-ig 未提交變更。🔴 僅顏色/漸層/性別標色，不動版面、不碰後端/金流/schema。保留 Wilson 10/30 藍導覽列決定。
 - 10:52 (11/3) 🟢 **導覽列修醜＋UI 視覺歸檔（Wilson「視窗很醜」「這些視覺請紀錄」「之前有提供人體模型」）**：①S 級修 `frontend/src/styles.css`——頂部導覽列 18 項擠一排致中文標籤逐字直疊，改可換行成塊＋navlink 不斷字＋brand/user CSS order 左右對齊；桌機+375px 手機實機驗證，commit `03bfaf9`。②視覺歸檔：4 份 HTML 原型自 scratchpad 收進 `docs/ui-mockups/html/`，與早已追蹤的人體模型圖（figures 6 張粉藍男女 3D/解剖/扁平）＋八系統面板參考（references）一併納入新建視覺總索引 `docs/ui-mockups/README.md`，並登錄 DOC-REGISTRY＋廣播。皆視覺參考非程式、不被 build 引用。🔴 無金流/碼表/申報紅線。
 - 10:10 (11/3) 🟢 **B 驗收＝四包錢計價端到端可用＋bodyHub（Wilson ABC 之 B）**：w2-frontend 交 ①四包錢計價試算頁（35f0d46，fee-estimate，接 POST /billing/estimate）②bodyHub 健康中樞頁（457ef52，住民健康總覽八大系統面板）。**控制中樞複驗**：兩筆只動 frontend、試算頁「10020」只在測試斷言（驗算法對官方額度、copay 10020×0.16=1603）非硬嵌、mock-first、**親跑 fee-estimate+body-hub 15 測綠**。**結論：四包錢計價端到端可用**＝機構端選 CMS等級+戶別+服務碼×次數→前端顯示後端用官方值算的金額/自付/剩餘額度。ABC 進度：A計價接線✅、B(試算頁+bodyHub)✅、C紅線＝評鑑結構核心已解/OCR題數誠實止損、供應者資格/薪資/醫事卡待 Wilson。🔴 試算非正式申報、不送件。
