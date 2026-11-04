@@ -14,12 +14,12 @@
 | **p0b 後端** | 四包錢計價引擎/碼表 66＋charge-estimate 端點已交付；真 HAPI／用藥史接線殘留 | 💤 待命（session failed，工作保存） |
 | **F 前端** | 計價試算頁＋bodyHub＋規範查詢頁＋粉藍主題 A 已交付；個案寫讀真接線殘留 | 💤 待命（session failed，工作保存） |
 | **Lane-I 基礎設施** | B1＋AuditEvent 地基入版、appointment 真 HAPI 衝突驗證債已收斂 | 💤 idle 待命 |
-| **G FHIR-IG** | B3 評估量表 canonical 34/34 完成；**工作樹有 147 檔 SD delta（疑重生成 date 戳）未提交＝待本 lane commit-or-revert** | 💤 idle 待命（有未提交 delta） |
+| **G FHIR-IG** | B3 評估量表 canonical 34/34 完成；**工作樹 147 檔 date-only churn 已根治**（Wilson 授權，`igDate()` 決定性化 commit `53a67c5`、檔案已復原） | 💤 idle 待命（工作樹乾淨） |
 | **R 可靠性** | 整條收束；durable scheduler/outbox（Codex C-02）待部署階段 | 💤 待命（live 待部署階段） |
 
 **一句話**：四包錢計價（A 接線＋B 試算頁/bodyHub）、規範即時查詢、粉藍主題 A 都已交付並驗收；今日完成規格↔進度定期審查，修補了過期狀態板、工作樹 82MB 二進位污染與廣播缺口。金額/碼表/配分紅線維持待官方正本＋Wilson。
 
-> 📦 **版本控制**：2026-10-27 建立 git 基線。密鑰 `infra/secrets/bff.env` 已排除未入版。2026-11-04 審核：OCR 模型 `*.traineddata`（82MB）已加 `.gitignore` 擋入版；Lane-G 的 147 檔 SD delta 屬該 writer，待其自行 commit-or-revert（控制中樞不代提交）。
+> 📦 **版本控制**：2026-10-27 建立 git 基線。密鑰 `infra/secrets/bff.env` 已排除未入版。2026-11-04 審核修補：OCR 模型 `*.traineddata`（82MB）已加 `.gitignore` 擋入版；Lane-G 的 147 檔 SD delta（純 date 戳 churn）Wilson 授權接管，已根治根因（`igDate()` 決定性化 `53a67c5`）並復原檔案，**工作樹已全乾淨**。
 
 ---
 
@@ -32,7 +32,7 @@
 - 🔴 **四包錢所有金額/碼表/部分負擔/官方評鑑配分＝紅線**，須官方附表正本＋Wilson 終覆核（研究已佔位、禁寫死；官方值已異質審零不符但上線前仍須人工覆核）。
 - 🔴 Batch7-8 申報/薪資（金流紅線）、政府支審 API 現行版次、Tier2 醫師簽章（醫事卡）＝待官方與 Wilson。
 - 🟠 **規格未凍結 + Codex 兩 Critical（C-01 伺服器逐物件授權、C-02 durable scheduler/outbox）未閉**＝垂直模組疊在地基之上，需安排收束。
-- 🆕 **Lane-G 工作樹 147 檔 SD delta 待 commit-or-revert**（控制中樞已廣播、不代提交）。
+- ✅ ~~Lane-G 工作樹 147 檔 SD delta~~：2026-11-04 Wilson 授權接管，根因（`igDate()` 牆鐘）已修、檔案復原、工作樹乾淨。（殘留：產生器輸出 LF 與 repo CRLF 偶有換行噪音，git diff 歸零、benign；要永久靜音可加 `.gitattributes`。）
 
 ## 圖例
 🛠️ 施工中 ｜ ⏳ 審查/驗證中 ｜ 💤 待命 ｜ ✅ 完成升綠 ｜ 🔴 卡住/等人
