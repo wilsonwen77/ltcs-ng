@@ -33,7 +33,10 @@
 - 🔴 Batch7-8 申報/薪資（金流紅線）、政府支審 API 現行版次、Tier2 醫師簽章（醫事卡）＝待官方與 Wilson。
 - 🟢 ~~C-01 伺服器逐物件授權~~：2026-11-05 複驗，C-01 逐物件授權早已實作且 Codex 多輪審過；本輪補掉唯一殘留漏洞（申報台帳去重命中回傳未綁 patient-scope → 跨病人 IDOR，`d3729d8`）＋領域端點 leaky 攻防（`bcb2d46`），異質審查 PASS。殘留：其餘領域端點 leaky 覆蓋、update/remove 真 HAPI 回歸（HAPI 未起時 skip）。
 - 🔴 **C-01 生產級 token 驗證待你定 IdP**：目前 RS256/JWKS 未實作，後端對非本機環境 boot 直接擋（fail-closed，不是可繞過）；上線前須你指定正式身分提供者（IdP）才能接。
-- 🟠 **規格未凍結 + Codex Critical C-02（durable scheduler/outbox）未閉**＝可靠性骨幹待部署階段收束；C-01 地基已收（見上）。
+- 🟢 ~~C-02 可靠性骨幹~~（複驗）：durable scheduler/outbox/retry-DLQ/補掃/時間升級/持久化**早已建好且 17 份測試**（89 綠/33 需 Redis skip），STATUS「整條收束」屬實。本輪補 live outbox「非重試錯誤快速進 DLQ」parity（`01d27dc`）。剩餘＝整合接線＋基礎設施保證＋你的決策（見下）。
+- 🔴 **C-02 待你決策**：①告警升級「對象/管道/未確認重發政策」（生命安全提醒超時未處理要通知到誰、走什麼管道）；②正式部署保證（Redis AOF fsync 政策 everysec vs always、是否多副本、跨程序嚴格互斥）。
+- 🟠 **C-02 可現在做但需 live 基礎設施驗證**：排程資料源改接真 FHIR（現為 demo 記憶體）、flag 寫回改 FhirFlagSink→FHIR、outbox 接 BFF 申報台帳；證明需起 live Redis+HAPI。
+- 🟠 **規格未凍結**＝垂直模組疊在地基之上；C-01/C-02 地基骨幹已收（見上），規格凍結為後續里程碑。
 - ✅ ~~Lane-G 工作樹 147 檔 SD delta~~：2026-11-04 Wilson 授權接管，根因（`igDate()` 牆鐘）已修、檔案復原、工作樹乾淨。（殘留：產生器輸出 LF 與 repo CRLF 偶有換行噪音，git diff 歸零、benign；要永久靜音可加 `.gitattributes`。）
 
 ## 圖例
