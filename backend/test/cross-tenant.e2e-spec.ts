@@ -13,6 +13,12 @@ import {
   TENANT_SYSTEM,
 } from './fixtures';
 import type { FhirResource } from '../src/tenant/tenant-authz.service';
+import {
+  LOINC_SYSTEM,
+  OBSERVATION_CATEGORY_SYSTEM,
+  VITAL_SIGNS_CATEGORY,
+  VITAL_TYPES,
+} from '../src/vital-signs/vital-signs.contract';
 
 /**
  * 🔴 雙租戶越權攻防 (Codex P0 必補 #2 ＝ QF 故意違規被擋實證)。
@@ -336,5 +342,55 @@ describe('Codex 模組審繞過修正 (controller e2e)', () => {
       .set({ Authorization: `Bearer ${updater}` })
       .send({ resourceType: 'Patient', id: 'pat-B1' });
     expect(res.status).toBe(403);
+  });
+});
+
+// --- C-01 殘留收束：業務「領域端點」在 leaky upstream 下仍須逐物件授權擋下跨租戶 ---
+// 上方矩陣已證泛用 /fhir/* 代理；此處補代表性「領域端點」(生命徵象=臨床)，證明即使下游
+// compartment 外洩，領域端點自身的 BFF 逐物件授權仍 fail-closed 擋下。
+// (其餘領域端點 medication-*/dashboard/stats/intake/flags… 的 leaky 覆蓋為後續殘留。)
+describe('領域端點 leaky 攻防 (下游外洩 → 領域端點 BFF 授權必須擋下)', () => {
+  const tag = (code: string) => ({ system: TENANT_SYSTEM, code });
+  // 刻意種一筆「B 租戶、卻掛在 A 病人名下、status=final」的生理量測：
+  // leaky 下游會把它吐進 A 帳號的搜尋結果 (模擬 compartment 外洩)，考驗端點逐物件 enforce。
+  const seed: FhirResource[] = [
+    { resourceType: 'Patient', id: 'pat-A1', meta: { security: [tag(TENANT_A)] } },
+    { resourceType: 'Patient', id: 'pat-B1', meta: { security: [tag(TENANT_B)] } },
+    {
+      resourceType: 'Observation',
+      id: 'obs-leak-B',
+      status: 'final',
+      category: [{ coding: [{ system: OBSERVATION_CATEGORY_SYSTEM, code: VITAL_SIGNS_CATEGORY }] }],
+      code: { coding: [{ system: LOINC_SYSTEM, code: VITAL_TYPES.temperature.loinc }] },
+      subject: { reference: 'Patient/pat-A1' },
+      meta: { security: [tag(TENANT_B)] },
+    },
+  ];
+  let app: INestApplication;
+  const tokA = mintToken({ tenant: TENANT_A, role: 'supervisor' }); // user/*.rs：含 Patient.r + Observation.r/s
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT)
+      .useValue(new FakeFhirStore(true, seed)) // leaky：下游吐跨租戶
+      .compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+  afterAll(async () => app?.close());
+
+  it('生命徵象：A 租戶直接列 B 租戶病人量測 (patientId=pat-B1) → 403 CROSS-TENANT (跨租戶病人讀取)', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/vital-signs/active?patientId=pat-B1')
+      .set({ Authorization: `Bearer ${tokA}` });
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).toContain('CROSS-TENANT');
+  });
+
+  it('生命徵象：A 租戶列自家病人、但 leaky 下游把 B 租戶 Observation 混入結果 → 403 CROSS-TENANT (縱深防禦：結果 bundle 逐物件擋)', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/vital-signs/active?patientId=pat-A1')
+      .set({ Authorization: `Bearer ${tokA}` });
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).toContain('CROSS-TENANT');
   });
 });
