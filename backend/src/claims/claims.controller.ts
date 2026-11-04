@@ -3,7 +3,7 @@ import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
-import { scopesAllow } from '../auth/scope';
+import { scopesAllow, hasPatientScope } from '../auth/scope';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
@@ -93,8 +93,17 @@ export class ClaimsController {
       ifNoneExist,
     );
 
-    // 出口租戶授權 (既有/新建皆須屬本租戶，fail-closed)。
+    // 統一出口授權 (比照 FhirController)：先租戶逐物件 (既有/新建皆須屬本租戶)，
+    // 🔴 C-01 補洞：patient-scope token 再綁 launch patient。去重命中 (created:false) 時
+    // 回傳的是「既有台帳」——該台帳可能綁同租戶『他病人』(由他人以同鍵先建)，若只查租戶，
+    // patient-scope token 便可經同鍵重放取回他病人台帳 (跨病人 IDOR)。故出口須再 enforcePatientScope。
     this.tenantAuthz.enforce(landed, ctx.tenant);
+    if (hasPatientScope(ctx.scopes)) {
+      if (!ctx.patient) {
+        throw new AuthzForbiddenException(AuthzCode.MISSING_PATIENT_CONTEXT, 'patient-level needs patient');
+      }
+      this.tenantAuthz.enforcePatientScope(landed, ctx.patient);
+    }
 
     res.status(created ? 201 : 200); // 201 新建 / 200 去重命中既有
     return { idempotencyKey, created, resource: landed };

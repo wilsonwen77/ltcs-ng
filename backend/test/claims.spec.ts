@@ -106,6 +106,32 @@ describe('申報台帳 /claims (idempotencyKey 原子去重)', () => {
     expect([200, 201]).toContain(own.status);
   });
 
+  it('🔴 C-01 補洞：patient-scope 同鍵重放命中「同租戶他病人」既有台帳 → 403 CROSS-PATIENT (回傳物件也須綁 launch patient)', async () => {
+    // 先由 user-scope(無 patient 綁定)建一筆綁 pat-A2 的台帳 (既有台帳)。
+    const seedOther = await submit('CLAIM-XPAT-DEDUPE', {
+      resourceType: 'Communication',
+      status: 'completed',
+      subject: { reference: 'Patient/pat-A2' },
+    });
+    expect([200, 201]).toContain(seedOther.status);
+
+    // patient-scope(launch pat-A1) 以「同鍵」重放：輸入綁本人可過輸入端 patient-scope，
+    // 但 If-None-Exist 去重命中的既有台帳綁 pat-A2 → 出口必須再綁 launch patient 擋下，
+    // 否則 patient-scope token 可經同鍵重放取回「同租戶他病人」台帳 (跨病人洩漏)。
+    const pTok = mintToken({
+      tenant: TENANT_A,
+      role: 'family',
+      patient: 'pat-A1',
+      overrides: { scope: 'patient/Communication.cruds' },
+    });
+    const replay = await request(app.getHttpServer())
+      .post('/claims')
+      .set({ Authorization: `Bearer ${pTok}` })
+      .send({ idempotencyKey: 'CLAIM-XPAT-DEDUPE', resource: { status: 'completed', subject: { reference: 'Patient/pat-A1' } } });
+    expect(replay.status).toBe(403);
+    expect(JSON.stringify(replay.body)).toContain('CROSS-PATIENT');
+  });
+
   it('caller 指定的 resourceType 被忽略 → 一律投影為固定台帳型別 Communication (消注入/跨型別重複)', async () => {
     const r = await submit('CLAIM-FIXED-TYPE', { resourceType: 'Patient', status: 'completed' });
     expect([200, 201]).toContain(r.status);
