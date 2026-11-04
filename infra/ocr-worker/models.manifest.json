@@ -1,0 +1,8 @@
+{
+  "_note": "OCR 語言模型清單（單一事實來源）。來源/sha256 對齊 src/ocr/OCR-ENGINE-PROVENANCE.md 與 docker-compose 的 OCR_MODEL_SHA256。建置前置 scripts/prepare-models.mjs 依此把 .ocr-models/<lang>.traineddata.gz 備妥，供 Dockerfile 烘進映像/安裝包；執行期 model-integrity 再驗一次（LTCS-OCR-029/031）。模型隨安裝包配送，客戶端不下載。",
+  "langPathBase": "https://tessdata.projectnaptha.com/4.0.0",
+  "models": [
+    { "lang": "eng", "file": "eng.traineddata.gz", "bytes": 10923060, "sha256": "ed350f3752f81ee8f38769edc14d92d997dababe23b565c59879372cc46a2468" },
+    { "lang": "chi_tra", "file": "chi_tra.traineddata.gz", "bytes": 27120340, "sha256": "67a4357a69810bf1596e801cd95299e073030cacb0899e78d9923d2fa1185704" }
+  ]
+}

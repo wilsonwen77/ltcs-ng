@@ -74,6 +74,20 @@ npm test            # vitest run（allow/deny-mutation/無金鑰）
 npm run build       # tsc → dist/
 ```
 
+## OCR 模型配送（包進安裝包、客戶端不下載；Wilson 2026-11-04）
+
+地端 OCR 語言模型（`chi_tra`+`eng`）**隨映像/安裝包配送，客戶端安裝後解壓即用、不下載**。
+
+- **單一事實來源**：`models.manifest.json`（語言／檔名／bytes／sha256，對齊 `src/ocr/OCR-ENGINE-PROVENANCE.md` 與 compose `OCR_MODEL_SHA256`）。
+- **建置前置（只在組裝安裝包的建置端跑一次）**：`npm run prepare:models` 把 `.ocr-models/<lang>.traineddata.gz` 備妥並 sha256 驗證。
+  - 本機已有且 sha256 符 → 跳過（冪等、離線）。
+  - air-gap 建置端：設 `OCR_MODELS_SRC_DIR=<已備妥 .gz 目錄>` → 複製＋驗（完全不連網）。
+  - 否則自 manifest 來源一次性下載＋驗（僅建置端；**客戶端不會走這條**）。
+- **烘進映像**：`Dockerfile` 以 `COPY .ocr-models` 把模型放進 `/app/.ocr-models`；缺模型即 **build 失敗**（不出貨無模型映像）。
+- **執行期**：`OCR_MODEL_DIR=/app/.ocr-models` + `OCR_MODEL_SHA256` → `model-integrity` 再驗一次，純本機、不外連；缺/不符 fail-closed（LTCS-OCR-029/031）。
+- **git 紀律**：`.gz`（壓縮）與 `.traineddata`（解壓 82MB）皆 **不入原始碼庫**（gitignore），只隨安裝包配送。
+- **手機**：依 `docs/SPEC-offline-edge-node.md`，手機拍照經 LAN 交機構地端主機辨識，手機本身不需帶模型（原圖不出機構）。
+
 ## 保留的成本防線（2026-10-26 歷史實作；目前影像封鎖路徑不會進入）
 - 若未來另案完成去識別文字 gateway，才可重用 [pricing.ts](src/pricing.ts) 與月上限成本閘；重新啟用前必須用當時官方定價重驗。現行 Gemini 影像工作在成本預留前就以 `LTCS-OCR-007` 拒絕，不能把下列成本邏輯解讀成影像 API 已開放。
 - **歷史 NEW VECTOR 防線：** 每次呼叫預留採動態保守上界、輸出 token 上限與輸入大小上限；這是未來文字路徑的候選防線，不是目前可用功能。
