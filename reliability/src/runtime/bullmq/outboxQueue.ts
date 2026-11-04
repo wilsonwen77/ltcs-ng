@@ -1,6 +1,7 @@
 import { Queue, Worker, DelayedError, type Job, type JobsOptions, type WorkerOptions } from "bullmq";
 import type IORedis from "ioredis";
 import { DownstreamBusyError, runDownstreamOnce, type RedisDedupeStore } from "./dedupeStore";
+import { toBullMqThrow } from "./retryClassification";
 
 /**
  * BullMQ transport for the outbox. The business idempotencyKey is used as the
@@ -101,7 +102,9 @@ export function createDedupedOutboxWorker(
           await job.moveToDelayed(Date.now() + delayMs, token);
           throw new DelayedError();
         }
-        throw e;
+        // 永久性(非重試)錯誤 → UnrecoverableError 直接進 DLQ，不浪費 attempts/backoff；
+        // 暫時性錯誤 → 原錯重試(對齊參考狀態機 processor.ts 的 retryable 語意)。
+        throw toBullMqThrow(e);
       }
     },
     { concurrency: 4, ...workerOpts, connection },
