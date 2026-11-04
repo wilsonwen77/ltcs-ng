@@ -30,6 +30,17 @@
   --glow: 0 6px 18px rgba(47,115,181,.28), 0 0 0 1px rgba(47,115,181,.08);
   --glow-strong: 0 8px 26px rgba(47,115,181,.42), 0 0 18px rgba(90,160,224,.35);
   --glow-card: 0 2px 10px rgba(47,115,181,.10), 0 10px 30px rgba(47,115,181,.14);
+  /* 粉藍主題色票（女粉男藍）：對齊 docs/ui-mockups 原型；Wilson 2026-11-04「套主題 A」全面套用。
+     藍為主色（按鈕／導覽維持藍、守 WCAG AA 對比）、粉為語意輔色（性別／品牌標記／統計卡）。 */
+  --pink: #f3a9c9;
+  --pink-strong: #ec84b4;
+  --pink-bg: #fce4ef;
+  --blue: #7bace8;
+  --blue-strong: #5b8fd6;
+  --blue-bg: #dcebfb;
+  --female: var(--pink);
+  --male: var(--blue);
+  --grad-pb: linear-gradient(135deg, #f3a9c9 0%, #7bace8 100%); /* 粉→藍招牌漸層，僅用於裝飾塊（品牌標記／量表），非白字按鈕 */
   /* 主功能欄（導航列）淺藍系；內容區維持原樣（Wilson 2026-10-30） */
   --nav-bg: linear-gradient(180deg, #e6f1fe 0%, #d4e7fb 100%);
   --nav-ink: #16324f;         /* 深藍字，對淺藍底對比 > 7:1 */
@@ -132,7 +143,7 @@ button { font: inherit; cursor: pointer; }
   order: 1;
 }
 .brand-mark {
-  background: var(--brand); color: #fff;
+  background: var(--grad-pb); color: #fff;
   width: 28px; height: 28px; border-radius: 8px;
   display: grid; place-items: center; font-weight: 900;
 }
@@ -214,7 +225,7 @@ button { font: inherit; cursor: pointer; }
   box-shadow: var(--glow-card);
 }
 .login-brand { display: flex; align-items: center; gap: 10px; }
-.login-brand .brand-mark { background: var(--brand-grad); color: var(--brand-ink); width: 34px; height: 34px; box-shadow: var(--glow); }
+.login-brand .brand-mark { background: var(--grad-pb); color: var(--brand-ink); width: 34px; height: 34px; box-shadow: var(--glow); }
 .login-brand h1 { font-size: 1.25rem; margin: 0; }
 .login-sub { color: var(--text-muted); margin: 6px 0 18px; }
 .field { display: block; margin-bottom: 14px; }
@@ -271,6 +282,9 @@ button { font: inherit; cursor: pointer; }
 .status-active { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok); border-color: var(--ok); }
 .status-onboarded { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); border-color: var(--accent); }
 .status-inactive { background: var(--surface-2); color: var(--text-muted); }
+/* 性別標色（女粉男藍）：個案卡左緣強調條。性別文字已在 .case-meta，顏色僅輔助線索（不違 WCAG 1.4.1 不只靠顏色）。 */
+.case-card[data-sex="female"] { border-left: 4px solid var(--female); }
+.case-card[data-sex="male"] { border-left: 4px solid var(--male); }
 
 /* ---------- 詳情 ---------- */
 .detail-page .back { color: var(--text); border-color: var(--border); margin-bottom: 12px; }
@@ -477,13 +491,13 @@ button { font: inherit; cursor: pointer; }
   border-radius: var(--radius-lg); padding: 15px 17px;
   border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.statcard.tone-pink { background: linear-gradient(160deg, color-mix(in srgb, #f3a9c9 26%, var(--surface)), var(--surface)); }
-.statcard.tone-blue { background: linear-gradient(160deg, color-mix(in srgb, #7bace8 26%, var(--surface)), var(--surface)); }
+.statcard.tone-pink { background: linear-gradient(160deg, color-mix(in srgb, var(--pink) 26%, var(--surface)), var(--surface)); }
+.statcard.tone-blue { background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 26%, var(--surface)), var(--surface)); }
 .statcard.tone-danger { background: linear-gradient(160deg, color-mix(in srgb, var(--danger) 16%, var(--surface)), var(--surface)); }
 .statcard-top { display: flex; align-items: center; gap: 9px; }
 .statcard-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; flex: none; }
-.statcard.tone-pink .statcard-ic { background: #ec84b4; }
-.statcard.tone-blue .statcard-ic { background: #5b8fd6; }
+.statcard.tone-pink .statcard-ic { background: var(--pink-strong); }
+.statcard.tone-blue .statcard-ic { background: var(--blue-strong); }
 .statcard.tone-danger .statcard-ic { background: var(--danger); }
 .statcard-label { font-weight: 600; font-size: .82rem; color: var(--text-muted); }
 .statcard-value { font-size: 1.7rem; font-weight: 800; line-height: 1.1; margin-top: 3px; }

@@ -93,6 +93,21 @@ describe('個案清單導航去敏（真名不進 URL）', () => {
   });
 });
 
+describe('性別標色（女粉男藍）：個案卡帶 data-sex 供 CSS 左緣條（Wilson 2026-11-04 套主題 A）', () => {
+  it('female/male/unknown → case-card data-sex 對應；僅 female/male 由 CSS 上粉/藍', async () => {
+    listMock.mockResolvedValue([
+      { ...mkCase('pat-f', '陳○○'), gender: 'female' as const },
+      { ...mkCase('pat-m', '張○○'), gender: 'male' as const },
+      { ...mkCase('pat-u', '吳○○'), gender: 'unknown' as const },
+    ]);
+    renderList();
+    await screen.findByRole('button', { name: /陳○○/ });
+    expect(freshBtn(/陳○○/).getAttribute('data-sex')).toBe('female'); // → var(--female) 粉
+    expect(freshBtn(/張○○/).getAttribute('data-sex')).toBe('male');   // → var(--male) 藍
+    expect(freshBtn(/吳○○/).getAttribute('data-sex')).toBe('unknown'); // CSS 無對應選擇器 → 不上色
+  });
+});
+
 describe('i18n Wave2-A：遷移頁切語言 fallback（缺 en key 回退 zh-Hant、不漏字/不洩 key）', () => {
   it('切 en → PatientListPage chrome 仍顯中文、無 raw cases.* key 洩漏', async () => {
     listMock.mockResolvedValue([mkCase('pat-1', '陳○○')]);

@@ -100,6 +100,7 @@ export default function PatientListPage() {
               <button
                 type="button"
                 className="case-card"
+                data-sex={c.gender}
                 disabled={!safe}
                 onClick={() => safe && navigate(`/cases/${encodeURIComponent(c.id)}`)}
                 aria-label={t('cases.cardAria', {
