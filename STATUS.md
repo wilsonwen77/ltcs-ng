@@ -19,7 +19,7 @@
 
 **一句話**：四包錢計價（A 接線＋B 試算頁/bodyHub）、規範即時查詢、粉藍主題 A 都已交付並驗收；今日完成規格↔進度定期審查，修補了過期狀態板、工作樹 82MB 二進位污染與廣播缺口。金額/碼表/配分紅線維持待官方正本＋Wilson。
 
-> 📦 **版本控制**：2026-10-27 建立 git 基線。密鑰 `infra/secrets/bff.env` 已排除未入版。2026-11-04 審核修補：OCR 模型 `*.traineddata`（82MB）已加 `.gitignore` 擋入版；Lane-G 的 147 檔 SD delta（純 date 戳 churn）Wilson 授權接管，已根治根因（`igDate()` 決定性化 `53a67c5`）並復原檔案，**工作樹已全乾淨**。
+> 📦 **版本控制**：2026-10-27 建立 git 基線。密鑰 `infra/secrets/bff.env` 已排除未入版。2026-11-04 審核修補：OCR 模型 `*.traineddata`（82MB）已加 `.gitignore` 擋入版；Lane-G 的 147 檔 SD delta（純 date 戳 churn）Wilson 授權接管，已根治根因（`igDate()` 決定性化 `53a67c5`）並復原檔案，**工作樹已全乾淨**。OCR 語言模型改「包進映像/安裝包、客戶端解壓即用不下載」（`fab8452`：Dockerfile 烘入＋建置守門＋`prepare:models`＋sha256 驗證）。
 
 ---
 
