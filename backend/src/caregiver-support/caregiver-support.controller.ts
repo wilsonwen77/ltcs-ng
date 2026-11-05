@@ -41,7 +41,11 @@ export class CaregiverSupportController {
     if (hasPatientScope(ctx.scopes) && ctx.patient !== patientId) throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'patient-scope may only list launch patient');
     const patient = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Patient', patientId), ctx.tenant); if (hasPatientScope(ctx.scopes)) this.tenantAuthz.enforcePatientScope(patient, ctx.patient!);
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant); const bundle = this.tenantAuthz.enforce(await this.fhir.search(ctx.tenant, 'Observation', { subject: `Patient/${patientId}`, status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' }), ctx.tenant);
-    const entries = (Array.isArray((bundle as any).entry) ? (bundle as any).entry : []).map((e: any) => e.resource).filter((r: any) => r?.resourceType === 'Observation' && r.code?.coding?.some((c: any) => c.system === CAREGIVER_SUPPORT_CODE_SYSTEM && c.code === CAREGIVER_SUPPORT_CODE));
+    // 逐筆再比對 subject（防禦縱深）：search 的 subject 參數只是「下游承諾」，
+    // 若下游 compartment 外洩或忽略 subject，仍不得把同租戶別病人的照顧者紀錄混入本病人清單。
+    // 逐筆再比對 subject（防禦縱深）：search 的 subject 參數只是「下游承諾」，
+    // 若下游 compartment 外洩或忽略 subject，仍不得把同租戶別病人的照顧者紀錄混入本病人清單。
+    const entries = (Array.isArray((bundle as any).entry) ? (bundle as any).entry : []).map((e: any) => e.resource).filter((r: any) => r?.resourceType === 'Observation' && r.subject?.reference === `Patient/${patientId}` && r.code?.coding?.some((c: any) => c.system === CAREGIVER_SUPPORT_CODE_SYSTEM && c.code === CAREGIVER_SUPPORT_CODE));
     res.status(200); return { patientId, total: entries.length, entries };
   }
   private ctx(req: Request): SmartContext { return (req as any)[SMART_CONTEXT_KEY]; }

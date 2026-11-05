@@ -3,8 +3,20 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { CAREGIVER_SUPPORT_CODE_SYSTEM } from '../src/caregiver-support/caregiver-support.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
+import { CAREGIVER_SUPPORT_CODE, CAREGIVER_SUPPORT_CODE_SYSTEM } from '../src/caregiver-support/caregiver-support.contract';
+import { FhirResource } from '../src/tenant/tenant-authz.service';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
+
+/** 製一筆已落地的照顧者支持 Observation（供 leaky/跨病人攻防；繞過 POST 直接種）。 */
+function careObs(id: string, patientId: string, tenant: string): FhirResource {
+  return {
+    resourceType: 'Observation', id,
+    meta: { security: [{ system: TENANT_SYSTEM, code: tenant }], versionId: '1' },
+    status: 'final',
+    code: { coding: [{ system: CAREGIVER_SUPPORT_CODE_SYSTEM, code: CAREGIVER_SUPPORT_CODE }] },
+    subject: { reference: `Patient/${patientId}` },
+  } as FhirResource;
+}
 
 describe('Caregiver support record skeleton', () => {
   let app: INestApplication;
@@ -29,5 +41,27 @@ describe('Caregiver support record skeleton', () => {
   it('列表只回本病人的照顧者支持專屬碼', async () => {
     await submit({}, 'cs-l1'); const r = await request(app.getHttpServer()).get('/caregiver-supports/active?patientId=pat-A1').set({ Authorization: auth });
     expect(r.status).toBe(200); expect(r.body.total).toBe(1); expect(r.body.entries[0].code.coding[0].code).toBe('caregiver-support-record');
+  });
+
+  // ── 🔴 跨病人防禦縱深：同租戶另一病人的照顧者紀錄不得混入本病人清單（移除逐筆 subject 比對即轉紅）──
+  it('列表逐筆隔離：同租戶 pat-A2 的紀錄不得出現在 pat-A1 清單', async () => {
+    const store = new FakeFhirStore(false, [...SEED, careObs('cs-a2', 'pat-A2', TENANT_A)]);
+    const ref = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const localApp = ref.createNestApplication(); await localApp.init();
+    try {
+      const r = await request(localApp.getHttpServer()).get('/caregiver-supports/active?patientId=pat-A1').set({ Authorization: auth });
+      expect(r.status).toBe(200); expect(r.body.total).toBe(0); expect(r.body.entries).toEqual([]);
+    } finally { await localApp.close(); }
+  });
+
+  // ── 跨租戶 leaky 攻防：下游 compartment 外洩含 B 租戶紀錄 → 伺服器端逐物件授權 403 ──
+  it('列表租戶隔離：leaky 下游含 B 租戶照顧者紀錄 → 403 CROSS-TENANT', async () => {
+    const leaky = new FakeFhirStore(true, [...SEED, careObs('cs-b1', 'pat-B1', TENANT_B)]);
+    const ref = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(leaky).compile();
+    const localApp = ref.createNestApplication(); await localApp.init();
+    try {
+      const r = await request(localApp.getHttpServer()).get('/caregiver-supports/active?patientId=pat-A1').set({ Authorization: auth });
+      expect(r.status).toBe(403); expect(JSON.stringify(r.body)).toContain('CROSS-TENANT');
+    } finally { await localApp.close(); }
   });
 });
