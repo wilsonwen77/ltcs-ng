@@ -1485,7 +1485,7 @@ export const zhHant = {
     },
   },
   assistiveRegistration: {
-    title: '輔具登記', intro: '記錄輔具申請與資產狀態；不處理金額、額度或申報。', add: '送出輔具登記', adding: '送出中…', added: '輔具登記已送出。', failed: '送出失敗，請稍後再試。', typeLabel: '輔具類別', statusLabel: '申請狀態', assetLabel: '資產編號（選填）', statuses: { requested: '已申請', 'under-review': '審查中', approved: '已核准', active: '使用中', rejected: '已拒絕', closed: '已結案' },
+    title: '輔具登記', intro: '記錄輔具申請與資產狀態；不處理金額、額度或申報。', add: '送出輔具登記', adding: '送出中…', added: '輔具登記已送出。', failed: '送出失敗，請稍後再試。', typeLabel: '輔具類別', statusLabel: '申請狀態', assetLabel: '資產編號（選填）', statuses: { requested: '已申請', 'under-review': '審查中', approved: '已核准', active: '使用中', rejected: '已拒絕', closed: '已結案' }, listTitle: '已登記輔具', listEmpty: '尚無登記資料。', colType: '輔具類別', colStatus: '申請狀態', colAsset: '資產編號',
   },
   medicationAdmin: {
     title: '給藥核對（eMAR）',
