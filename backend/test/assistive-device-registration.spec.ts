@@ -74,6 +74,27 @@ describe('Assistive device registration skeleton', () => {
     expect((await list('pat-A1', roTok)).status).toBe(403);
   });
 
+  // ── 🔴 跨病人防禦縱深（Codex M2 複驗後補）：同租戶另一病人的輔具登錄不得混入本病人清單。
+  //   照顧者單元測試早有同款隔離（caregiver-support.spec.ts），輔具原本缺此常駐回歸——移除 listActive
+  //   的逐筆 subject 比對即轉紅。確定性、免真 HAPI。
+  it('列輔具逐筆隔離：同租戶 pat-A2 的登錄不得出現在 pat-A1 清單', async () => {
+    const adrA2: FhirResource = {
+      resourceType: 'Basic', id: 'adr-a2',
+      meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' },
+      code: { coding: [{ system: ASSISTIVE_DEVICE_REGISTRATION_CODE_SYSTEM, code: ASSISTIVE_DEVICE_REGISTRATION_CODE }] },
+      subject: { reference: 'Patient/pat-A2' },
+    } as FhirResource;
+    const store2 = new FakeFhirStore(false, [...SEED, adrA2]);
+    const ref = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(store2).compile();
+    const lApp = ref.createNestApplication(); await lApp.init();
+    try {
+      const r = await request(lApp.getHttpServer()).get('/assistive-device-registrations/active?patientId=pat-A1').set({ Authorization: `Bearer ${token()}` });
+      expect(r.status).toBe(200);
+      expect(r.body.total).toBe(0);
+      expect(r.body.entries).toEqual([]);
+    } finally { await lApp.close(); }
+  });
+
   it('列輔具租戶隔離：leaky 下游含 B 租戶登錄 Basic → 403 CROSS-TENANT', async () => {
     const bReg: FhirResource = {
       resourceType: 'Basic', id: 'adr-b',

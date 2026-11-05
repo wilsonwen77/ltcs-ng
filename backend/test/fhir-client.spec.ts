@@ -479,3 +479,55 @@ describe('HapiFhirClient.searchAll 分頁完整性（Codex Major 1/3）', () => 
     await expect(client.searchAll('tenant-A', 'Observation', {})).rejects.toBeInstanceOf(FhirUnavailableException);
   });
 });
+
+/**
+ * 讀寫一致性 header 回歸（Codex m2）：search/searchAll 出站須帶 Cache-Control: no-cache
+ * （繞過 HAPI reuse_cached_search_results_millis(60s)、讀到本租戶剛寫入），read-by-id 不帶
+ * （強一致、維持可快取語意），且不覆蓋既有 Accept。移除 no-cache 即轉紅。
+ */
+describe('HapiFhirClient search 帶 no-cache、read 不帶（讀寫一致性 header 回歸；Codex m2）', () => {
+  const cfg = loadConfig({ FHIR_BASE_URL: 'http://fhir.test/fhir', FHIR_TIMEOUT_MS: '2000' });
+  const CAP = { resourceType: 'CapabilityStatement', fhirVersion: '4.0.1' };
+  const origFetch = global.fetch;
+  let calls: Array<{ url: string; headers: Record<string, string> }>;
+  // 擷取非 /metadata 的出站請求 header；body 一律回合法 searchset/資源，確保只測 header 不觸發其它守門。
+  const capture = (bodyFor: (url: string) => unknown) => {
+    calls = [];
+    (global as any).fetch = jest.fn((url: string, init?: { headers?: Record<string, string> }) => {
+      if (!url.endsWith('/metadata')) calls.push({ url, headers: init?.headers ?? {} });
+      const body = url.endsWith('/metadata') ? CAP : bodyFor(url);
+      return Promise.resolve({ ok: true, status: 200, headers: { get: () => 'application/fhir+json' }, text: async () => JSON.stringify(body) });
+    });
+  };
+  const emptySearchset = () => ({ resourceType: 'Bundle', type: 'searchset', total: 0, entry: [] });
+  afterEach(() => { (global as any).fetch = origFetch; });
+
+  it('search() 出站帶 Cache-Control: no-cache，且保留 Accept', async () => {
+    capture(() => emptySearchset());
+    const client = new HapiFhirClient(cfg);
+    await client.search('tenant-A', 'Observation', { status: 'final' });
+    const req = calls.find((c) => c.url.includes('/Observation'));
+    expect(req).toBeDefined();
+    expect(req!.headers['Cache-Control']).toBe('no-cache');
+    expect(req!.headers['Accept']).toBe('application/fhir+json');
+  });
+
+  it('searchAll() 首頁同樣帶 no-cache（整串分頁以新鮮首頁快照進行）', async () => {
+    capture(() => emptySearchset());
+    const client = new HapiFhirClient(cfg);
+    await client.searchAll('tenant-A', 'Observation', { status: 'final' });
+    const first = calls.find((c) => c.url.includes('/Observation'));
+    expect(first).toBeDefined();
+    expect(first!.headers['Cache-Control']).toBe('no-cache');
+  });
+
+  it('read() by-id 出站不帶 Cache-Control（強一致、維持可快取語意）', async () => {
+    capture(() => ({ resourceType: 'Observation', id: 'o1' }));
+    const client = new HapiFhirClient(cfg);
+    await client.read('tenant-A', 'Observation', 'o1');
+    const req = calls.find((c) => c.url.includes('/Observation/o1'));
+    expect(req).toBeDefined();
+    expect(req!.headers['Cache-Control']).toBeUndefined();
+    expect(req!.headers['Accept']).toBe('application/fhir+json');
+  });
+});
