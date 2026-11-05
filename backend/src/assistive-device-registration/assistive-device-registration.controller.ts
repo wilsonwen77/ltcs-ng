@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Headers, Inject, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Headers, Inject, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
@@ -33,6 +33,46 @@ export class AssistiveDeviceRegistrationController {
     const storedFp = this.fingerprint(readback); if (storedFp !== fingerprint && !created) throw new ConflictException({ code: 'LTCS-ASSISTIVE-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但內容不同' }); if (storedFp !== fingerprint) throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'assistive registration integrity mismatch');
     res.status(created ? 201 : 200); return { created, resource: readback };
   }
+  /** 列某病人已登錄輔具（唯讀；嚴格只回本病人、本租戶、輔具登錄碼）。比照 vital-signs listActive。 */
+  @Get('active')
+  async listActive(@Req() req: Request, @Query('patientId') patientIdRaw: unknown, @Res({ passthrough: true }) res: Response): Promise<{ patientId: string; total: number; entries: FhirResource[] }> {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Patient', 'r');
+    this.requireScope(ctx, 'Basic', 'r');
+    const patientId = this.patientId(patientIdRaw);
+    if (hasPatientScope(ctx.scopes)) {
+      if (!ctx.patient) throw new AuthzForbiddenException(AuthzCode.MISSING_PATIENT_CONTEXT, 'patient-level needs patient');
+      if (patientId !== ctx.patient) throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'patient-scope may only list its own launch patient');
+    }
+    const patient = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Patient', patientId), ctx.tenant);
+    if (patient.resourceType !== 'Patient' || patient.id !== patientId) throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'patient readback mismatch');
+    if (hasPatientScope(ctx.scopes)) this.tenantAuthz.enforcePatientScope(patient, ctx.patient!);
+
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const bundle = await this.fhir.searchAll(ctx.tenant, 'Basic', { [sec.key]: sec.value, _sort: '-_lastUpdated' });
+    const authBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
+    if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authBundle, ctx.patient);
+    const entries: FhirResource[] = [];
+    for (const entry of this.entriesOf(authBundle)) {
+      const r = entry.resource as FhirResource | undefined;
+      if (!r || r.resourceType !== 'Basic' || !this.isRegistration(r)) continue;
+      if ((r as { subject?: { reference?: unknown } }).subject?.reference !== `Patient/${patientId}`) continue;
+      entries.push(r);
+    }
+    res.status(200);
+    return { patientId, total: entries.length, entries };
+  }
+
+  private isRegistration(resource: FhirResource): boolean {
+    const codings = (resource as { code?: { coding?: Array<{ system?: unknown; code?: unknown }> } }).code?.coding;
+    return Array.isArray(codings) && codings.some((c) => c.system === ASSISTIVE_DEVICE_REGISTRATION_CODE_SYSTEM && c.code === ASSISTIVE_DEVICE_REGISTRATION_CODE);
+  }
+
+  private entriesOf(bundle: FhirResource): Array<{ resource?: FhirResource }> {
+    const entry = (bundle as { entry?: Array<{ resource?: FhirResource }> }).entry;
+    return Array.isArray(entry) ? entry : [];
+  }
+
   private ctx(req: Request): SmartContext { return (req as unknown as Record<string, SmartContext>)[SMART_CONTEXT_KEY]; }
   private requireScope(ctx: SmartContext, type: string, op: 'r' | 'c'): void { if (!scopesAllow(ctx.scopes, type, op)) throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, `need ${type}.${op}`); }
   private idempotencyKey(v: string | undefined): string { const k = typeof v === 'string' ? v.trim() : ''; if (!k || !/^[A-Za-z0-9._:-]{1,200}$/.test(k)) throw new BadRequestException('Idempotency-Key 無效'); return k; }

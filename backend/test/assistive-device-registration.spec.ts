@@ -3,8 +3,9 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { ASSISTIVE_DEVICE_REGISTRATION_EXT } from '../src/assistive-device-registration/assistive-device-registration.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { ASSISTIVE_DEVICE_REGISTRATION_EXT, ASSISTIVE_DEVICE_REGISTRATION_CODE, ASSISTIVE_DEVICE_REGISTRATION_CODE_SYSTEM } from '../src/assistive-device-registration/assistive-device-registration.contract';
+import { FhirResource } from '../src/tenant/tenant-authz.service';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
 
 const scope = 'user/Patient.r user/Basic.cr';
 const token = () => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
@@ -40,5 +41,52 @@ describe('Assistive device registration skeleton', () => {
     expect((await request(app.getHttpServer()).post('/assistive-device-registrations').set({ Authorization: `Bearer ${token()}` }).send(body())).status).toBe(400);
     const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Patient.rs patient/Basic.cr' } });
     expect((await request(app.getHttpServer()).post('/assistive-device-registrations').set({ Authorization: `Bearer ${patientToken}`, 'Idempotency-Key': 'patient-other' }).send(body({ patientId: 'pat-B1' }))).status).toBe(403);
+  });
+
+  // ---- 讀取/清單（落版門檻：原本只能寫不能讀）----
+  const list = (patientId: string, tok = token()) =>
+    request(app.getHttpServer()).get(`/assistive-device-registrations/active?patientId=${patientId}`).set({ Authorization: `Bearer ${tok}` });
+
+  it('列已登錄輔具：初始 0；登錄後回本病人本租戶的登錄', async () => {
+    const empty = await list('pat-A1');
+    expect(empty.status).toBe(200);
+    expect(empty.body.total).toBe(0);
+    await submit(body({ assetId: 'asset-1' }), 'adr-l1');
+    await submit(body({ assetId: 'asset-2' }), 'adr-l2');
+    const r = await list('pat-A1');
+    expect(r.status).toBe(200);
+    expect(r.body.patientId).toBe('pat-A1');
+    expect(r.body.total).toBe(2);
+    for (const e of r.body.entries) expect(e.subject.reference).toBe('Patient/pat-A1');
+  });
+
+  it('列輔具 patient 層：列自己→200；列他病人→403 CROSS-PATIENT', async () => {
+    await submit(body(), 'adr-ps');
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Patient.rs patient/Basic.cr' } });
+    expect((await list('pat-A1', patientToken)).status).toBe(200);
+    const other = await list('pat-B1', patientToken);
+    expect(other.status).toBe(403);
+    expect(JSON.stringify(other.body)).toContain('CROSS-PATIENT');
+  });
+
+  it('列輔具缺 scope → 403', async () => {
+    const roTok = mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/Patient.r' } }); // 缺 Basic.r
+    expect((await list('pat-A1', roTok)).status).toBe(403);
+  });
+
+  it('列輔具租戶隔離：leaky 下游含 B 租戶登錄 Basic → 403 CROSS-TENANT', async () => {
+    const bReg: FhirResource = {
+      resourceType: 'Basic', id: 'adr-b',
+      meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_B }], versionId: '1' },
+      code: { coding: [{ system: ASSISTIVE_DEVICE_REGISTRATION_CODE_SYSTEM, code: ASSISTIVE_DEVICE_REGISTRATION_CODE }] },
+      subject: { reference: 'Patient/pat-B1' },
+    } as FhirResource;
+    const leakyStore = new FakeFhirStore(true, [...SEED, bReg]);
+    const ref = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(leakyStore).compile();
+    const lApp = ref.createNestApplication(); await lApp.init();
+    const r = await request(lApp.getHttpServer()).get('/assistive-device-registrations/active?patientId=pat-A1').set({ Authorization: `Bearer ${token()}` });
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(r.body)).toContain('CROSS-TENANT');
+    await lApp.close();
   });
 });
