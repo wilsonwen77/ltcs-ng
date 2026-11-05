@@ -180,6 +180,10 @@ export class InventoryController {
 
     const itemId = this.resourceId(itemIdRaw);
     const idempotencyKey = this.idempotencyKey(idemHeader);
+    // 🔴 Major(異質審 #1)：冪等鍵須綁品項。conditionalCreate 的 ifNoneExist 只綁 identifier+租戶、
+    //   不綁 itemId，故同一 key 用在不同品項會跨品項誤命中→靜默遺失異動並回傳他品項紀錄。
+    //   以 itemId 命名空間化冪等 identifier 值，徹底消除跨品項碰撞。
+    const idemValue = `${itemId}::${idempotencyKey}`;
     const type = this.movementType(body?.type);
     const delta = this.movementDelta(type, body?.quantity, body?.delta);
     const reason = this.optionalText(body?.reason, 'reason', INVENTORY_MOVEMENT_REASON_MAX);
@@ -190,7 +194,7 @@ export class InventoryController {
     const sumOf = (ms: FhirResource[]): number => ms.reduce((s, m) => s + (this.extInt(m, INVENTORY_MOVEMENT_EXT.delta) ?? 0), 0);
 
     // 冪等：同鍵既有異動 → 直接回（不重複扣）；同鍵不同內容 → 409。
-    const replay = movements.find((m) => this.identifierValue(m, INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM) === idempotencyKey);
+    const replay = movements.find((m) => this.identifierValue(m, INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM) === idemValue);
     if (replay) {
       if (this.identifierValue(replay, INVENTORY_MOVEMENT_REQUEST_FP_SYSTEM) !== requestFp) {
         throw new ConflictException({ code: 'LTCS-INV-409-IDEMPOTENCY-CONFLICT', message: '相同 Idempotency-Key 但異動內容不同' });
@@ -212,7 +216,7 @@ export class InventoryController {
     const resource = {
       resourceType: 'Basic',
       identifier: [
-        { system: INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM, value: idempotencyKey },
+        { system: INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM, value: idemValue },
         { system: INVENTORY_MOVEMENT_REQUEST_FP_SYSTEM, value: requestFp },
       ],
       code: { coding: [{ system: INVENTORY_CODE_SYSTEM, code: INVENTORY_MOVEMENT_CODE }], text: '庫存異動' },
@@ -227,7 +231,7 @@ export class InventoryController {
     const prepared = this.writePipeline.prepare(ctx, resource);
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
     const ifNoneExist =
-      `identifier=${INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM}|${encodeURIComponent(idempotencyKey)}`
+      `identifier=${INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM}|${encodeURIComponent(idemValue)}`
       + `&${sec.key}=${sec.value}`;
     const { resource: landed, created } = await this.fhir.conditionalCreate(ctx.tenant, 'Basic', prepared, ifNoneExist);
 
@@ -237,8 +241,15 @@ export class InventoryController {
     }
     const readback = await this.fhir.read(ctx.tenant, 'Basic', landedId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
-    if (this.identifierValue(authorized, INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM) !== idempotencyKey || !this.isMovement(authorized)) {
+    if (this.identifierValue(authorized, INVENTORY_MOVEMENT_IDEMPOTENCY_SYSTEM) !== idemValue || !this.isMovement(authorized)) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory movement identity mismatch');
+    }
+    // 🔴 Major(異質審 #2)：落地完整性比照品項端——整資源 canonical 比對，擋下游竄改 delta 等欄位
+    //   （否則帳本 delta 被改、後續 GET 重算餘額即錯）。replay 時以落地 created 中和。
+    const expectedMovement = JSON.parse(JSON.stringify(prepared)) as Record<string, unknown>;
+    if (!created) expectedMovement.created = (authorized as { created?: unknown }).created;
+    if (!this.materialEqual(authorized, expectedMovement as unknown as FhirResource)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'inventory movement readback material mismatch');
     }
     res.status(created ? 201 : 200);
     // created:false 為罕見併發（他人同鍵先落地）；回 balanceBefore 保守（本次未再套用）。

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FhirResource } from '../src/tenant/tenant-authz.service';
-import { INVENTORY_CODE_SYSTEM, INVENTORY_EXT } from '../src/inventory/inventory.contract';
+import { INVENTORY_CODE_SYSTEM, INVENTORY_EXT, INVENTORY_MOVEMENT_EXT } from '../src/inventory/inventory.contract';
 import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
 
 const token = (scope = 'user/Basic.cr') =>
@@ -259,5 +259,46 @@ describe('Inventory（倉儲庫存品項）endpoint', () => {
     const r = await move('inv-b1', { type: 'out', quantity: 1 }, 'mv-xt');
     expect(r.status).toBe(403); // 讀回 B 品項 → enforce 擋跨租戶
     expect(JSON.stringify(r.body)).toContain('CROSS-TENANT');
+  });
+
+  it('異質審 #1 退修：同 Idempotency-Key 用於不同品項互不干擾（不跨品項誤命中、不靜默遺失）', async () => {
+    await boot(false);
+    const x = await createItem(50, 'item-x');
+    const y = await createItem(50, 'item-y');
+    const mx = await move(x, { type: 'out', quantity: 5 }, 'shared-key');
+    const my = await move(y, { type: 'in', quantity: 30 }, 'shared-key');
+    expect(mx.status).toBe(201);
+    expect(my.status).toBe(201); // 不因同 key 被 X 的異動命中而回 created:false
+    expect(mx.body.balanceAfter).toBe(45);
+    expect(my.body.balanceAfter).toBe(80);
+    expect((await listMoves(x)).body.balance).toBe(45);
+    expect((await listMoves(y)).body.balance).toBe(80); // Y 的 +30 未遺失
+  });
+
+  it('異質審 #2 退修：下游竄改異動 delta 卻保留識別碼 → 拒（403）', async () => {
+    class DeltaTamperStore extends FakeFhirStore {
+      async read(p: string, rt: string, id: string): Promise<FhirResource> {
+        const r = await super.read(p, rt, id);
+        const ext = (r as { extension?: Array<{ url?: unknown; valueInteger?: unknown }> }).extension;
+        if (rt === 'Basic' && Array.isArray(ext) && ext.some((e) => e.url === INVENTORY_MOVEMENT_EXT.delta)) {
+          const copy = JSON.parse(JSON.stringify(r)) as { extension?: Array<{ url?: unknown; valueInteger?: unknown }> };
+          for (const e of copy.extension ?? []) if (e.url === INVENTORY_MOVEMENT_EXT.delta) e.valueInteger = -999;
+          return copy as unknown as FhirResource;
+        }
+        return r;
+      }
+    }
+    const store = new DeltaTamperStore(false);
+    const mr = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store).compile();
+    const nApp = mr.createNestApplication();
+    await nApp.init();
+    const createRes = await request(nApp.getHttpServer()).post('/inventory-items')
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'dt-item' }).send(body({ quantity: 50 }));
+    const id = createRes.body.resource.id as string;
+    const r = await request(nApp.getHttpServer()).post(`/inventory-items/${id}/movements`)
+      .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'dt-mv' }).send({ type: 'out', quantity: 5 });
+    expect(r.status).toBe(403);
+    await nApp.close();
   });
 });
