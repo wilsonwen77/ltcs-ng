@@ -169,7 +169,12 @@ export class HapiFhirClient implements IFhirClient {
   }
 
   async search(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource> {
-    return this.get(partition, `${this.pfx(partition)}/${resourceType}`, query);
+    // 🔴 讀寫一致性(read-your-writes)：HAPI 預設 reuse_cached_search_results_millis(60s)，
+    //   相同查詢字串會回「快取的舊結果」，看不到本租戶剛寫入的資源。對清單/餘額/衝突檢查這類
+    //   「寫後立即讀自己」路徑會造成真錯誤(如進貨後立即出貨被誤判庫存不足、剛建預約衝突漏檢、
+    //   前台一次輸入後清單看不到)。搜尋一律帶 Cache-Control: no-cache 讓 HAPI 重算、讀到最新。
+    //   (read-by-id 不經此快取，維持原樣。)
+    return this.get(partition, `${this.pfx(partition)}/${resourceType}`, query, { 'Cache-Control': 'no-cache' });
   }
 
   async searchAll(partition: string, resourceType: string, query?: FhirQuery): Promise<FhirResource> {
@@ -447,11 +452,11 @@ export class HapiFhirClient implements IFhirClient {
     return this.parseResource(res);
   }
 
-  private async get(partition: string, path: string, query?: FhirQuery): Promise<FhirResource> {
+  private async get(partition: string, path: string, query?: FhirQuery, extraHeaders?: Record<string, string>): Promise<FhirResource> {
     await this.ensureVerified();
     const url = this.buildUrl(path, query);
     const res = await this.authedFetch(partition, url, {
-      headers: { Accept: 'application/fhir+json' },
+      headers: { Accept: 'application/fhir+json', ...(extraHeaders ?? {}) },
     });
     return this.parseResource(res);
   }

@@ -1479,3 +1479,152 @@ describe('排班＋交通車 真 HAPI 整合 (Gate#2 延伸)', () => {
     expect(JSON.stringify(bBoard.body?.entries ?? [])).not.toContain(pat.body.id);
   }, 90000);
 });
+
+/**
+ * 第一波四模組 真 HAPI 端到端 (controller 裁定補強)：菜單 / 倉儲 / 輔具 / 照顧者支持。
+ * 先前只有單元測試(FakeFhirStore)，缺真 HAPI 端到端背書。此組補上，每模組都證明：
+ *   建→讀回→重放冪等→本租戶(或本病人)看得到→跨租戶(或跨病人)看不到。
+ * 跨界隔離用「冪等鍵」當唯一標記(identifier 值不經去識別，去識別碰撞不影響)——
+ * 若隔離失效，B 的 entries 會含 A 的鍵 → not.toContain 立即轉紅(故意違規被擋的實證，QF-08)。
+ * REQUIRE_HAPI=1 才真跑；否則 it.skip(誠實非執行)。測試租戶資料、非真人、無金額/給付/申報。
+ */
+describe('第一波四模組 真 HAPI 整合 (菜單/倉儲/輔具/照顧者)', () => {
+  let app: INestApplication | undefined;
+  let up = false;
+  beforeAll(async () => {
+    if (!REQUIRE_HAPI) return;
+    up = await hapiUp();
+    if (!up) return;
+    await ensurePartition(TENANT_A, 1);
+    await ensurePartition(TENANT_B, 2);
+    process.env.FHIR_BASE_URL = HAPI;
+    const { AppModule } = await import('../src/app.module');
+    const m = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = m.createNestApplication();
+    await app.init();
+    if (!(await hapiWritable(app))) { up = false; /* eslint-disable-next-line no-console */ console.warn('[FAIL-pending] REQUIRE_HAPI 但出站未接線'); }
+  }, 30000);
+  afterAll(async () => app?.close());
+
+  const bear = (t: string) => ({ Authorization: `Bearer ${t}` });
+  const supA = (scope = 'user/*.cruds') => mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
+  const supB = (scope = 'user/*.cruds') => mintToken({ tenant: TENANT_B, role: 'supervisor', overrides: { scope } });
+  const srv = () => app!.getHttpServer();
+  // 🔴 真 HAPI 的 search 是最終一致(剛建的資源不保證立即進索引)。list/ledger 讀取輪詢到條件成立，
+  //   反映真實的 eventual consistency，也讓整合測試確定性(非 by-id 強一致路徑需如此，否則時綠時紅)。
+  // no-cache 後搜尋即時新鮮；仍留小幅輪詢吸收 JPA 索引微延遲(非 60s 搜尋快取)。
+  const settle = async (fn: () => Promise<request.Response>, ok: (r: request.Response) => boolean, tries = 12, gapMs = 300): Promise<request.Response> => {
+    let last = await fn();
+    for (let i = 1; i < tries && !ok(last); i++) { await new Promise((r) => setTimeout(r, gapMs)); last = await fn(); }
+    return last;
+  };
+
+  itHapi('菜單：A 建→讀回→重放冪等(200 同筆)→本租戶看得到；B 跨租戶看不到 A 的菜單', async () => {
+    if (!gateHapi(up, 'menu real-HAPI')) return;
+    const key = `menu-int-${Date.now()}`;
+    const body = { date: '2026-11-05', meal: 'lunch', dish: '清蒸鱈魚', dietType: 'soft' };
+    const created = await request(srv()).post('/menu-items').set({ ...bear(supA()), 'Idempotency-Key': key }).send(body);
+    expect(created.status).toBe(201);
+    // 重放同 key → 200 同筆(真 HAPI conditionalCreate ifNoneExist)。
+    const replay = await request(srv()).post('/menu-items').set({ ...bear(supA()), 'Idempotency-Key': key }).send(body);
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(created.body.resource.id);
+    // 本租戶清單看得到(以冪等鍵為去識別不受影響的唯一標記；輪詢等索引追上)。
+    const aList = await settle(() => request(srv()).get('/menu-items').set(bear(supA())), (r) => JSON.stringify(r.body.entries ?? []).includes(key));
+    expect(aList.status).toBe(200);
+    expect(JSON.stringify(aList.body.entries ?? [])).toContain(key);
+    // B 跨租戶清單看不到 A 的菜單(真 HAPI 分區隔離；故意違規被擋的實證)。
+    const bList = await request(srv()).get('/menu-items').set(bear(supB()));
+    expect(bList.status).toBe(200);
+    expect(JSON.stringify(bList.body.entries ?? [])).not.toContain(key);
+  }, 120000);
+
+  itHapi('倉儲：A 建品項→進10出3→餘額7；重放進貨不重複扣；B 跨租戶看不到 A 的品項', async () => {
+    if (!gateHapi(up, 'inventory real-HAPI')) return;
+    const key = `inv-int-${Date.now()}`;
+    const item = await request(srv()).post('/inventory-items').set({ ...bear(supA()), 'Idempotency-Key': key })
+      .send({ name: '紙尿褲', category: 'medical-supply', quantity: 0, unit: '包' });
+    expect(item.status).toBe(201);
+    const itemId = item.body.resource.id as string;
+    expect(itemId).toBeTruthy();
+    const movUrl = `/inventory-items/${itemId}/movements`;
+    // 進貨 +10。
+    const inKey = `${key}-in`;
+    const mv1 = await request(srv()).post(movUrl).set({ ...bear(supA()), 'Idempotency-Key': inKey }).send({ type: 'in', quantity: 10 });
+    expect(mv1.status).toBe(201);
+    // 等進貨進索引(否則出貨端 balanceBefore 看不到進貨 → 誤判庫存不足 409；真實最終一致)。
+    await settle(() => request(srv()).get(movUrl).set(bear(supA())), (r) => (r.body.total ?? 0) >= 1);
+    // 重放同 key 進貨 → 200、created:false(不重複落地)。
+    const mv1r = await request(srv()).post(movUrl).set({ ...bear(supA()), 'Idempotency-Key': inKey }).send({ type: 'in', quantity: 10 });
+    expect(mv1r.status).toBe(200);
+    expect(mv1r.body.created).toBe(false);
+    // 出貨 -3。
+    const mv2 = await request(srv()).post(movUrl).set({ ...bear(supA()), 'Idempotency-Key': `${key}-out` }).send({ type: 'out', quantity: 3 });
+    expect(mv2.status).toBe(201);
+    // 流水帳讀回(輪詢到兩筆都進索引)：餘額 7、兩筆異動。
+    const ledger = await settle(() => request(srv()).get(movUrl).set(bear(supA())), (r) => (r.body.total ?? 0) >= 2);
+    expect(ledger.status).toBe(200);
+    expect(ledger.body.total).toBe(2);
+    expect(ledger.body.balance).toBe(7);
+    // B 跨租戶品項清單看不到 A 的品項(以冪等鍵為標記；故意違規被擋的實證)。
+    const bList = await request(srv()).get('/inventory-items').set(bear(supB()));
+    expect(bList.status).toBe(200);
+    expect(JSON.stringify(bList.body.entries ?? [])).not.toContain(key);
+  }, 150000);
+
+  itHapi('輔具：A 為本院個案登記→讀回→重放冪等；B 跨租戶取 A 個案輔具→取不到(跨界被擋)', async () => {
+    if (!gateHapi(up, 'assistive real-HAPI')) return;
+    const tag = `${Date.now()}`;
+    const pat = await request(srv()).post('/fhir/Patient').set(bear(supA())).send({ resourceType: 'Patient', name: [{ text: `ASSIST-PAT-${tag}` }] });
+    expect([200, 201]).toContain(pat.status);
+    const patId = pat.body.id as string;
+    const key = `assist-int-${tag}`;
+    const body = { patientId: patId, deviceType: 'wheelchair', applicationStatus: 'approved', assetId: `WC-${tag}` };
+    const created = await request(srv()).post('/assistive-device-registrations').set({ ...bear(supA()), 'Idempotency-Key': key }).send(body);
+    expect(created.status).toBe(201);
+    const replay = await request(srv()).post('/assistive-device-registrations').set({ ...bear(supA()), 'Idempotency-Key': key }).send(body);
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(created.body.resource.id);
+    // 本病人清單看得到(以冪等鍵為標記；輪詢等索引追上)。
+    const aUrl = `/assistive-device-registrations/active?patientId=${patId}`;
+    const aList = await settle(() => request(srv()).get(aUrl).set(bear(supA())), (r) => JSON.stringify(r.body.entries ?? []).includes(key));
+    expect(aList.status).toBe(200);
+    expect(aList.body.total).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(aList.body.entries ?? [])).toContain(key);
+    // B 跨租戶拿 A 個案 id 查輔具 → 取不到 A 的資料(個案落在 A 分區；跨界被擋的實證)。
+    const bList = await request(srv()).get(aUrl).set(bear(supB()));
+    expect([200, 403, 404]).toContain(bList.status);
+    expect(JSON.stringify(bList.body.entries ?? [])).not.toContain(key);
+    if (bList.status === 200) expect(bList.body.total ?? 0).toBe(0);
+  }, 150000);
+
+  itHapi('照顧者：A 建支持紀錄(綁個案+家屬)→讀回→重放冪等；B 跨租戶取不到(跨界被擋)', async () => {
+    if (!gateHapi(up, 'caregiver real-HAPI')) return;
+    const tag = `${Date.now()}`;
+    const pat = await request(srv()).post('/fhir/Patient').set(bear(supA())).send({ resourceType: 'Patient', name: [{ text: `CARE-PAT-${tag}` }] });
+    expect([200, 201]).toContain(pat.status);
+    const patId = pat.body.id as string;
+    // 家屬(RelatedPerson)須綁本個案；controller 會驗 patient.reference。
+    const rel = await request(srv()).post('/fhir/RelatedPerson').set(bear(supA())).send({ resourceType: 'RelatedPerson', patient: { reference: `Patient/${patId}` }, name: [{ text: '家屬' }] });
+    expect([200, 201]).toContain(rel.status);
+    const relId = rel.body.id as string;
+    const key = `care-int-${tag}`;
+    const body = { patientId: patId, relatedPersonId: relId, supportType: 'respite-support', recordedAt: '2026-11-05T10:00:00+08:00' };
+    const created = await request(srv()).post('/caregiver-supports').set({ ...bear(supA()), 'Idempotency-Key': key }).send(body);
+    expect(created.status).toBe(201);
+    const replay = await request(srv()).post('/caregiver-supports').set({ ...bear(supA()), 'Idempotency-Key': key }).send(body);
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(created.body.resource.id);
+    // 本病人清單看得到(以冪等鍵為標記；輪詢等索引追上)。
+    const cUrl = `/caregiver-supports/active?patientId=${patId}`;
+    const aList = await settle(() => request(srv()).get(cUrl).set(bear(supA())), (r) => JSON.stringify(r.body.entries ?? []).includes(key));
+    expect(aList.status).toBe(200);
+    expect(aList.body.total).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(aList.body.entries ?? [])).toContain(key);
+    // B 跨租戶拿 A 個案 id 查照顧者紀錄 → 取不到(個案落在 A 分區；跨界被擋的實證)。
+    const bList = await request(srv()).get(cUrl).set(bear(supB()));
+    expect([200, 403, 404]).toContain(bList.status);
+    expect(JSON.stringify(bList.body.entries ?? [])).not.toContain(key);
+    if (bList.status === 200) expect(bList.body.total ?? 0).toBe(0);
+  }, 150000);
+});
