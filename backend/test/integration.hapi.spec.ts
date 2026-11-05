@@ -1591,6 +1591,13 @@ describe('第一波四模組 真 HAPI 整合 (菜單/倉儲/輔具/照顧者)', 
     expect(aList.status).toBe(200);
     expect(aList.body.total).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(aList.body.entries ?? [])).toContain(key);
+    // 同租戶「另一病人」查不到本病人的登錄(逐筆 subject 隔離；整合層實證，非僅跨租戶)。
+    const pat2 = await request(srv()).post('/fhir/Patient').set(bear(supA())).send({ resourceType: 'Patient', name: [{ text: `ASSIST-PAT2-${tag}` }] });
+    expect([200, 201]).toContain(pat2.status);
+    const other = await request(srv()).get(`/assistive-device-registrations/active?patientId=${pat2.body.id}`).set(bear(supA()));
+    expect(other.status).toBe(200);
+    expect(other.body.total ?? 0).toBe(0);
+    expect(JSON.stringify(other.body.entries ?? [])).not.toContain(key);
     // B 跨租戶拿 A 個案 id 查輔具 → 取不到 A 的資料(個案落在 A 分區；跨界被擋的實證)。
     const bList = await request(srv()).get(aUrl).set(bear(supB()));
     expect([200, 403, 404]).toContain(bList.status);
@@ -1621,6 +1628,13 @@ describe('第一波四模組 真 HAPI 整合 (菜單/倉儲/輔具/照顧者)', 
     expect(aList.status).toBe(200);
     expect(aList.body.total).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(aList.body.entries ?? [])).toContain(key);
+    // 同租戶「另一病人」查不到本病人的照顧者紀錄(逐筆 subject 隔離；整合層實證，非僅跨租戶)。
+    const pat2 = await request(srv()).post('/fhir/Patient').set(bear(supA())).send({ resourceType: 'Patient', name: [{ text: `CARE-PAT2-${tag}` }] });
+    expect([200, 201]).toContain(pat2.status);
+    const other = await request(srv()).get(`/caregiver-supports/active?patientId=${pat2.body.id}`).set(bear(supA()));
+    expect(other.status).toBe(200);
+    expect(other.body.total ?? 0).toBe(0);
+    expect(JSON.stringify(other.body.entries ?? [])).not.toContain(key);
     // B 跨租戶拿 A 個案 id 查照顧者紀錄 → 取不到(個案落在 A 分區；跨界被擋的實證)。
     const bList = await request(srv()).get(cUrl).set(bear(supB()));
     expect([200, 403, 404]).toContain(bList.status);
