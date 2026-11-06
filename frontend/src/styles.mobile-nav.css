@@ -1,5 +1,86 @@
 /* T2 行動版底部 Tab 與個案頁「更多」收斂樣式。獨立檔，避免改動共用 styles.css。 */
 
+/* iPad/桌面頂欄「更多」分組選單：主要項平鋪、其餘收進下拉。 */
+.topnav-more {
+  position: relative;
+  display: inline-flex;
+}
+.navlink-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+.navlink-more-caret {
+  font-size: 0.7em;
+  transition: transform 0.18s ease;
+}
+.navlink-more.active .navlink-more-caret {
+  transform: rotate(180deg);
+}
+.topnav-more-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(168px, 1fr));
+  gap: 6px 16px;
+  min-width: 380px;
+  max-width: min(92vw, 560px);
+  padding: 14px 16px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e3e6e8);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--text, #1d2b27) 16%, transparent);
+}
+.topnav-more-group-title {
+  margin: 4px 0 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #5b6b66);
+  text-transform: uppercase;
+}
+.topnav-more-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--text, #1d2b27);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.topnav-more-item:hover {
+  background: var(--surface-2, #f4f6f5);
+}
+.topnav-more-item[aria-current='page'] {
+  color: var(--brand, #0b5c4f);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--brand, #0b5c4f) 10%, transparent);
+}
+.topnav-more-ic {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--brand, #0b5c4f) 10%, var(--surface, #fff));
+  color: var(--brand, #0b5c4f);
+  flex: 0 0 auto;
+}
+@media (max-width: 639px) {
+  /* 手機由底部 Tab 接手，頂欄「更多」選單不出現。 */
+  .topnav-more-panel {
+    display: none;
+  }
+}
+
 /* 「更多功能」展開鈕 */
 .care-more {
   margin-top: 10px;
