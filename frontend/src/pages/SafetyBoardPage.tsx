@@ -6,6 +6,7 @@ import { listAllergyBoard, type AllergyBoardRow } from '../api/allergy';
 import { listWoundBoard, type WoundBoardRow } from '../api/wound';
 import { listFallBoard, type FallBoardRow } from '../api/fall';
 import { listRestraintBoard, type RestraintBoardRow } from '../api/restraint';
+import Icon from '../components/Icon';
 
 const SEVERE_WOUND = new Set(['stage-3', 'stage-4', 'unstageable', 'deep-tissue-injury']);
 
@@ -51,7 +52,8 @@ export default function SafetyBoardPage() {
       {patientIds.length === 0 ? (
         <p className="muted">{t('safetyBoard.empty')}</p>
       ) : (
-        patientIds.map((pid) => {
+        <div className="board-grid">
+        {patientIds.map((pid) => {
           const pRestraints = by(restraints, pid);
           const pWounds = by(wounds, pid);
           const pFalls = by(falls, pid);
@@ -59,7 +61,10 @@ export default function SafetyBoardPage() {
           return (
             <section key={pid} className="card board-resident" aria-label={names.get(pid) ?? pid}>
               <div className="list-head">
-                <h2>{names.get(pid) ?? pid}</h2>
+                <div className="board-resident-lead">
+                  <span className="board-avatar" aria-hidden="true"><Icon name="residents" size={20} /></span>
+                  <h2>{names.get(pid) ?? pid}</h2>
+                </div>
                 <button type="button" className="btn-text" onClick={() => navigate(`/cases/${encodeURIComponent(pid)}`)}>{t('safetyBoard.open')}</button>
               </div>
               <ul className="flag-list">
@@ -80,7 +85,8 @@ export default function SafetyBoardPage() {
               </ul>
             </section>
           );
-        })
+        })}
+        </div>
       )}
     </div>
   );
