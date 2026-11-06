@@ -9,6 +9,7 @@ import './i18n';
 import './styles.css';
 import './styles.mobile-nav.css';
 import './styles.home.css';
+import './styles.list.css';
 
 // T1：離線寫入守衛須在任何 API 呼叫前安裝。
 installOfflineWriteGuard();

@@ -6,6 +6,7 @@ import { useApp } from '../state/AppState';
 import { listCases, lastSource } from '../api/cases';
 import { isOpaquePatientId } from '../api/fhir';
 import type { PatientCase } from '../types';
+import Icon from '../components/Icon';
 
 const STATUS_CLASS: Record<string, string> = {
   active: 'status-active',
@@ -109,6 +110,7 @@ export default function PatientListPage() {
                   status: c.statusLabel,
                 })}
               >
+                <span className="case-avatar" aria-hidden="true"><Icon name="residents" size={22} /></span>
                 <div className="case-card-main">
                   <span className="case-name">{c.displayName}</span>
                   <span className="case-meta">

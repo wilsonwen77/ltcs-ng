@@ -1,0 +1,87 @@
+/* 內容頁 iPad 優先視覺：個案清單卡片與首頁同一套語言（圖標 chip＋圓角＋hover 微浮＋可點箭頭）。
+   獨立檔、只覆蓋既有 class，不動共用 styles.css。 */
+
+/* 卡片：承接首頁卡片語彙，加頭像 chip 與右側箭頭 */
+.case-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 14px 40px 14px 14px; /* 右側留白給箭頭 */
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s, box-shadow 0.18s;
+}
+.case-card:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 50%, var(--border));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--brand) 14%, transparent);
+}
+.case-card:not(:disabled):active {
+  transform: translateY(0) scale(0.99);
+}
+
+/* 讓頭像靠左、內容撐開、標籤靠右 */
+.case-card-main {
+  flex: 1 1 auto;
+}
+
+/* 頭像 chip：圓角色塊人像，性別色調（文字仍在 meta，顏色僅輔助、不違 WCAG 1.4.1） */
+.case-avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  flex: 0 0 auto;
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  color: var(--brand);
+}
+.case-card[data-sex='female'] .case-avatar {
+  background: color-mix(in srgb, var(--female) 16%, var(--surface));
+  color: var(--female);
+}
+.case-card[data-sex='male'] .case-avatar {
+  background: color-mix(in srgb, var(--male) 16%, var(--surface));
+  color: var(--male);
+}
+
+/* 可點箭頭（CSS 畫，不佔用圖標系統）；停用卡片不顯示 */
+.case-card::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-top: 2px solid var(--text-muted);
+  transform: translateY(-50%) rotate(45deg);
+  opacity: 0.55;
+  transition: right 0.18s ease, opacity 0.18s ease;
+}
+.case-card:disabled::after {
+  display: none;
+}
+.case-card:not(:disabled):hover::after {
+  right: 12px;
+  opacity: 1;
+  border-color: var(--brand);
+}
+
+/* iPad 優先：寬螢幕雙欄善用空間、卡片更舒適 */
+@media (min-width: 768px) {
+  .case-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .case-card {
+    min-height: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-card {
+    transition: none;
+  }
+  .case-card:not(:disabled):hover {
+    transform: none;
+  }
+}
