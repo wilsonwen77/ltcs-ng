@@ -1,0 +1,15 @@
+{
+  "name": "LTCS-NG 長照平台",
+  "short_name": "長照NG",
+  "description": "長照第一線：一次輸入、自動跑完後續",
+  "lang": "zh-Hant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0b5c4f",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

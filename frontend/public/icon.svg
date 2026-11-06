@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="LTCS-NG">
+  <rect width="512" height="512" rx="96" fill="#0b5c4f"/>
+  <!-- maskable 安全區：字形置中於 80% 內 -->
+  <path d="M256 150c-34 0-62 26-62 60 0 48 62 102 62 102s62-54 62-102c0-34-28-60-62-60z" fill="#ffffff" opacity="0.95"/>
+  <rect x="236" y="250" width="40" height="112" rx="12" fill="#0b5c4f"/>
+  <rect x="200" y="286" width="112" height="40" rx="12" fill="#0b5c4f"/>
+</svg>
