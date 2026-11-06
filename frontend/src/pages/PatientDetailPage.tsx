@@ -46,6 +46,18 @@ const CARE_LINKS: { seg: string; key: string; icon: IconName; tone: string }[] =
   { seg: 'transport', key: 'cases.transport', icon: 'calendar', tone: 'ops' },
 ];
 
+// T2 iPhone 式收斂：床邊高頻 6 磚先行，其餘收進「更多」（全部功能仍可達、不刪頁）。
+const HIGH_FREQ_SEGS = new Set<string>([
+  'vital-signs',
+  'medication-administration',
+  'service-records',
+  'handovers',
+  'wounds',
+  'careplan',
+]);
+const PRIMARY_LINKS = CARE_LINKS.filter((l) => HIGH_FREQ_SEGS.has(l.seg));
+const MORE_LINKS = CARE_LINKS.filter((l) => !HIGH_FREQ_SEGS.has(l.seg));
+
 export default function PatientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { session } = useApp();
@@ -55,6 +67,7 @@ export default function PatientDetailPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [source, setSource] = useState<'live' | 'mock'>('mock');
+  const [showAllCare, setShowAllCare] = useState(false); // T2：展開其餘功能磚
 
   // storage:A：資料靠 httpOnly cookie；🔴 去敏：id 非 opaque（可能是真名，如直接貼 /cases/王大明）
   //   → 不以該 id 查詢或回顯，視為找不到（避免把真名用於請求/畫面）。
@@ -150,7 +163,7 @@ export default function PatientDetailPage() {
       <section className="card" aria-labelledby="sec-care">
         <h2 id="sec-care">{t('cases.careFunctions')}</h2>
         <div className="care-tiles">
-          {CARE_LINKS.map((l) => (
+          {(showAllCare ? CARE_LINKS : PRIMARY_LINKS).map((l) => (
             <button
               key={l.seg}
               type="button"
@@ -163,6 +176,17 @@ export default function PatientDetailPage() {
             </button>
           ))}
         </div>
+        {MORE_LINKS.length > 0 && (
+          // i18n：先用白話字串，另案補 i18n key（不影響功能）。
+          <button
+            type="button"
+            className="btn-text care-more"
+            aria-expanded={showAllCare}
+            onClick={() => setShowAllCare((v) => !v)}
+          >
+            {showAllCare ? '收合' : `更多功能（${MORE_LINKS.length}）`}
+          </button>
+        )}
       </section>
 
       <section className="card" aria-labelledby="sec-basic">

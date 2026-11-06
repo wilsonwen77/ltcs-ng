@@ -6,6 +6,7 @@ import { useApp } from '../state/AppState';
 import { SUBSYSTEMS } from '../types';
 import type { Subsystem } from '../types';
 import LanguageSwitcher from './LanguageSwitcher';
+import BottomNav from './BottomNav';
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const { session, role, subsystem, setSubsystem, logout } = useApp();
@@ -105,6 +106,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <main className="content" role="main">
         {children}
       </main>
+      <BottomNav />
     </div>
   );
 }

@@ -1,0 +1,107 @@
+/* T2 行動版底部 Tab 與個案頁「更多」收斂樣式。獨立檔，避免改動共用 styles.css。 */
+
+/* 「更多功能」展開鈕 */
+.care-more {
+  margin-top: 10px;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+/* 底部 Tab：桌面隱藏，手機（<640px）顯示為固定底欄 */
+.bottomnav {
+  display: none;
+}
+.bottomnav-sheet {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  /* 手機改用底部 Tab：頂欄 18 連結下沉（收斂入口） */
+  .topnav-links {
+    display: none;
+  }
+
+  .bottomnav {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    justify-content: space-around;
+    align-items: stretch;
+    background: var(--surface, #fff);
+    border-top: 1px solid var(--border, #e3e6e8);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+  }
+
+  .bottomnav-item {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 4px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted, #5b6b66);
+    font-size: 11px;
+    line-height: 1.1;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .bottomnav-item.active,
+  .bottomnav-item[aria-current='page'] {
+    color: var(--brand, #0b5c4f);
+    font-weight: 700;
+  }
+
+  /* 內容區讓出底欄高度，避免被遮 */
+  .content {
+    padding-bottom: 72px;
+  }
+
+  /* 「更多」抽屜 */
+  .bottomnav-sheet {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .bottomnav-sheet-panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--surface, #fff);
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .bottomnav-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .bottomnav-sheet-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 72px;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--surface-2, #f4f6f5);
+    color: var(--text, #1d2b27);
+    font-size: 12px;
+    text-align: center;
+    text-decoration: none;
+  }
+}

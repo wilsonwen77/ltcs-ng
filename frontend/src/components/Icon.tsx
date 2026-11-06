@@ -44,6 +44,9 @@ const PATHS: Record<IconName, string[]> = {
   dot: ['M12 12h.01M8 12h.01M16 12h.01'],
 };
 
+// 單一 icon map 的全部名稱（T3：供覆蓋率/完整性測試使用）。
+export const ICON_NAMES = Object.keys(PATHS) as IconName[];
+
 export default function Icon({
   name, size = 22, className, style, strokeWidth = 1.75,
 }: {
