@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { listCases } from '../api/cases';
 import { listHandoverBoard, type HandoverBoardRow, type Shift } from '../api/handover';
 import { listTaskBoard, setTaskStatus, type TaskBoardRow } from '../api/handoverTask';
+import Icon from '../components/Icon';
 
 export default function HandoverBoardPage() {
   const { t } = useTranslation();
@@ -68,13 +69,17 @@ export default function HandoverBoardPage() {
       {patientIds.length === 0 ? (
         <p className="muted">{t('handoverBoard.empty')}</p>
       ) : (
-        patientIds.map((pid) => {
+        <div className="board-grid">
+        {patientIds.map((pid) => {
           const pTasks = tasksByPatient.get(pid) ?? [];
           const pHandovers = (handoversByPatient.get(pid) ?? []).slice(0, 2);
           return (
             <section key={pid} className="card board-resident" aria-label={names.get(pid) ?? pid}>
               <div className="list-head">
-                <h2>{names.get(pid) ?? pid}</h2>
+                <div className="board-resident-lead">
+                  <span className="board-avatar" aria-hidden="true"><Icon name="residents" size={20} /></span>
+                  <h2>{names.get(pid) ?? pid}</h2>
+                </div>
                 <button type="button" className="btn-text" onClick={() => navigate(`/cases/${encodeURIComponent(pid)}/handovers`)}>
                   {t('handoverBoard.open')}
                 </button>
@@ -111,7 +116,8 @@ export default function HandoverBoardPage() {
               )}
             </section>
           );
-        })
+        })}
+        </div>
       )}
     </div>
   );

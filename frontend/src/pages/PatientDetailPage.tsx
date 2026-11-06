@@ -146,12 +146,15 @@ export default function PatientDetailPage() {
       </div>
 
       <header className="detail-head">
-        <div>
-          <h1>{c.displayName}</h1>
-          <p className="muted">
-            {c.statusLabel}
-            {c.lastAssessmentDate ? ` · ${t('cases.recentAssessment', { date: c.lastAssessmentDate })}` : ''}
-          </p>
+        <div className="detail-head-lead">
+          <span className="detail-avatar" data-sex={c.gender} aria-hidden="true"><Icon name="residents" size={26} /></span>
+          <div>
+            <h1>{c.displayName}</h1>
+            <p className="muted">
+              {c.statusLabel}
+              {c.lastAssessmentDate ? ` · ${t('cases.recentAssessment', { date: c.lastAssessmentDate })}` : ''}
+            </p>
+          </div>
         </div>
         <span className={`source-pill ${source}`}>
           {source === 'mock' ? t('cases.sourceMockShort') : 'FHIR'}

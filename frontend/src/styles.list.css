@@ -85,3 +85,61 @@
     transform: none;
   }
 }
+
+/* 個案詳情頭部：頭像 chip（性別色調）＋姓名/狀態一組，與清單一致 */
+.detail-head-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.detail-avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  flex: 0 0 auto;
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  color: var(--brand);
+}
+.detail-avatar[data-sex='female'] {
+  background: color-mix(in srgb, var(--female) 16%, var(--surface));
+  color: var(--female);
+}
+.detail-avatar[data-sex='male'] {
+  background: color-mix(in srgb, var(--male) 16%, var(--surface));
+  color: var(--male);
+}
+
+/* 交班看板：住民卡頭像 chip ＋ iPad 雙欄 */
+.board-resident-lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.board-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  flex: 0 0 auto;
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  color: var(--brand);
+}
+.board-grid {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .board-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  /* 卡片自身已有 margin-bottom，雙欄時由 grid gap 控制間距 */
+  .board-grid .board-resident {
+    margin-bottom: 0;
+  }
+}
