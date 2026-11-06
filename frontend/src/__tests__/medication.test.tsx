@@ -138,7 +138,9 @@ describe('registered medication route', () => {
   it('is reachable through the authenticated App router', async () => {
     render(<MemoryRouter initialEntries={['/medication']}><App /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: '藥品主檔' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: '藥品' })).toBeTruthy();
+    // T2：新增底部 Tab 後，「藥品」導覽連結同時存在於頂欄與底部 Tab（響應式雙導覽，
+    // 由 CSS 依視窗擇一顯示）。可達性原意＝至少有一條導覽連結可達，改用 getAllByRole。
+    expect(screen.getAllByRole('link', { name: '藥品' }).length).toBeGreaterThanOrEqual(1);
   });
 });
 
