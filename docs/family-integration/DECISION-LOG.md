@@ -264,6 +264,72 @@ tenant → purpose → subject scope → resource scope → time validity → co
 
 ---
 
+## 2026-11-07 — LC1 回信整合（追記、GOV0 M1 commit `6ec0eee` 之後）
+
+### DL-20261107-16｜LC1 回信整合、分歧 2 處解決、FHIR egress 分期交付
+
+**依據：** `[LC1→GOV0]` 回信、檔案 `D:/location/docs/FAMILY-REPLY-LC1-TO-GOV0-20261107.md`、LC1 治理層 commit `186e371` @ 2026-11-07 台北。
+
+**對照事實：** `D:/location/platform/infra/migrations/0006_audit_outbox.sql` 實測 outbox schema（確認 LC1 自述正確）。
+
+**本條整合 LC1 5 子題共識：**
+
+#### 1. Q1 卡號歸屬小修（已落地於 SYSTEM-RESPONSIBILITY-MATRIX §1）
+
+- T07 = Ingestion（非安全事件引擎）
+- 安全事件引擎 = T09A（domain）+ T09B（DB slice1）
+- 盤點 / 交接 = T12（Inventory + Handover）、不在 T08/T09
+- 資產位置 = T05A sites/assets + T06 zones/bindings + T08 positioning
+- 稽核 / Outbox = T13
+- 室外定位 = v0.4 §2.2 F10（Wilson 2026-11-06 新 scope、待 intent）
+
+#### 2. Q4 Outbox 3 欄缺口 → OP-16 擴範圍
+
+- 新增 3 欄（`received_at`、`retry_count`、`status`）、M 級 schema 擴展
+- 2 欄語義文件化（`idempotency_key` ≡ `event_id` + `UNIQUE (tenant_id, event_id)`；`source_version` ≡ 組合 `schema_version` + `aggregate_version`）
+- 不碰 Contract B v1.0 FROZEN；LC1 內部 migration（0028 / 0029）
+- 施工時機：Wilson 開 integration intent 後
+
+#### 3. OP-1 Codex 退修 — LC1 具體 schema 設計採納
+
+- T06 bindings 新增 4 欄：`valid_from` / `valid_to` / `binding_version` / `generation`
+- Unique 擴 `(tenant_id, device_id, asset_id, generation, valid_from)`
+- Index `(asset_id, generation, [valid_from, valid_to])` 供 resolver 查
+- 既有資料 backfill：`generation=1` / `valid_to=NULL` / `binding_version=1`
+- **對 Contract B 外部影響零**（generation 是 LC1 內部記帳、asset_id 字串格式不變）
+- **可不動 T07 safety domain**
+- 粗估 M 2–3 週；必須在 OP-5 phase2 之前完成
+
+#### 4. OP-2 FHIR egress — 採 LC1 phase1/phase2 切分建議
+
+- **Phase 1**（Flag 四碼 egress） = 可獨立交付、2–3 週；契約已凍（Contract B v1.0）、不需等 OP-5
+- **Phase 2**（Location + Observation） = **移 v1.2 companion**；依賴 OP-5 + OP-1 binding 時間模型（v1.1）
+- 整體 L 級、6–8 週（Phase 0 準備 1–2 週 + Phase 1 2–3 週 + 合規驗證 2–3 週 + E2E 1–2 週）
+- 阻塞：Wilson R1/R2 全擋；NG0 OP-3/OP-4 半擋；v1.1 OP-15/OP-16 半擋
+
+#### 5. OP-10 / OP-11 LC1 時程評估
+
+- OP-10（排車接送）= **M 2–3 週**、依賴 OP-7、不碰 FHIR 對外
+- OP-11（明房即時佔用）= **M–L 偏 L、4–6 週**、依賴 OP-7 + OP-14 + OP-4（🔴 待 Wilson）；LC1 感測層可先做
+
+#### 6. DL-20261107-10 location-safety-event URI 加註
+
+- LC1 side 之前已稱該 URI 為「候選 B pinned」
+- GOV0 本輪拍板之 URI（`https://fhir.ltcs-ng.tw/CodeSystem/location-safety-event`）＝ LC1 候選 B，兩邊對齊
+
+#### 7. LC1 Q5 書面確認 — 14 條決議 + Codex 3 關鍵待決
+
+- **無漏抄、無誤讀我方立場、無衝突 ✅**
+
+**狀態：** 🟢 本輪 LC1 側共識達成；NG0 側 msg `0092ec4f` 等 Claude 讀取；PQ2 offline、待上線。
+
+**本條 commit 路徑：**
+- GOV0 writer：`docs/family-integration/DECISION-LOG.md`（本條追加）
+- GOV0 writer：`docs/family-integration/OPEN-PROBLEM-LEDGER.md`（OP-1/2/10/11/16 更新）
+- GOV0 writer：`docs/family-integration/SYSTEM-RESPONSIBILITY-MATRIX.md`（§1 卡號修正）
+
+---
+
 ## 更新規則
 
 - 每新增一條決議，格式 `DL-<YYYYMMDD>-<NN>`

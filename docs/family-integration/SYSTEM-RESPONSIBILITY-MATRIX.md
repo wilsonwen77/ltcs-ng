@@ -16,9 +16,12 @@
 | 身分主檔（Patient/Practitioner/Organization/Location） | **NG0** | — | SMART/OIDC + 分項 Consent |
 | asset_id ↔ subject 解析（resolver） | **NG0** | LC1 送原始 asset_id | OP-1 退修中：binding valid_from/to、不可重用 |
 | Consent 服務（purpose/時效/撤銷） | **NG0** | — | fail-closed；Flag ingest 需驗 consent |
-| 室內 + 室外定位（RTLS） | **LC1** | — | T01-T13 封板 |
-| 安全事件（fall/bed-exit/zone-exit/wander-out） | **LC1** | NG0 接收為 Flag | Contract B phase1 |
-| 資產位置 / 盤點 / 交接 | **LC1** | — | T08/T09 |
+| 室內 RTLS 定位 | **LC1** | — | T07 Ingestion + T08 Positioning 封板 |
+| 室外定位 | **LC1**（Wilson 2026-11-06 新 scope 待 intent） | — | v0.4 §2.2 F10 🔴 未規劃 |
+| 安全事件引擎（fall/bed-exit/zone-exit/wander-out） | **LC1** | NG0 接收為 Flag | T09A domain + T09B DB slice1 封板；Contract B phase1 |
+| 資產位置 | **LC1** | — | T05A sites/assets + T06 zones/bindings + T08 positioning |
+| 盤點 / 交接 | **LC1** | — | T12 Inventory + Handover 封板（§8.1 歸位 / §8.2 清點 / §8.3 交接） |
+| 稽核 / Outbox | **LC1** | NG0 接收 | T13 Audit/Outbox；§7 Q4 擴 schema 參 OP-16 |
 | 遠距醫療平台（服務動線、流程） | **PQ2** | — | 六服務 hub |
 | 體適能指標 → FHIR Observation | **PQ2** | NG0 接收 | Contract A v1.0（6 項指標） |
 | 醫療器材硬體連接 + 遙測 + 分析 | **PQ2**（擴規格後） | — | OP-13，當前為非目標、L 級擴張、待 Wilson |
