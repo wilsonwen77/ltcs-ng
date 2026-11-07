@@ -133,9 +133,16 @@ tenant → purpose → subject scope → resource scope → time validity → co
 - **安全事件**（fall/bed-exit 等）→ 同步（SLA 短）
 - **盤點 / 位置**（非安全）→ 非同步（批次容忍）
 
-每事件必帶（**9 項、2026-11-07 依 DL-20261107-17 從 7 項擴至 9 項**）：`event_id` / `occurred_at` / `received_at` / `source_version` / `idempotency_key` / 重送次數 / 處置狀態 / **`tenant_id`** / **`capability_key`**。
+每事件必帶**事件本體 7 項**：`event_id` / `occurred_at` / `received_at` / `source_version` / `idempotency_key` / 重送次數 / 處置狀態。
 
-**`tenant_id` + `capability_key` 必帶理由（NG0 技術補充 2）：** 第 4 層執行期 policy check（依 tenant/capability/purpose/subject type 判定）需在事件體內查到；放在 body 而非僅 header、讓重放與審計也能單憑事件自證。LC1 egress payload 要同步補、OP-16 承擔落地。
+**租戶標籤統一走 FHIR metadata（Wilson 2026-11-07 拍板選項 B、DL-20261107-19）：**
+
+- `tenant_id` → FHIR `meta.security`（system 由 hub 定）
+- `capability_key` → FHIR `meta.tag`（system 由 hub 定）
+- 適用：**三方皆同**（長照 Flag、定位 Flag egress、遠距醫療 Observation）
+- 理由：遠距醫療本走 FHIR Resource 不走事件制；統一用 FHIR 標準 `meta` 讓三方共用同一位置、policy check 接收端統一讀取、符合 FHIR 國際慣例、未來新接入最順
+- OP-16 承擔規格化（取代原「事件 body 加 2 欄」方案）
+- 第 4 層執行期 policy check 讀 resource 的 `meta.security` + `meta.tag` 做判定
 
 ---
 

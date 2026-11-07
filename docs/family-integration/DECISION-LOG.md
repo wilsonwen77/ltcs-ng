@@ -434,6 +434,40 @@ DECISION-LOG 標題「第一輪決議（14 條）」已改為「15 條」（實�
 
 ---
 
+## 2026-11-07 — 租戶標籤位置統一（Wilson 拍板選項 B）
+
+### DL-20261107-19｜租戶標籤統一走 FHIR metadata
+
+**依據：** Wilson 2026-11-07 14:49 台北親口拍板選項 B。
+
+**背景：** 三方書面確認後浮現技術分歧 —— tenant_id + capability_key 放哪？
+- 長照 + 定位：原方案「事件 body 加 2 欄」
+- 遠距醫療：Observation 走 FHIR Resource、改放 `meta.security` / `meta.tag`
+- 我提案 A/B/C 三選、建議 B
+
+**決議：** 採**選項 B — 三方統一走 FHIR metadata**
+- `tenant_id` → `meta.security`
+- `capability_key` → `meta.tag`
+- 適用：長照 Flag、定位 Flag egress、遠距醫療 Observation 皆同
+- 事件本體 7 項不變（event_id / occurred_at / received_at / source_version / idempotency_key / 重送次數 / 處置狀態）
+
+**理由：**
+- 符合 FHIR 國際標準
+- 未來新接入（醫材、其他體適能提供者）最順
+- 三方共用同一位置、hub policy check 讀取統一
+
+**衍生工作：**
+- 長照 + 定位要把原「事件 body 9 欄」改成「FHIR extension/meta 包法」
+- 遠距醫療本來就這樣、不改
+- OP-16 第三次修正（取代第二次 body 擴充）
+- SYSTEM-RESPONSIBILITY-MATRIX §7 落地
+- 三方待通知更新實作方向
+- 施工時機仍是 Wilson 開 integration intent 後
+
+**關聯 OP：** OP-16
+
+---
+
 ## 更新規則
 
 - 每新增一條決議，格式 `DL-<YYYYMMDD>-<NN>`
