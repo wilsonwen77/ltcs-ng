@@ -6,7 +6,7 @@
 
 ---
 
-## 2026-11-07 — GOV0 session 成立與第一輪決議（14 條）
+## 2026-11-07 — GOV0 session 成立與第一輪決議（15 條）
 
 ### DL-20261107-01｜GOV0 session 成立
 
@@ -232,9 +232,9 @@ tenant → purpose → subject scope → resource scope → time validity → co
 
 **提案：** 治理 owner 獨立於 NG0 runtime writer、但**不新增平行施工 session**；NG0 暫代受約束 registry、不能單方改 Contract A/B。
 
-**狀態：** 🟡 本 session（GOV0）成立 = 滿足結構要求；Contract A/B 已凍、本章程明訂不得單方改。
+**狀態：** 🟢 **RESOLVED → 方案 B**（詳見 DL-20261107-C2-RESOLVED）。舊狀態「🟡 滿足結構要求」被取代、結構層面要求物理獨立。
 
-**關聯 OP：** OP-8。
+**關聯 OP：** OP-8（已滿足）、**OP-17（GOV0 獨立 repo 搬遷，新開）**。
 
 ---
 
@@ -261,6 +261,38 @@ tenant → purpose → subject scope → resource scope → time validity → co
 - 紅線 OP（🔴 待 Wilson）：OP-2 / OP-3 / OP-4 / OP-13 / OP-15
 - GOV0 M1 里程碑：**本次 commit 完成**
 - GOV0 M2 使命：協調三方把 v1.1 companion 框好、等 Wilson 開 integration intent 再進施工
+
+---
+
+## 2026-11-07 — C2 架構裁定（Wilson 當場拍板方案 B、由 NG0 轉達）
+
+### DL-20261107-C2-RESOLVED｜GOV0 真正獨立（方案 B）
+
+**依據：** NG0 session 2026-11-07 回信 `D:/life/ltcs-ng/docs/FAMILY-REPLY-NG0-TO-GOV0-20261107.md` §三轉達 Wilson 當場拍板。NG0 自述「經 Wilson 同意才發此訊息」。
+
+**提案來源：** Codex 整合評估②（治理 owner 獨立於 NG0 runtime writer）；NG0 從 README §3/§7/§0.5 確認「職責分離 ✅ 達到、物理獨立 ❌ 未達」。
+
+**裁定內容：** 採**方案 B — GOV0 真正獨立**
+- GOV0 應移出 NG0 repo（現 `D:/life/ltcs-ng`）
+- 建立 GOV0 **自己的 repo + 自己的 intent**
+- 與 NG0 徹底切開、杜絕「NG0 把自身需求當家族標準」
+
+**跨 session 轉達性質（GOV0 自我約束）：** 本條依 peer（NG0）轉達 Wilson 口頭裁定記入。**搬遷動作本身屬 L 級架構操作、紅線**；GOV0 本輪僅記決議、不啟動搬遷。搬遷啟動需 Wilson **直接**對 GOV0 session 下達指令（而非 peer 轉達），才合規 QF-03a「只有 Wilson 的直接 user message 授權」。
+
+**搬遷執行者與邊界（NG0 立場、GOV0 採納）：**
+1. 搬遷屬 **GOV0/Wilson 工作**，不在 NG0 scope；NG0 不代建、不代搬
+2. 搬遷完成前：`docs/family-integration/**` 仍是 GOV0 single writer，NG0 絕不寫入
+3. 搬遷完成後：兩 repo 跨界協議改走 SendMessage + 各自帳本；NG0 續以 `D:/life/ltcs-ng` 為自己的產品 repo
+
+**衍生工作（記入 OP-17）：**
+- 新開 **OP-17｜GOV0 獨立 repo 搬遷**，狀態 🔴 **待 Wilson 直接指令**
+- 待 Wilson 於 GOV0 session（360070）直接下達搬遷指令後才啟動
+- 搬遷範圍：建新 repo、移 `docs/family-integration/**` 全部五檔、重建 intent、更新所有跨 session 訊息路徑
+- 搬遷完成後、本條狀態改為 🟢 FULLY-EXECUTED
+
+**關聯 OP：** OP-8（GOV0 session 成立、結構要求滿足）、OP-17（物理獨立、新開）。
+
+**超越（SUPERSEDES）：** DL-20261107-C2 原狀態「🟡 滿足結構要求」。
 
 ---
 
@@ -327,6 +359,61 @@ tenant → purpose → subject scope → resource scope → time validity → co
 - GOV0 writer：`docs/family-integration/DECISION-LOG.md`（本條追加）
 - GOV0 writer：`docs/family-integration/OPEN-PROBLEM-LEDGER.md`（OP-1/2/10/11/16 更新）
 - GOV0 writer：`docs/family-integration/SYSTEM-RESPONSIBILITY-MATRIX.md`（§1 卡號修正）
+
+---
+
+## 2026-11-07 — NG0 回信整合（追記、GOV0 M1 commit `6c516c3` 之後）
+
+### DL-20261107-17｜NG0 回信整合、Q1-Q5 全確認、3 紅線 OP 時程、2 技術補充採納
+
+**依據：** `[NG0→GOV0]` 回信、檔案 `D:/life/ltcs-ng/docs/FAMILY-REPLY-NG0-TO-GOV0-20261107.md`、SendMessage from NG0 session local_a03d594d @ 2026-11-07 台北。
+
+**對照事實：** NG0 自述【實測】C-01 逐物件授權已做並經 Codex 審；resolver/outbox/policy/projection 全部 NOT-BUILT（NG0 誠實標註）。
+
+**本條整合 NG0 6 子題共識：**
+
+#### 1. Q1-Q5 全部一致、無漏抄、無誤讀、無根本衝突 ✅
+
+NG0 確認 GOV0 五份治理文件忠實抄錄。核心立場對齊。
+
+#### 2. C2 架構裁定（詳見 DL-20261107-C2-RESOLVED）
+
+Wilson 當場拍板方案 B、GOV0 獨立 repo；衍生 OP-17（搬遷執行待 Wilson 直接指令）。
+
+#### 3. OP-3 NG0 評估採納
+
+- 模組複雜度：**L**（安全正確性核心、非 M）
+- 不改 Flag 映射格式，但要新增 binding 時間表 + Device.identifier↔asset_id crosswalk + 解析服務 + ingest 接線
+- 粗估 **3–5 週**
+- **擋於 OP-1**（binding 時間/版本模型須先凍）；與 OP-16 耦合
+
+#### 4. OP-4 NG0 評估採納
+
+- 骨架沿用 SMART-on-FHIR / 標準 OIDC provider、不自造
+- 分項 Consent 服務自建（purpose/時空降級/撤銷即時性/break-glass/join policy）
+- 粗估 **(a) auth 2–3 週 + (b) Consent 4–6 週 = 6–9 週**
+- 是 OP-15 前置
+
+#### 5. OP-15 NG0 切片建議採納
+
+- Phase 1 = ingest 時同步查 consent 當下有效性（fail-closed）、不含撤銷即時推送、**M 1-2 週**、可與 OP-4(a) 並行
+- Phase 2 = 撤銷即時性（推送失效事件 + 三方 cache 失效 + 既有資料處置）、**L**、併入 OP-4(b)
+
+#### 6. 技術補充採納 2 項
+
+- **補充 1 — OP-11 明房界線**：SYSTEM-RESPONSIBILITY-MATRIX §1 OP-11 行 + OP-11 定義補一句「LC1 感測 → NG0 **併進**床位視圖 ≠ LC1 寫回 NG0 床位 canonical 權威」。防權威被侵蝕。
+- **補充 2 — 事件必帶欄位擴 2 欄**：SYSTEM-RESPONSIBILITY-MATRIX §7 事件必帶欄位從 7 項 → **9 項**，增列 `tenant_id` + `capability_key`（第 4 層執行期 policy check 需要）。OP-16 範圍再擴。
+
+#### 7. 筆誤修正
+
+DECISION-LOG 標題「第一輪決議（14 條）」已改為「15 條」（實際 DL-01~15）。
+
+**狀態：** 🟢 本輪 NG0 側共識達成；LC1 已確認（DL-20261107-16）；**PQ2 待上線**。
+
+**本條 commit 路徑：**
+- GOV0 writer：`docs/family-integration/DECISION-LOG.md`（本條 + C2-RESOLVED + 筆誤修正）
+- GOV0 writer：`docs/family-integration/OPEN-PROBLEM-LEDGER.md`（OP-3/4/11/15/16 補 NG0 評估 + 新開 OP-17）
+- GOV0 writer：`docs/family-integration/SYSTEM-RESPONSIBILITY-MATRIX.md`（§7 事件欄位 7→9、§1/§3.1 OP-11 界線補註）
 
 ---
 

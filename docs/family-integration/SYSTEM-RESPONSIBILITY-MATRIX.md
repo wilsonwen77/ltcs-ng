@@ -64,7 +64,7 @@
 |---|---|---|---|---|
 | `ltcs.cap.location-safety-event` | LC1 | NG0 | v1.0 FROZEN | phase1 四碼 fall/bed-exit/zone-exit/wander-out |
 | `ltcs.cap.staff-transport`（排車接送） | LC1 | NG0 | v1.1 草案 | OP-10；含狀態機 request/accept/assign/arrive/cancel/no-show |
-| `ltcs.cap.bed-occupancy-realtime`（明房即時佔用） | LC1（感測） | NG0（併進床位視圖） | v1.1 草案 | OP-11；需 FP/FN/感測離線/人工覆核規則 |
+| `ltcs.cap.bed-occupancy-realtime`（明房即時佔用） | LC1（感測） | NG0（**併進**床位視圖、**不覆寫** canonical） | v1.1 草案 | OP-11；需 FP/FN/感測離線/人工覆核規則。**權威界線（NG0 補充 2026-11-07）：LC1 感測 → NG0 併進視圖 ≠ LC1 寫回 NG0 床位 canonical 權威**；bed-assignment canonical 仍歸 NG0 |
 | `pleq.cap.fitness-observation` | PQ2 | NG0 | v1.0 FROZEN | Contract A 6 項體適能指標 |
 | `pleq.cap.device-telemetry` | PQ2 | NG0 | 🔴 OP-13 擴規格待 Wilson | 醫材硬體遙測 |
 
@@ -133,7 +133,9 @@ tenant → purpose → subject scope → resource scope → time validity → co
 - **安全事件**（fall/bed-exit 等）→ 同步（SLA 短）
 - **盤點 / 位置**（非安全）→ 非同步（批次容忍）
 
-每事件必帶：`event_id` / `occurred_at` / `received_at` / `source_version` / `idempotency_key` / 重送次數 / 處置狀態。
+每事件必帶（**9 項、2026-11-07 依 DL-20261107-17 從 7 項擴至 9 項**）：`event_id` / `occurred_at` / `received_at` / `source_version` / `idempotency_key` / 重送次數 / 處置狀態 / **`tenant_id`** / **`capability_key`**。
+
+**`tenant_id` + `capability_key` 必帶理由（NG0 技術補充 2）：** 第 4 層執行期 policy check（依 tenant/capability/purpose/subject type 判定）需在事件體內查到；放在 body 而非僅 header、讓重放與審計也能單憑事件自證。LC1 egress payload 要同步補、OP-16 承擔落地。
 
 ---
 
