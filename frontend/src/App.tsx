@@ -57,6 +57,9 @@ import AssessmentSelfEvaluationPage from './pages/AssessmentSelfEvaluationPage';
 import CaseRespitePage from './pages/CaseRespitePage';
 import ChargeReferencePage from './pages/ChargeReferencePage';
 import ChargeEstimatePage from './pages/ChargeEstimatePage';
+import IncidentQuickReportPage from './pages/IncidentQuickReportPage';
+import CaseIncidentPage from './pages/CaseIncidentPage';
+import IncidentBoardPage from './pages/IncidentBoardPage';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const { session, loading } = useApp();
@@ -102,6 +105,7 @@ export default function App() {
                 <Route path="/cases/:id/immunizations" element={<CaseImmunizationPage />} />
                 <Route path="/cases/:id/wounds" element={<CaseWoundPage />} />
                 <Route path="/cases/:id/falls" element={<CaseFallPage />} />
+                <Route path="/cases/:id/incidents" element={<CaseIncidentPage />} />
                 <Route path="/cases/:id/repositions" element={<CaseRepositionPage />} />
                 <Route path="/cases/:id/eliminations" element={<CaseEliminationPage />} />
                 <Route path="/cases/:id/fluid-intakes" element={<CaseFluidIntakePage />} />
@@ -124,6 +128,8 @@ export default function App() {
                 <Route path="/org-roles" element={<OrgRolePage />} />
                 <Route path="/handover-board" element={<HandoverBoardPage />} />
                 <Route path="/safety-board" element={<SafetyBoardPage />} />
+                <Route path="/incident-report" element={<IncidentQuickReportPage />} />
+                <Route path="/incident-board" element={<IncidentBoardPage />} />
                 <Route path="/location-board" element={<LocationBoardPage />} />
                 <Route path="/appointment-board" element={<AppointmentBoardPage />} />
                 <Route path="/transport-board" element={<TransportBoardPage />} />

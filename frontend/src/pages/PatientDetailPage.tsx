@@ -30,6 +30,7 @@ const CARE_LINKS: { seg: string; key: string; icon: IconName; tone: string }[] =
   { seg: 'hygienes', key: 'cases.hygienes', icon: 'hygiene', tone: 'care' },
   { seg: 'wounds', key: 'cases.wounds', icon: 'wound', tone: 'risk' },
   { seg: 'falls', key: 'cases.falls', icon: 'fall', tone: 'risk' },
+  { seg: 'incidents', key: 'cases.incidents', icon: 'safety', tone: 'risk' },
   { seg: 'restraints', key: 'cases.restraints', icon: 'restraint', tone: 'risk' },
   { seg: 'pain', key: 'cases.pain', icon: 'pain', tone: 'risk' },
   { seg: 'allergies', key: 'cases.allergies', icon: 'allergy', tone: 'risk' },

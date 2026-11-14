@@ -11,6 +11,7 @@ import type { Subsystem } from '../types';
 import Icon, { type IconName } from './Icon';
 import LanguageSwitcher from './LanguageSwitcher';
 import BottomNav from './BottomNav';
+import IncidentFab from './IncidentFab';
 
 type NavItem = { to: string; end?: boolean; icon: IconName; key: ParseKeys };
 type NavGroup = { titleKey: ParseKeys; items: NavItem[] };
@@ -33,6 +34,7 @@ const MORE_GROUPS: NavGroup[] = [
   {
     titleKey: 'app.navGroupBoards',
     items: [
+      { to: '/incident-board', icon: 'safety', key: 'app.navIncidentBoard' },
       { to: '/safety-board', icon: 'safety', key: 'app.navSafetyBoard' },
       { to: '/location-board', icon: 'location', key: 'app.navLocationBoard' },
       { to: '/appointment-board', icon: 'calendar', key: 'app.navAppointmentBoard' },
@@ -160,6 +162,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <main className="content" role="main">
         {children}
       </main>
+      <IncidentFab />
       <BottomNav />
     </div>
   );
