@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Headers,
@@ -146,7 +147,10 @@ export class IncidentController {
     const readback = await this.fhir.read(ctx.tenant, 'Observation', incidentId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
-    this.assertReadback(authorized, patientId, severity, idempotencyKey);
+    // 🔴 Major-2 修：冪等語意＝同 key 命中既有筆時，若送入內容(類型/嚴重度)與既有不符＝同鍵不同內容衝突→409，
+    // 不得靜默回舊筆。相同內容的重放仍回 200 既有筆（真冪等）。
+    if (!created) this.assertIdempotentContentMatch(authorized, incidentType, severity);
+    this.assertReadback(authorized, patientId, incidentType, severity, idempotencyKey);
 
     // ② 事件編排層：自動建內部通知 Task（冪等綁同一 incident key，重放不重複建）。
     const task = await this.createNotifyTask(ctx, {
@@ -212,10 +216,15 @@ export class IncidentController {
     const readback = await this.fhir.read(ctx.tenant, 'Task', taskId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
+    // Minor-1：除 for/focus 外，加驗 Task 專屬 code 與冪等 identifier（防誤認他型 Task）。
+    const taskIdentifierOk = (authorized as { identifier?: Array<{ system?: unknown; value?: unknown }> }).identifier
+      ?.some((i) => i.system === INCIDENT_TASK_IDEMPOTENCY_SYSTEM && i.value === taskIdemKey);
     if (
       authorized.resourceType !== 'Task'
       || (authorized as { for?: { reference?: unknown } }).for?.reference !== `Patient/${args.patientId}`
       || (authorized as { focus?: { reference?: unknown } }).focus?.reference !== `Observation/${args.incidentId}`
+      || !this.isIncidentTask(authorized)
+      || !taskIdentifierOk
     ) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'incident task readback mismatch');
     }
@@ -389,7 +398,8 @@ export class IncidentController {
 
     const now = Date.now();
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    const bundle = await this.fhir.search(ctx.tenant, 'Task', { subject: `Patient/${patientId}`, [sec.key]: sec.value, _sort: '-authored-on' });
+    // 🔴 Major-1 修：FHIR R4 Task 無 `subject` 搜尋參數，病人軸為 `patient`（對映 Task.for）；用錯參數真 HAPI 會回空/400。
+    const bundle = await this.fhir.search(ctx.tenant, 'Task', { patient: `Patient/${patientId}`, [sec.key]: sec.value, _sort: '-authored-on' });
     const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorizedBundle, ctx.patient);
     const entries: Array<FhirResource & { overdue?: boolean }> = [];
@@ -577,7 +587,30 @@ export class IncidentController {
     return id;
   }
 
-  private assertReadback(resource: FhirResource, patientId: string, severity: IncidentSeverity, idempotencyKey: string): void {
+  /** 讀出意外 Observation 的類型 component（INCIDENT_TYPE_SYSTEM 的 code）。 */
+  private incidentTypeOf(resource: FhirResource): string | null {
+    const comps = (resource as { component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> } }> }).component;
+    for (const comp of comps ?? []) {
+      for (const c of comp.code?.coding ?? []) {
+        if (c.system === INCIDENT_TYPE_SYSTEM && typeof c.code === 'string') return c.code;
+      }
+    }
+    return null;
+  }
+
+  /** 🔴 Major-2：冪等命中既有筆時，送入內容(類型/嚴重度)須與既有一致，否則同鍵不同內容衝突→409。 */
+  private assertIdempotentContentMatch(existing: FhirResource, incidentType: IncidentType, severity: IncidentSeverity): void {
+    const existingType = this.incidentTypeOf(existing);
+    const existingSeverity = (existing as { valueString?: unknown }).valueString;
+    if (existingType !== incidentType || existingSeverity !== severity) {
+      throw new ConflictException({
+        code: 'LTCS-INCIDENT-409-IDEMPOTENCY-CONFLICT',
+        message: '同一 Idempotency-Key 不得用於不同意外內容（類型/嚴重度）',
+      });
+    }
+  }
+
+  private assertReadback(resource: FhirResource, patientId: string, incidentType: IncidentType, severity: IncidentSeverity, idempotencyKey: string): void {
     const row = resource as FhirResource & {
       status?: unknown;
       subject?: { reference?: unknown };
@@ -591,6 +624,7 @@ export class IncidentController {
       || row.subject?.reference !== `Patient/${patientId}`
       || !identifierOk
       || row.valueString !== severity
+      || this.incidentTypeOf(resource) !== incidentType
       || !this.isIncident(resource)
     ) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'incident readback mismatch');

@@ -185,4 +185,37 @@ describe('Incident（意外快報①＋事件編排②）endpoint', () => {
     const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Task.r' } });
     expect((await request(app.getHttpServer()).get('/incidents/tasks/board').set({ Authorization: `Bearer ${patientToken}` })).status).toBe(403);
   });
+
+  // ── 退修回歸（Codex 審查 R1）──
+  it('Major-1：個案通知清單用 R4 合法 Task 參數 `patient`（非 subject）並回該病人 Task', async () => {
+    await submit(body(), 'm1-1');
+    const spy = jest.spyOn(store, 'search');
+    const r = await request(app.getHttpServer()).get('/incidents/tasks/active?patientId=pat-A1')
+      .set({ Authorization: `Bearer ${token('user/Patient.r user/Task.r')}` });
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(1);
+    const taskSearch = spy.mock.calls.find((c) => c[1] === 'Task');
+    expect(taskSearch).toBeTruthy();
+    expect(taskSearch![2]).toHaveProperty('patient', 'Patient/pat-A1');
+    expect(taskSearch![2]).not.toHaveProperty('subject'); // R4 Task 無 subject 搜尋參數
+    spy.mockRestore();
+  });
+
+  it('Major-2：同 Idempotency-Key 不同內容(類型/嚴重度)→409；相同內容→200 真冪等', async () => {
+    const first = await submit(body({ incidentType: 'choking', severity: 'moderate' }), 'm2-1');
+    expect(first.status).toBe(201);
+    expect((await submit(body({ incidentType: 'fall', severity: 'moderate' }), 'm2-1')).status).toBe(409); // 類型衝突
+    expect((await submit(body({ incidentType: 'choking', severity: 'severe' }), 'm2-1')).status).toBe(409); // 嚴重度衝突
+    const sameReplay = await submit(body({ incidentType: 'choking', severity: 'moderate' }), 'm2-1');
+    expect(sameReplay.status).toBe(200); // 內容相同＝真冪等
+    expect(sameReplay.body.resource.id).toBe(first.body.resource.id);
+  });
+
+  it('Minor-2：相同內容重放後，通知 Task 仍只有一筆（不重複建）', async () => {
+    await submit(body(), 'min-1');
+    await submit(body(), 'min-1');
+    const board = await request(app.getHttpServer()).get('/incidents/tasks/board')
+      .set({ Authorization: `Bearer ${token('user/Task.r')}` });
+    expect(board.body.total).toBe(1);
+  });
 });
