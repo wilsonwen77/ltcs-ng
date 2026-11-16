@@ -3,7 +3,7 @@ import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
 import { hasPatientScope, scopesAllow } from '../auth/scope';
-import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
+import { AuthzCode, AuthzForbiddenException, FhirUnavailableException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
 import { assertIdempotentContentMatch, contentFingerprint, fingerprintIdentifier, rawString } from '../common/idempotency-fingerprint';
@@ -70,10 +70,21 @@ export class ActivityController {
     const ctx = this.ctx(req); this.scope(ctx, 'Patient', 'r'); this.scope(ctx, 'Observation', 'r'); const patientId = this.id(patientRaw, 'patientId');
     if (hasPatientScope(ctx.scopes) && ctx.patient !== patientId) throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'patient-scope may only list launch patient');
     const patient = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Patient', patientId), ctx.tenant); if (hasPatientScope(ctx.scopes)) this.tenantAuthz.enforcePatientScope(patient, ctx.patient!);
-    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant); const bundle = this.tenantAuthz.enforce(await this.fhir.search(ctx.tenant, 'Observation', { subject: `Patient/${patientId}`, status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' }), ctx.tenant);
-    // 逐筆再比對 subject（防禦縱深）：search 的 subject 參數只是「下游承諾」，
-    // 若下游 compartment 外洩或忽略 subject，仍不得把同租戶別病人的活動紀錄混入本病人清單。
-    const entries = (Array.isArray((bundle as any).entry) ? (bundle as any).entry : []).map((e: any) => e.resource).filter((r: any) => r?.resourceType === 'Observation' && r.subject?.reference === `Patient/${patientId}` && r.code?.coding?.some((c: any) => c.system === ACTIVITY_CODE_SYSTEM && c.code === ACTIVITY_CODE));
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant); const bundle = this.tenantAuthz.enforce(await this.fhir.search(ctx.tenant, 'Observation', { subject: `Patient/${patientId}`, status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' }), ctx.tenant) as FhirResource & { entry?: unknown };
+    // 🔴 M3 依賴失敗不得偽裝成功：下游回 malformed（非 searchset Bundle、或 entry 非陣列）→ 明確 dependency error，
+    //    不得當「沒有活動(total 0)」靜默回 200。合法空結果 entry 可為 undefined/[]（照回 total 0）。
+    if (bundle.resourceType !== 'Bundle') throw new FhirUnavailableException('activity list expected searchset Bundle');
+    if (bundle.entry !== undefined && !Array.isArray(bundle.entry)) throw new FhirUnavailableException('activity list Bundle.entry malformed');
+    const rawEntries: any[] = Array.isArray(bundle.entry) ? bundle.entry : [];
+    // 逐筆防禦縱深：search 的 subject 參數只是「下游承諾」，若下游 compartment 外洩或忽略 subject，
+    // 仍不得把同租戶別病人的活動紀錄混入本病人清單；patient-scope 另逐筆 enforcePatientScope（malformed/無法綁 patient 的 fail-closed）。
+    const entries: any[] = [];
+    for (const e of rawEntries) {
+      const r = e?.resource;
+      if (r?.resourceType !== 'Observation' || r.subject?.reference !== `Patient/${patientId}` || !r.code?.coding?.some((c: any) => c.system === ACTIVITY_CODE_SYSTEM && c.code === ACTIVITY_CODE)) continue;
+      if (hasPatientScope(ctx.scopes)) this.tenantAuthz.enforcePatientScope(r, ctx.patient!);
+      entries.push(r);
+    }
     res.status(200); return { patientId, total: entries.length, entries };
   }
   private ctx(req: Request): SmartContext { return (req as any)[SMART_CONTEXT_KEY]; }

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { ActivityModule } from '../src/activity/activity.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { ACTIVITY_CODE, ACTIVITY_CODE_SYSTEM, ACTIVITY_PHASE_MARKER, ACTIVITY_PHASE_SYSTEM } from '../src/activity/activity.contract';
+import { ACTIVITY_CODE, ACTIVITY_CODE_SYSTEM, ACTIVITY_IDEMPOTENCY_SYSTEM, ACTIVITY_PHASE_MARKER, ACTIVITY_PHASE_SYSTEM } from '../src/activity/activity.contract';
 import { FhirResource } from '../src/tenant/tenant-authz.service';
 import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
 
@@ -13,6 +13,32 @@ function activityObs(id: string, patientId: string, tenant: string): FhirResourc
   return {
     resourceType: 'Observation', id,
     meta: { security: [{ system: TENANT_SYSTEM, code: tenant }], versionId: '1' },
+    status: 'final',
+    code: { coding: [{ system: ACTIVITY_CODE_SYSTEM, code: ACTIVITY_CODE }] },
+    subject: { reference: `Patient/${patientId}` },
+  } as FhirResource;
+}
+
+/** 下游 search 回 malformed Bundle（entry 非陣列、仍帶租戶標籤過 enforce）→ 驗 list 不假綠成 total:0。 */
+class MalformedListStore extends FakeFhirStore {
+  async search(): Promise<FhirResource> {
+    return { resourceType: 'Bundle', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] }, entry: 'not-an-array' } as unknown as FhirResource;
+  }
+}
+/** 下游 readback 回缺 phase component 的 Observation（錯誤 envelope）→ 驗 create 不假綠。 */
+class BadReadbackStore extends FakeFhirStore {
+  async read(p: string, rt: string, id: string): Promise<FhirResource> {
+    const base = await super.read(p, rt, id);
+    if (rt === 'Observation' && base.resourceType === 'Observation') { const bad = JSON.parse(JSON.stringify(base)); delete (bad as { component?: unknown }).component; return bad as FhirResource; }
+    return base;
+  }
+}
+/** 種一筆「有冪等鍵 identifier 但無內容指紋」的既有活動（模擬他路徑/舊資料落地）→ 驗 NO-FINGERPRINT fail-closed。 */
+function activityNoFingerprint(id: string, patientId: string, tenant: string, key: string): FhirResource {
+  return {
+    resourceType: 'Observation', id,
+    meta: { security: [{ system: TENANT_SYSTEM, code: tenant }], versionId: '1' },
+    identifier: [{ system: ACTIVITY_IDEMPOTENCY_SYSTEM, value: key }],
     status: 'final',
     code: { coding: [{ system: ACTIVITY_CODE_SYSTEM, code: ACTIVITY_CODE }] },
     subject: { reference: `Patient/${patientId}` },
@@ -44,11 +70,16 @@ describe('Activity record skeleton', () => {
     expect(replay.status).toBe(200); expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
 
-  it('allow：三階段 scheduled/checked-in/outcome 皆可建立（活動生命週期）', async () => {
+  it('allow：三階段 scheduled/checked-in/outcome 皆可建立並逐筆驗 phase 落地（獨立記錄、非狀態機）', async () => {
+    const phaseOf = (body: any) => body.resource.component.find((c: any) => c.code.coding.some((x: any) => x.system === ACTIVITY_PHASE_SYSTEM && x.code === ACTIVITY_PHASE_MARKER)).valueCodeableConcept.coding[0].code;
     const s = await submit({ phase: 'scheduled' }, 'act-s');
     const c = await submit({ phase: 'checked-in' }, 'act-c');
     const o = await submit({ phase: 'outcome', note: '個案參與度高、情緒穩定' }, 'act-o');
     expect([s.status, c.status, o.status]).toEqual([201, 201, 201]);
+    // dependency：三筆各自 readback 的 phase component 實際落地對應（非只斷言 201）。
+    expect(phaseOf(s.body)).toBe('scheduled');
+    expect(phaseOf(c.body)).toBe('checked-in');
+    expect(phaseOf(o.body)).toBe('outcome');
   });
 
   it('🔴 冪等衝突：同 key 換 note → 409（同鍵不同內容，不得靜默回原 200）', async () => {
@@ -57,6 +88,31 @@ describe('Activity record skeleton', () => {
     const conflict = await submit({ phase: 'outcome', note: '第二版成效' }, 'act-conf');
     expect(conflict.status).toBe(409);
     expect(conflict.body.code).toBe('LTCS-ACTIVITY-409-IDEMPOTENCY-CONFLICT');
+  });
+
+  it('🔴 冪等 fail-closed：既有筆缺內容指紋（同鍵命中）→ 409 NO-FINGERPRINT（不得靜默回原 200）', async () => {
+    // 種一筆有冪等鍵 identifier 但無 fingerprint 的既有活動；同 key 送出命中→4-arg helper 無指紋→擲 409。
+    const localApp = await boot(new FakeFhirStore(false, [...SEED, activityNoFingerprint('act-nofp-seed', 'pat-A1', TENANT_A, 'act-nofp')]));
+    try {
+      const r = await request(localApp.getHttpServer()).post('/activities').set({ Authorization: auth, 'Idempotency-Key': 'act-nofp' }).send({ patientId: 'pat-A1', activityType: 'physical-exercise', phase: 'scheduled' });
+      expect(r.status).toBe(409); expect(r.body.code).toBe('LTCS-ACTIVITY-409-IDEMPOTENCY-NO-FINGERPRINT');
+    } finally { await localApp.close(); }
+  });
+
+  it('🔴 dependency failure(create)：readback envelope 缺 phase component → 403（不假綠）', async () => {
+    const localApp = await boot(new BadReadbackStore(false));
+    try {
+      const r = await request(localApp.getHttpServer()).post('/activities').set({ Authorization: auth, 'Idempotency-Key': 'act-badrb' }).send({ patientId: 'pat-A1', activityType: 'physical-exercise', phase: 'scheduled' });
+      expect(r.status).toBe(403); expect(JSON.stringify(r.body)).toContain('CROSS-PATIENT');
+    } finally { await localApp.close(); }
+  });
+
+  it('🔴 dependency failure(list)：下游回 malformed Bundle(entry 非陣列) → 503（不偽裝成 total:0）', async () => {
+    const localApp = await boot(new MalformedListStore(false));
+    try {
+      const r = await request(localApp.getHttpServer()).get('/activities/active?patientId=pat-A1').set({ Authorization: auth });
+      expect(r.status).toBe(503); expect(JSON.stringify(r.body)).toContain('LTCS-FHIR-503-UPSTREAM-UNAVAILABLE');
+    } finally { await localApp.close(); }
   });
 
   it('deny：非白名單 activityType（含計價類）與非法 phase → 400', async () => {

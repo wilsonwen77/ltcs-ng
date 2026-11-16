@@ -17,7 +17,12 @@ export const ACTIVITY_TYPES = [
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
-/** 活動生命週期階段：排程 / 簽到 / 成效記錄。 */
+/**
+ * 活動生命週期階段：排程 / 簽到 / 成效記錄。
+ * 🔴 phase 為「獨立階段標記」、非順序狀態機：三階段各自是一筆獨立 Observation（各自冪等鍵），
+ *    不強制 scheduled→checked-in→outcome 順序、不跨筆校驗前置狀態。
+ *    （如未來需嚴格狀態機，另以獨立 workflow 模組承載，非本記錄骨架職責。）
+ */
 export const ACTIVITY_PHASES = ['scheduled', 'checked-in', 'outcome'] as const;
 export type ActivityPhase = (typeof ACTIVITY_PHASES)[number];
 
