@@ -66,11 +66,22 @@ describe('MedicationAdministration（給藥 eMAR）endpoint', () => {
     expect(first.body.resource.dosage.route.text).toBe('PO');
   });
 
-  it('🔴 冪等衝突：同 key 換 dose → 409（同鍵不同內容，不得靜默回原 200）', async () => {
+  it.each<[string, Record<string, unknown>]>([
+    ['dose', { dose: '2 錠' }],
+    ['route', { route: 'IV' }],
+    ['effectiveDateTime', { performedDateTime: '2026-02-02T09:00:00Z' }],
+    ['performer', { performerId: 'prac-2' }],
+    ['note', { note: 'n2' }],
+  ])('🔴 冪等衝突：同 key 換 %s → 409（同鍵不同內容，不得靜默回原 200）', async (label, change) => {
     const orderId = await createOrder();
-    const first = await administer({ patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed', dose: '1 錠' }, 'adm-conf');
+    const base = {
+      patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed',
+      dose: '1 錠', route: 'PO', performedDateTime: '2026-01-01T08:00:00Z', performerId: 'prac-1', note: 'n1',
+    };
+    const key = `adm-conf-${label}`;
+    const first = await administer(base, key);
     expect(first.status).toBe(201);
-    const conflict = await administer({ patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed', dose: '2 錠' }, 'adm-conf');
+    const conflict = await administer({ ...base, ...change }, key);
     expect(conflict.status).toBe(409);
     expect(conflict.body.code).toBe('LTCS-MEDADM-409-IDEMPOTENCY-CONFLICT');
   });

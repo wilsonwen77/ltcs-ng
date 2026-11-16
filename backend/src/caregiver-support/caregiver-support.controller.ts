@@ -35,7 +35,7 @@ export class CaregiverSupportController {
     const landedId = typeof found.resource.id === 'string' ? found.resource.id : ''; if (!/^[A-Za-z0-9\-.]{1,64}$/.test(landedId)) throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'support readback missing id');
     const readback = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Observation', landedId), ctx.tenant);
     // 🔴 冪等命中既有筆：同鍵不同內容→409（不得靜默回原 200）；相同內容才回原筆。
-    if (!found.created) assertIdempotentContentMatch(readback, fingerprint, 'LTCS-CAREGIVER-409-IDEMPOTENCY-CONFLICT');
+    if (!found.created) assertIdempotentContentMatch(readback, fingerprint, 'LTCS-CAREGIVER-409-IDEMPOTENCY-CONFLICT', 'LTCS-CAREGIVER-409-IDEMPOTENCY-NO-FINGERPRINT');
     this.assertReadback(readback, patientId, relatedPersonId, key, supportType);
     res.status(found.created ? 201 : 200); return { created: found.created, resource: readback };
   }

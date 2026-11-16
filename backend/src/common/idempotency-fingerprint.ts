@@ -23,12 +23,14 @@ export function rawString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
-/** 以穩定序列化（排序 key、null 以 sentinel 區分空字串）計算業務內容指紋。 */
+/**
+ * 計算業務內容指紋。
+ * 🔴 無歧義編碼：JSON.stringify 排序後的 [key,value] 陣列。字串由 JSON 引號界定、控制字元跳脫，
+ *   null 與空字串、任意含 \u0000/\u0001 等分隔字元的值皆可區分——杜絕「用分隔符/sentinel 注入
+ *   構造不同內容卻得相同 canonical」的指紋碰撞（M1 安全退修，鏡像既有逐欄比對無法被繞過）。
+ */
 export function contentFingerprint(fields: Record<string, string | null>): string {
-  const canonical = Object.keys(fields)
-    .sort()
-    .map((k) => `${k}=${fields[k] === null ? '\u0000' : fields[k]}`)
-    .join('\u0001');
+  const canonical = JSON.stringify(Object.keys(fields).sort().map((k) => [k, fields[k]]));
   return createHash('sha256').update(canonical).digest('hex').slice(0, 32);
 }
 
@@ -38,15 +40,29 @@ export function fingerprintIdentifier(fingerprint: string): { system: string; va
 }
 
 /**
- * 冪等命中既有筆時：若既有筆存有指紋且與本次內容指紋不符＝同鍵不同內容→擲 409。
- * 既有筆無指紋（舊資料）時不阻擋（向後相容；新建筆一律帶指紋）。
+ * 冪等命中既有筆時的一致性把關（fail-closed）：
+ *  - 既有筆無指紋 identifier＝無法確認冪等一致性→擲 409（noFingerprintCode）。
+ *    🔴 M2 退修：本系統無正式資料（紅線禁真人/正式資料）、所有新筆一律帶指紋，故不保留「無指紋放行」缺口。
+ *  - 既有筆有指紋但與本次內容指紋不符＝同鍵不同內容→擲 409（conflictCode）。
+ *  - 指紋相同才回原筆 200（真冪等，呼叫端不擲）。
  */
-export function assertIdempotentContentMatch(existing: FhirResource, fingerprint: string, errorCode: string): void {
+export function assertIdempotentContentMatch(
+  existing: FhirResource,
+  fingerprint: string,
+  conflictCode: string,
+  noFingerprintCode: string,
+): void {
   const existingFp = (existing as { identifier?: Array<{ system?: unknown; value?: unknown }> }).identifier
     ?.find((i) => i.system === IDEMPOTENCY_FINGERPRINT_SYSTEM)?.value;
-  if (typeof existingFp === 'string' && existingFp !== fingerprint) {
+  if (typeof existingFp !== 'string') {
     throw new ConflictException({
-      code: errorCode,
+      code: noFingerprintCode,
+      message: '既有筆缺內容指紋，無法確認冪等一致性，請以新 Idempotency-Key 重新送出',
+    });
+  }
+  if (existingFp !== fingerprint) {
+    throw new ConflictException({
+      code: conflictCode,
       message: '同一 Idempotency-Key 不得用於不同內容（同鍵不同內容衝突）',
     });
   }

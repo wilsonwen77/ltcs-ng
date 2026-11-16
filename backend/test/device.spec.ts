@@ -3,8 +3,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { DEVICE_TYPE_SYSTEM } from '../src/device/device.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A } from './fixtures';
+import { DEVICE_TYPE_SYSTEM, DEVICE_USE_IDEMPOTENCY_SYSTEM } from '../src/device/device.contract';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from './fixtures';
 
 const token = (scope = 'user/Patient.r user/DeviceUseStatement.cr') =>
   mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope } });
@@ -49,6 +49,26 @@ describe('Device（輔具使用）endpoint', () => {
     const conflict = await submit(body({ deviceType: 'walker' }), 'dv-conf');
     expect(conflict.status).toBe(409);
     expect(conflict.body.code).toBe('LTCS-DEVICE-409-IDEMPOTENCY-CONFLICT');
+  });
+
+  it('🔴 M2 fail-closed：命中無指紋既有筆 → 409 NO-FINGERPRINT（不得靜默回 200）', async () => {
+    const noFp = {
+      resourceType: 'DeviceUseStatement', id: 'dev-nofp',
+      meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' },
+      identifier: [{ system: DEVICE_USE_IDEMPOTENCY_SYSTEM, value: 'nofp-1' }],
+      status: 'active', subject: { reference: 'Patient/pat-A1' },
+      device: { concept: { coding: [{ system: DEVICE_TYPE_SYSTEM, code: 'wheelchair' }] } },
+    };
+    const s = new FakeFhirStore(false, [...SEED, noFp as never]);
+    const ref = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(s).compile();
+    const localApp = ref.createNestApplication(); await localApp.init();
+    try {
+      const r = await request(localApp.getHttpServer()).post('/device-uses')
+        .set({ Authorization: `Bearer ${token()}`, 'Idempotency-Key': 'nofp-1' })
+        .send(body({ deviceType: 'wheelchair' }));
+      expect(r.status).toBe(409);
+      expect(r.body.code).toBe('LTCS-DEVICE-409-IDEMPOTENCY-NO-FINGERPRINT');
+    } finally { await localApp.close(); }
   });
 
   it('類別白名單全可建；白名單外 → 400', async () => {

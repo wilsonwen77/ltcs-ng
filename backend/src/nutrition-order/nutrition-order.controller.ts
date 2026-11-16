@@ -101,7 +101,7 @@ export class NutritionOrderController {
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
     // 🔴 冪等命中既有筆：同鍵不同內容→409（不得靜默回原 200）；相同內容才回原筆。
-    if (!created) assertIdempotentContentMatch(authorized, fingerprint, 'LTCS-NUTRITION-409-IDEMPOTENCY-CONFLICT');
+    if (!created) assertIdempotentContentMatch(authorized, fingerprint, 'LTCS-NUTRITION-409-IDEMPOTENCY-CONFLICT', 'LTCS-NUTRITION-409-IDEMPOTENCY-NO-FINGERPRINT');
     this.assertReadback(authorized, patientId, dietType, idempotencyKey);
     res.status(created ? 201 : 200);
     return { created, resource: authorized };
