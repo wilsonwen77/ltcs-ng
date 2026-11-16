@@ -34,6 +34,13 @@ describe('Caregiver support record skeleton', () => {
     expect(first.body.resource.valueCodeableConcept.coding[0]).toMatchObject({ system: CAREGIVER_SUPPORT_CODE_SYSTEM, code: 'skills-training' });
     expect(replay.status).toBe(200); expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
+  it('🔴 冪等衝突：同 key 換 note → 409（同鍵不同內容，不得靜默回原 200）', async () => {
+    const first = await submit({ note: '第一版備註' }, 'cs-conf');
+    expect(first.status).toBe(201);
+    const conflict = await submit({ note: '第二版備註' }, 'cs-conf');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe('LTCS-CAREGIVER-409-IDEMPOTENCY-CONFLICT');
+  });
   it('白名單與病人綁定失敗會拒絕', async () => {
     expect((await submit({ supportType: 'payment-calculation' }, 'cs-x')).status).toBe(400);
     expect((await submit({ relatedPersonId: 'rp-missing' }, 'cs-y')).status).toBe(403);

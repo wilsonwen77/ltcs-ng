@@ -53,7 +53,8 @@ describe('MedicationAdministration（給藥 eMAR）endpoint', () => {
   it('給藥 completed：綁醫囑、五對對人+對藥通過，201；同 key 重放→200', async () => {
     const orderId = await createOrder();
     const first = await administer({ patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed', dose: '1 錠', route: 'PO' });
-    const replay = await administer({ patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed' });
+    // 真冪等重放＝相同內容（含 dose/route）才回原筆 200；若換內容則為 409（見下一測試）。
+    const replay = await administer({ patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed', dose: '1 錠', route: 'PO' });
     expect(first.status).toBe(201);
     expect(replay.status).toBe(200);
     expect(replay.body.resource.id).toBe(first.body.resource.id);
@@ -63,6 +64,15 @@ describe('MedicationAdministration（給藥 eMAR）endpoint', () => {
     });
     expect(first.body.resource.dosage.text).toBe('1 錠');
     expect(first.body.resource.dosage.route.text).toBe('PO');
+  });
+
+  it('🔴 冪等衝突：同 key 換 dose → 409（同鍵不同內容，不得靜默回原 200）', async () => {
+    const orderId = await createOrder();
+    const first = await administer({ patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed', dose: '1 錠' }, 'adm-conf');
+    expect(first.status).toBe(201);
+    const conflict = await administer({ patientId: 'pat-A1', medicationRequestId: orderId, nhiCode: CODE, status: 'completed', dose: '2 錠' }, 'adm-conf');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe('LTCS-MEDADM-409-IDEMPOTENCY-CONFLICT');
   });
 
   it('🔴 五對對藥失敗：給與醫囑不同的藥 → 400 DRUG-MISMATCH（故意違規被擋）', async () => {

@@ -18,6 +18,7 @@ import { hasPatientScope, scopesAllow } from '../auth/scope';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
+import { assertIdempotentContentMatch, contentFingerprint, fingerprintIdentifier, rawString } from '../common/idempotency-fingerprint';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
   DIET_TYPE_SYSTEM,
@@ -59,6 +60,8 @@ export class NutritionOrderController {
     const dateTime = this.dateTime(body?.dateTime);
     const performerId = this.optionalId(body?.performerId, 'performerId');
     const note = this.optionalNote(body?.note);
+    // 🔴 完整內容指紋：同鍵換 dietType/dateTime/orderer/note 任一欄＝不同內容。
+    const fingerprint = contentFingerprint({ patientId, dietType, dateTime: rawString(body?.dateTime), performerId, note });
 
     const patient = await this.fhir.read(ctx.tenant, 'Patient', patientId);
     const authorizedPatient = this.tenantAuthz.enforce(patient, ctx.tenant);
@@ -73,7 +76,7 @@ export class NutritionOrderController {
     const resource = {
       resourceType: 'NutritionOrder',
       meta: { profile: [NUTRITION_ORDER_PROFILE] },
-      identifier: [{ system: NUTRITION_ORDER_IDEMPOTENCY_SYSTEM, value: idempotencyKey }],
+      identifier: [{ system: NUTRITION_ORDER_IDEMPOTENCY_SYSTEM, value: idempotencyKey }, fingerprintIdentifier(fingerprint)],
       status: 'active',
       intent: 'order',
       patient: { reference: `Patient/${patientId}` },
@@ -97,6 +100,8 @@ export class NutritionOrderController {
     const readback = await this.fhir.read(ctx.tenant, 'NutritionOrder', landedId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
+    // 🔴 冪等命中既有筆：同鍵不同內容→409（不得靜默回原 200）；相同內容才回原筆。
+    if (!created) assertIdempotentContentMatch(authorized, fingerprint, 'LTCS-NUTRITION-409-IDEMPOTENCY-CONFLICT');
     this.assertReadback(authorized, patientId, dietType, idempotencyKey);
     res.status(created ? 201 : 200);
     return { created, resource: authorized };

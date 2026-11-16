@@ -18,6 +18,7 @@ import { hasPatientScope, scopesAllow } from '../auth/scope';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
+import { assertIdempotentContentMatch, contentFingerprint, fingerprintIdentifier, rawString } from '../common/idempotency-fingerprint';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
   DEVICE_TYPE_SYSTEM,
@@ -58,6 +59,8 @@ export class DeviceController {
     const deviceType = this.deviceType(body?.deviceType);
     const recordedOn = this.recordedOn(body?.recordedOn);
     const note = this.optionalText(body?.note, 'note', 1000);
+    // 🔴 完整內容指紋：同鍵換 deviceType/recordedOn/note 任一欄＝不同內容。
+    const fingerprint = contentFingerprint({ patientId, deviceType, recordedOn: rawString(body?.recordedOn), note });
 
     const patient = await this.fhir.read(ctx.tenant, 'Patient', patientId);
     const authorizedPatient = this.tenantAuthz.enforce(patient, ctx.tenant);
@@ -72,7 +75,7 @@ export class DeviceController {
     const resource = {
       resourceType: 'DeviceUseStatement',
       meta: { profile: [DEVICE_USE_PROFILE] },
-      identifier: [{ system: DEVICE_USE_IDEMPOTENCY_SYSTEM, value: idempotencyKey }],
+      identifier: [{ system: DEVICE_USE_IDEMPOTENCY_SYSTEM, value: idempotencyKey }, fingerprintIdentifier(fingerprint)],
       status: 'active',
       subject: { reference: `Patient/${patientId}` },
       recordedOn,
@@ -94,6 +97,8 @@ export class DeviceController {
     const readback = await this.fhir.read(ctx.tenant, 'DeviceUseStatement', landedId);
     const authorized = this.tenantAuthz.enforce(readback, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
+    // 🔴 冪等命中既有筆：同鍵不同內容→409（不得靜默回原 200）；相同內容才回原筆。
+    if (!created) assertIdempotentContentMatch(authorized, fingerprint, 'LTCS-DEVICE-409-IDEMPOTENCY-CONFLICT');
     this.assertReadback(authorized, patientId, deviceType, idempotencyKey);
     res.status(created ? 201 : 200);
     return { created, resource: authorized };

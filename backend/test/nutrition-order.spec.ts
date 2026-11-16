@@ -43,6 +43,14 @@ describe('NutritionOrder（飲食醫囑）endpoint', () => {
     expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
 
+  it('🔴 冪等衝突：同 key 換 dietType → 409（同鍵不同內容，不得靜默回原 200）', async () => {
+    const first = await submit(body({ dietType: 'diabetic' }), 'no-conf');
+    expect(first.status).toBe(201);
+    const conflict = await submit(body({ dietType: 'renal' }), 'no-conf');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe('LTCS-NUTRITION-409-IDEMPOTENCY-CONFLICT');
+  });
+
   it('餐型白名單全可建；白名單外 → 400', async () => {
     for (const d of ['regular', 'soft', 'pureed', 'liquid', 'low-salt', 'renal', 'tube-feeding']) {
       expect((await submit(body({ dietType: d }), `d-${d}`)).status).toBe(201);

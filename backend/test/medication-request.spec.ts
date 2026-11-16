@@ -66,6 +66,14 @@ describe('MedicationRequest（開藥／醫囑）endpoint', () => {
     expect(found.total).toBe(1);
   });
 
+  it('🔴 冪等衝突：同 key 換 dosageText → 409（同鍵不同內容，不得靜默回原 200）', async () => {
+    const first = await submit(body('pat-A1', candidate.nhiCode, { dosageText: '每日一次' }), 'rx-conf');
+    expect(first.status).toBe(201);
+    const conflict = await submit(body('pat-A1', candidate.nhiCode, { dosageText: '每日三次' }), 'rx-conf');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe('LTCS-MEDREQ-409-IDEMPOTENCY-CONFLICT');
+  });
+
   it('領域差異：同病人同藥、不同 Idempotency-Key → 可合法重開（兩筆都 201，非去重）', async () => {
     const first = await submit(body(), 'rx-key-1');
     const second = await submit(body(), 'rx-key-2');

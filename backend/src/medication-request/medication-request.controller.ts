@@ -20,6 +20,7 @@ import { hasPatientScope, scopesAllow } from '../auth/scope';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
+import { assertIdempotentContentMatch, contentFingerprint, fingerprintIdentifier } from '../common/idempotency-fingerprint';
 import { NHI_DRUG_CODE_SYSTEM } from '../medication/medication.contract';
 import { MedicationMasterService } from '../medication/medication-master.service';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
@@ -64,6 +65,8 @@ export class MedicationRequestController {
     const careType = this.careType(body?.careType);
     const requesterId = this.optionalId(body?.requesterId, 'requesterId');
     const dosageText = this.optionalDosage(body?.dosageText);
+    // 🔴 完整內容指紋：同鍵換 careType/requester/dosage/藥碼 任一欄＝不同內容。
+    const fingerprint = contentFingerprint({ patientId, nhiCode, careType, requesterId, dosageText });
 
     if (!this.medicationMaster.isReady()) {
       throw new ServiceUnavailableException({
@@ -100,7 +103,7 @@ export class MedicationRequestController {
     const resource = {
       resourceType: 'MedicationRequest',
       meta: { profile: [MEDICATION_REQUEST_PROFILE] },
-      identifier: [{ system: MEDICATION_REQUEST_IDEMPOTENCY_SYSTEM, value: idempotencyKey }],
+      identifier: [{ system: MEDICATION_REQUEST_IDEMPOTENCY_SYSTEM, value: idempotencyKey }, fingerprintIdentifier(fingerprint)],
       status: 'active',
       intent: 'order',
       subject: { reference: `Patient/${patientId}` },
@@ -136,7 +139,9 @@ export class MedicationRequestController {
     if (hasPatientScope(ctx.scopes) && ctx.patient) {
       this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
     }
-    this.assertReadback(authorized, patientId, nhiCode, idempotencyKey);
+    // 🔴 冪等命中既有筆：同鍵不同內容→409（不得靜默回原 200）；相同內容才回原筆。
+    if (!created) assertIdempotentContentMatch(authorized, fingerprint, 'LTCS-MEDREQ-409-IDEMPOTENCY-CONFLICT');
+    this.assertReadback(authorized, patientId, nhiCode, idempotencyKey, careType, requesterId, dosageText);
     res.status(created ? 201 : 200);
     return { created, resource: authorized };
   }
@@ -276,13 +281,24 @@ export class MedicationRequestController {
     return value as MedicationRequestCareType;
   }
 
-  private assertReadback(resource: FhirResource, patientId: string, nhiCode: string, idempotencyKey: string): void {
+  private assertReadback(
+    resource: FhirResource,
+    patientId: string,
+    nhiCode: string,
+    idempotencyKey: string,
+    careType: MedicationRequestCareType | null,
+    requesterId: string | null,
+    dosageText: string | null,
+  ): void {
     const row = resource as FhirResource & {
       status?: unknown;
       intent?: unknown;
       subject?: { reference?: unknown };
       identifier?: Array<{ system?: unknown; value?: unknown }>;
       medicationCodeableConcept?: { coding?: Array<{ system?: unknown; code?: unknown }> };
+      category?: Array<{ coding?: Array<{ system?: unknown; code?: unknown }> }>;
+      requester?: { reference?: unknown };
+      dosageInstruction?: Array<{ text?: unknown }>;
     };
     const identifierOk = row.identifier?.some(
       (item) => item.system === MEDICATION_REQUEST_IDEMPOTENCY_SYSTEM && item.value === idempotencyKey,
@@ -290,6 +306,11 @@ export class MedicationRequestController {
     const codeOk = row.medicationCodeableConcept?.coding?.some(
       (item) => item.system === NHI_DRUG_CODE_SYSTEM && item.code === nhiCode,
     );
+    // 選填欄位：若請求有帶，落地筆須同步帶且一致（補驗 careType/requester/dosage，防落地掉欄）。
+    const careTypeOk = careType === null
+      || !!row.category?.some((cat) => cat.coding?.some((c) => c.system === MEDICATION_REQUEST_CARE_TYPE_SYSTEM && c.code === careType));
+    const requesterOk = requesterId === null || row.requester?.reference === `Practitioner/${requesterId}`;
+    const dosageOk = dosageText === null || !!row.dosageInstruction?.some((d) => d.text === dosageText);
     if (
       row.resourceType !== 'MedicationRequest'
       || row.status !== 'active'
@@ -297,6 +318,9 @@ export class MedicationRequestController {
       || row.subject?.reference !== `Patient/${patientId}`
       || !identifierOk
       || !codeOk
+      || !careTypeOk
+      || !requesterOk
+      || !dosageOk
     ) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'conditional create readback mismatch');
     }

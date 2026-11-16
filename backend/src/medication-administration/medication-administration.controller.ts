@@ -18,6 +18,7 @@ import { hasPatientScope, scopesAllow } from '../auth/scope';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
+import { assertIdempotentContentMatch, contentFingerprint, fingerprintIdentifier, rawString } from '../common/idempotency-fingerprint';
 import { NHI_DRUG_CODE_SYSTEM } from '../medication/medication.contract';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
@@ -65,6 +66,11 @@ export class MedicationAdministrationController {
     const performedDateTime = this.performedDateTime(body?.performedDateTime);
     const performerId = this.optionalId(body?.performerId, 'performerId');
     const note = this.optionalText(body?.note, 'note', 1000);
+    // 🔴 完整內容指紋：同鍵換 dose/route/effectiveDateTime/performer/note/status 等任一欄＝不同內容。
+    const fingerprint = contentFingerprint({
+      patientId, requestId, nhiCode, status, notGivenReason, dose, route,
+      performedDateTime: rawString(body?.performedDateTime), performerId, note,
+    });
 
     // 讀回病人：租戶 +（patient-scope）compartment 把關。
     const patient = await this.fhir.read(ctx.tenant, 'Patient', patientId);
@@ -103,7 +109,7 @@ export class MedicationAdministrationController {
     const resource = {
       resourceType: 'MedicationAdministration',
       meta: { profile: [MEDICATION_ADMINISTRATION_PROFILE] },
-      identifier: [{ system: MEDICATION_ADMINISTRATION_IDEMPOTENCY_SYSTEM, value: idempotencyKey }],
+      identifier: [{ system: MEDICATION_ADMINISTRATION_IDEMPOTENCY_SYSTEM, value: idempotencyKey }, fingerprintIdentifier(fingerprint)],
       status,
       medicationCodeableConcept: { coding: [{ system: NHI_DRUG_CODE_SYSTEM, code: nhiCode }] },
       subject: { reference: `Patient/${patientId}` },
@@ -136,6 +142,8 @@ export class MedicationAdministrationController {
     if (hasPatientScope(ctx.scopes) && ctx.patient) {
       this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
     }
+    // 🔴 冪等命中既有筆：同鍵不同內容→409（不得靜默回原 200）；相同內容才回原筆。
+    if (!created) assertIdempotentContentMatch(authorized, fingerprint, 'LTCS-MEDADM-409-IDEMPOTENCY-CONFLICT');
     this.assertReadback(authorized, patientId, nhiCode, requestId, status, idempotencyKey);
     res.status(created ? 201 : 200);
     return { created, resource: authorized };

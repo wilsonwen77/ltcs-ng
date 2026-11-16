@@ -43,6 +43,14 @@ describe('Device（輔具使用）endpoint', () => {
     expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
 
+  it('🔴 冪等衝突：同 key 換 deviceType → 409（同鍵不同內容，不得靜默回原 200）', async () => {
+    const first = await submit(body({ deviceType: 'wheelchair' }), 'dv-conf');
+    expect(first.status).toBe(201);
+    const conflict = await submit(body({ deviceType: 'walker' }), 'dv-conf');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe('LTCS-DEVICE-409-IDEMPOTENCY-CONFLICT');
+  });
+
   it('類別白名單全可建；白名單外 → 400', async () => {
     for (const d of ['walker', 'cane', 'hearing-aid', 'dentures', 'glasses', 'oxygen', 'nasogastric-tube', 'urinary-catheter']) {
       expect((await submit(body({ deviceType: d }), `d-${d}`)).status).toBe(201);
