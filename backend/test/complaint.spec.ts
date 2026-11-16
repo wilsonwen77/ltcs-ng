@@ -4,7 +4,10 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { ComplaintModule } from '../src/complaint/complaint.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
+
+// 同租戶第二位住民（測同租戶跨病人隔離）。
+const patA2 = { resourceType: 'Patient', id: 'pat-A2', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' } };
 
 // greenfield 模組：app.module.ts 尚未接線（控制 session 最後接），故同時 import AppModule（供全域 Auth/Tenant/Config）
 // ＋ ComplaintModule（加 /complaints 控制器），FHIR_CLIENT override 為 FakeFhirStore。不改 app.module 即可測。
@@ -18,7 +21,7 @@ describe('Complaint（申訴）endpoint', () => {
   let store: FakeFhirStore;
 
   beforeEach(async () => {
-    store = new FakeFhirStore(false, [...SEED]);
+    store = new FakeFhirStore(false, [...SEED, patA2]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule, ComplaintModule] })
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .compile();
@@ -66,6 +69,26 @@ describe('Complaint（申訴）endpoint', () => {
     const conflict = await create(body({ description: '乙內容（換了）' }), 'c-idem');
     expect(conflict.status).toBe(409);
     expect(conflict.body.code).toBe('LTCS-COMPLAINT-409-IDEMPOTENCY-CONFLICT');
+  });
+
+  it('冪等（Codex M2）：同 key、同 patient/description、換 performerId→409（指紋納受理人員）', async () => {
+    const first = await create(body({ performerId: 'prac-1' }), 'c-perf');
+    expect(first.status).toBe(201);
+    const conflict = await create(body({ performerId: 'prac-2' }), 'c-perf');
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe('LTCS-COMPLAINT-409-IDEMPOTENCY-CONFLICT');
+  });
+
+  it('回覆去識別（write-pipeline）：resolution 含 PII→readback note 已抹為 [REDACTED-*]、不留原值', async () => {
+    const c = await create(body(), 'c-deid');
+    const id = c.body.resource.id;
+    await setStatus(id, 'in-progress');
+    const done = await setStatus(id, 'completed', { resolution: '已致電家屬 0912345678 說明處理' });
+    expect(done.status).toBe(200);
+    const notes = done.body.resource.note ?? [];
+    const joined = JSON.stringify(notes);
+    expect(joined).toContain('[REDACTED-PHONE]');
+    expect(joined).not.toContain('0912345678');
   });
 
   // ── deny：狀態轉移 ──
@@ -135,6 +158,16 @@ describe('Complaint（申訴）endpoint', () => {
     }
   });
 
+  it('隔離（Codex 測試缺口）：同租戶 pat-A2 的申訴不得出現在 pat-A1 清單', async () => {
+    await create(body({ patientId: 'pat-A1', description: 'A1 的' }), 'iso-a1');
+    await create(body({ patientId: 'pat-A2', description: 'A2 的' }), 'iso-a2');
+    const r = await request(app.getHttpServer()).get('/complaints/active?patientId=pat-A1')
+      .set({ Authorization: `Bearer ${token('user/Patient.r user/Task.r')}` });
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(1);
+    expect(r.body.entries[0].for.reference).toBe('Patient/pat-A1');
+  });
+
   // ── 看板（跨住民，user 層）──
   it('看板：回全租戶申訴；status=received 過濾只回未處理', async () => {
     await create(body({ patientId: 'pat-A1', description: 'A1 申訴' }), 'bd-1');
@@ -145,5 +178,15 @@ describe('Complaint（申訴）endpoint', () => {
     expect(all.body.total).toBe(2);
     const open = await request(app.getHttpServer()).get('/complaints/board?status=received').set({ Authorization: `Bearer ${token('user/Task.r')}` });
     expect(open.body.total).toBe(1);
+  });
+
+  it('隔離（Codex 測試缺口）：跨租戶資料不出現在看板（TENANT_B 申訴不入 TENANT_A 看板）', async () => {
+    await create(body({ patientId: 'pat-A1', description: 'A 租戶申訴' }), 'xb-a', 'user/Patient.r user/Task.cru', TENANT_A);
+    await create(body({ patientId: 'pat-B1', description: 'B 租戶申訴' }), 'xb-b', 'user/Patient.r user/Task.cru', TENANT_B);
+    const boardA = await request(app.getHttpServer()).get('/complaints/board')
+      .set({ Authorization: `Bearer ${token('user/Task.r', TENANT_A)}` });
+    expect(boardA.status).toBe(200);
+    expect(boardA.body.total).toBe(1);
+    expect(boardA.body.entries[0].for.reference).toBe('Patient/pat-A1');
   });
 });

@@ -71,8 +71,8 @@ export class ComplaintController {
 
     await this.assertPatient(ctx, patientId);
 
-    // 內容指紋涵蓋業務欄位（同鍵不同內容→409）。
-    const fingerprint = contentFingerprint({ patientId, description });
+    // 內容指紋涵蓋【所有】業務欄位（同鍵不同內容→409）。含 performerId（Codex M2：漏欄會讓換受理人員被靜默忽略）。
+    const fingerprint = contentFingerprint({ patientId, description, performerId });
 
     const resource = {
       resourceType: 'Task',
@@ -216,8 +216,9 @@ export class ComplaintController {
     await this.assertPatient(ctx, patientId);
 
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    // FHIR Task 的病人搜尋參數為 `patient`（＝Task.for），Task 無 `subject`（Codex M3）；仍保留下方逐筆 for=== 防禦縱深。
     const bundle = await this.fhir.search(ctx.tenant, 'Task', {
-      subject: `Patient/${patientId}`,
+      patient: `Patient/${patientId}`,
       [sec.key]: sec.value,
       _sort: '-authored-on',
     });
