@@ -70,10 +70,13 @@ export class ActivityController {
     const ctx = this.ctx(req); this.scope(ctx, 'Patient', 'r'); this.scope(ctx, 'Observation', 'r'); const patientId = this.id(patientRaw, 'patientId');
     if (hasPatientScope(ctx.scopes) && ctx.patient !== patientId) throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'patient-scope may only list launch patient');
     const patient = this.tenantAuthz.enforce(await this.fhir.read(ctx.tenant, 'Patient', patientId), ctx.tenant); if (hasPatientScope(ctx.scopes)) this.tenantAuthz.enforcePatientScope(patient, ctx.patient!);
-    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant); const bundle = this.tenantAuthz.enforce(await this.fhir.search(ctx.tenant, 'Observation', { subject: `Patient/${patientId}`, status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' }), ctx.tenant) as FhirResource & { entry?: unknown };
-    // 🔴 M3 依賴失敗不得偽裝成功：下游回 malformed（非 searchset Bundle、或 entry 非陣列）→ 明確 dependency error，
-    //    不得當「沒有活動(total 0)」靜默回 200。合法空結果 entry 可為 undefined/[]（照回 total 0）。
-    if (bundle.resourceType !== 'Bundle') throw new FhirUnavailableException('activity list expected searchset Bundle');
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+    const raw = await this.fhir.search(ctx.tenant, 'Observation', { subject: `Patient/${patientId}`, status: 'final', [sec.key]: sec.value, _sort: '-_lastUpdated' });
+    // 🔴 M3 依賴失敗不得偽裝成功：先結構閘後授權閘。下游回非物件/非 Bundle/非 searchset(history/collection/
+    //    transaction-response 可能夾舊版本/已刪筆/非查詢結果)/entry 非陣列 → 明確 503，不得當「沒有活動(total 0)」靜默回 200。
+    if (!raw || typeof raw !== 'object' || (raw as { resourceType?: unknown }).resourceType !== 'Bundle') throw new FhirUnavailableException('activity list expected searchset Bundle');
+    const bundle = this.tenantAuthz.enforce(raw as FhirResource, ctx.tenant) as FhirResource & { type?: unknown; entry?: unknown };
+    if (bundle.type !== 'searchset') throw new FhirUnavailableException(`activity list expected searchset Bundle (got type=${String(bundle.type)})`);
     if (bundle.entry !== undefined && !Array.isArray(bundle.entry)) throw new FhirUnavailableException('activity list Bundle.entry malformed');
     const rawEntries: any[] = Array.isArray(bundle.entry) ? bundle.entry : [];
     // 逐筆防禦縱深：search 的 subject 參數只是「下游承諾」，若下游 compartment 外洩或忽略 subject，

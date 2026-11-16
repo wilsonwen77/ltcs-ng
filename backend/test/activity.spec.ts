@@ -19,10 +19,16 @@ function activityObs(id: string, patientId: string, tenant: string): FhirResourc
   } as FhirResource;
 }
 
-/** 下游 search 回 malformed Bundle（entry 非陣列、仍帶租戶標籤過 enforce）→ 驗 list 不假綠成 total:0。 */
+/** 下游 search 回 searchset 但 entry 非陣列（仍帶租戶標籤過 enforce）→ 驗 entry 閘不假綠成 total:0。 */
 class MalformedListStore extends FakeFhirStore {
   async search(): Promise<FhirResource> {
-    return { resourceType: 'Bundle', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] }, entry: 'not-an-array' } as unknown as FhirResource;
+    return { resourceType: 'Bundle', type: 'searchset', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] }, entry: 'not-an-array' } as unknown as FhirResource;
+  }
+}
+/** 下游 search 回 type:'history'（非 searchset，可能夾舊版本/已刪筆）→ 驗型別閘擋下。 */
+class HistoryBundleStore extends FakeFhirStore {
+  async search(): Promise<FhirResource> {
+    return { resourceType: 'Bundle', type: 'history', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] }, entry: [] } as unknown as FhirResource;
   }
 }
 /** 下游 readback 回缺 phase component 的 Observation（錯誤 envelope）→ 驗 create 不假綠。 */
@@ -107,11 +113,31 @@ describe('Activity record skeleton', () => {
     } finally { await localApp.close(); }
   });
 
-  it('🔴 dependency failure(list)：下游回 malformed Bundle(entry 非陣列) → 503（不偽裝成 total:0）', async () => {
+  it('🔴 dependency failure(list)：下游回 searchset 但 entry 非陣列 → 503（不偽裝成 total:0）', async () => {
     const localApp = await boot(new MalformedListStore(false));
     try {
       const r = await request(localApp.getHttpServer()).get('/activities/active?patientId=pat-A1').set({ Authorization: auth });
       expect(r.status).toBe(503); expect(JSON.stringify(r.body)).toContain('LTCS-FHIR-503-UPSTREAM-UNAVAILABLE');
+    } finally { await localApp.close(); }
+  });
+
+  it('🔴 dependency failure(list)：下游回 type:history(非 searchset) Bundle → 503（型別閘，防夾舊版本/已刪筆）', async () => {
+    const localApp = await boot(new HistoryBundleStore(false));
+    try {
+      const r = await request(localApp.getHttpServer()).get('/activities/active?patientId=pat-A1').set({ Authorization: auth });
+      expect(r.status).toBe(503); expect(JSON.stringify(r.body)).toContain('LTCS-FHIR-503-UPSTREAM-UNAVAILABLE');
+    } finally { await localApp.close(); }
+  });
+
+  it('🔴 M2 可觀測性：缺 patient linkage(無 subject) 的 entry 不回傳、不假綠', async () => {
+    // searchset 內混一筆無 subject 的活動 Observation（無法綁 patient）＋一筆合法 pat-A1；僅合法者回傳、malformed 被逐筆排除。
+    const noSubject = { resourceType: 'Observation', id: 'act-nosub', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' }, status: 'final', code: { coding: [{ system: ACTIVITY_CODE_SYSTEM, code: ACTIVITY_CODE }] } } as FhirResource;
+    const localApp = await boot(new FakeFhirStore(false, [...SEED, activityObs('act-ok', 'pat-A1', TENANT_A), noSubject]));
+    try {
+      const r = await request(localApp.getHttpServer()).get('/activities/active?patientId=pat-A1').set({ Authorization: auth });
+      expect(r.status).toBe(200); expect(r.body.total).toBe(1);
+      expect(r.body.entries.every((e: any) => e.subject?.reference === 'Patient/pat-A1')).toBe(true);
+      expect(r.body.entries.some((e: any) => e.id === 'act-nosub')).toBe(false);
     } finally { await localApp.close(); }
   });
 
