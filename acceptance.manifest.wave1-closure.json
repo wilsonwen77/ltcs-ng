@@ -1,0 +1,100 @@
+{
+  "schema": "qf-acceptance-manifest.v1",
+  "taskId": "ltcs-ng-wave1-five-module-closure-20261117",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "projectId": "ltcs-ng",
+  "canonicalRoot": "D:/life/ltcs-ng",
+  "risk": "M",
+  "title": "第一波五模組正式交付收尾（用藥與藥師工作台／菜單與飲食醫囑／倉儲與庫存／照顧者支持／輔具登記）",
+  "intentSource": "docs/FUNCTIONAL-DOMAIN-ROADMAP.md（波次1 五模組）＋docs/AUTO-DEV-BLUEPRINT-20261117.md §Wave B＋.claude/intent/ACTIVE.md（program-envelope）",
+  "baselineCommit": "8835ad5a2aff088bf2ffe53d66e28277139c4822",
+  "note": "本檔為控制 session 的第一波五模組 deployment-closure 收尾紀錄；五模組程式先前多 session 已建並 commit，本收尾＝控制中樞親自重跑驗證＋綁證據＋安排 QF-18 非作者模組驗收審＋誠實列殘留。非新寫業務碼。",
+  "modules": [
+    {
+      "name": "用藥與藥師工作台",
+      "src": [
+        "backend/src/medication/**",
+        "backend/src/medication-request/**",
+        "backend/src/medication-administration/**",
+        "backend/src/medication-statement/**",
+        "backend/src/pharmacist-workbench/**"
+      ],
+      "tests": "backend/test/{medication-request,medication-administration,medication-api,medication-contract,medication-master,medication-statement-idempotency,medication-deployment,pharmacist-workbench}.spec.ts",
+      "greenHost": "100/100（主機親跑 2026-11-17）"
+    },
+    {
+      "name": "菜單與飲食醫囑",
+      "src": ["backend/src/menu/**", "backend/src/nutrition-order/**"],
+      "tests": "backend/test/{menu,nutrition-order}.spec.ts",
+      "greenHost": "17/17"
+    },
+    {
+      "name": "倉儲與庫存",
+      "src": ["backend/src/inventory/**"],
+      "tests": "backend/test/inventory.spec.ts",
+      "greenHost": "20/20"
+    },
+    {
+      "name": "照顧者支持",
+      "src": ["backend/src/caregiver-support/**"],
+      "tests": "backend/test/caregiver-support.spec.ts",
+      "greenHost": "5/5"
+    },
+    {
+      "name": "輔具登記",
+      "src": ["backend/src/assistive-device-registration/**", "backend/src/device/**"],
+      "tests": "backend/test/{assistive-device-registration,device}.spec.ts",
+      "greenHost": "14/14"
+    }
+  ],
+  "scope": {
+    "willChange": [
+      "acceptance.manifest.wave1-closure.json",
+      "docs/PROGRESS.md",
+      "backend/test/redline-nhi-price-guard.spec.ts",
+      "backend/src/common/idempotency-fingerprint.ts (w1-backend writer)",
+      "backend/src/{medication-administration,medication-request,nutrition-order,caregiver-support,device}/*.controller.ts (w1-backend writer)",
+      "backend/test/{medication-administration,medication-request,nutrition-order,caregiver-support,device,idempotency-fingerprint}.spec.ts (w1-backend writer)"
+    ],
+    "redlineExcluded": [
+      "請款費率／四包錢金額／官方碼表（🔴 待官方＋Wilson 逐案）",
+      "政府申報對外送出 ltcpr.mohw.gov.tw（🔴 待 Wilson 逐案凍結）",
+      "薪資計算（🔴 待裁定）",
+      "意外法定通報③ 對外送出（🔴 待官方規格＋Wilson）",
+      "正式環境部署／對外發布／真人或正式客戶資料／破壞性 DB 動作"
+    ]
+  },
+  "verification": {
+    "controllerRerunFresh": "控制 session 2026-11-17 於主機親跑 backend 全套 jest（非容器）：73 套件 passed／1 skipped／0 failed；939 tests passed／44 skipped／0 failed；耗時 1057s。log＝scratchpad/wave1/host-full-backend.log。五模組相關 14 套件 156 測全綠。",
+    "containerFailuresExplained": "lane-I 2026-11-03 容器內 44 敗＝環境缺檔（IG output／drug master 未進容器），非程式壞；主機 IG output 143 檔齊＋master.ndjson(54MB) 在→全綠，假設證實。",
+    "realHapiE2E": "2026-11-03 Lane-I 起 ltcs-ng stack（pg/keycloak realm ltcsng/HAPI 8080）跑 integration.hapi 37 passed＋跨租戶 403 真機活證（命令+exit 403+攔截碼『跨租戶拒絕: token.tenant=tenant-A request.tenant=tenant-B』）。共用 AuthorizationInterceptor 對全模組生效已證。",
+    "securityCriticalsClosed": "C-01 逐物件授權（tenant-authz.service.ts）＋補 ClaimsController IDOR 殘洞（d3729d8+bcb2d46）異質審 PASS；C-02 durable scheduler（reliability/**）補 retryClassification（01d27dc）。兩 Critical 程式部分已閉＋已審（PROGRESS 11/5）。"
+  },
+  "closureAudit": {
+    "worktreeStatus": "乾淨（無髒 backend/frontend 業務碼）；只有規劃 session 的 docs/* 未追蹤檔與 docs/FUNCTIONAL-DOMAIN-ROADMAP.md 修改（他 lane／規劃，非掃入）。本收尾只新增本 manifest 與 PROGRESS 一行。",
+    "untrackedArtifacts": "docs/AUTO-DEV-BLUEPRINT/SPEC-*/research/* 屬規劃 session，不代提交。",
+    "legacyManifests": "acceptance.manifest.incident.json（意外模組，另任務，已交付）。",
+    "reviewRounds": "QF-18 Codex 模組驗收審 2 輪（同根因冪等，未進第 3 輪停損）：①初審退修＝6 Major 冪等/readback 缺口 → w1-backend commit a5fcdf9 修（完整內容指紋+同鍵不同內容 409）；②複審退修＝2 Major（M1 指紋 canonical 分隔符碰撞、M2 舊筆無指紋放行）→ w1-backend commit 22f08f7 修（M1 改 JSON.stringify 無歧義編碼、M2 fail-closed 無指紋即 409）。③Codex 第 2 輪複審＝通過（0 Critical/0 Major），5 call site 均正確、受影響測試 24/24 綠。控制中樞親讀 diff 複驗三項皆真修、親跑第 2 輪 8 套件 91/91 綠（含 M1 碰撞對抗測+M2 無指紋 409 實證）、tsc exit 0。殘留 1 Minor（見 residual）。",
+    "redlineCriticalResolution": "🔴 Critical（build-master.ts ETL 存官方健保藥價 nhi-price+給付規定連結）呈 Wilson 逐案裁 → Wilson 2026-11-17 拍板 A：藥價保留當臨床參考/藥事核對顯示，但加硬守衛禁任何請款/申報/計價路徑引用藥價算帳。控制中樞落地 backend/test/redline-nhi-price-guard.spec.ts（掃請款模組零引用+🔴故意違規被擋回穩定碼 LTCS-REDLINE-NHI-PRICE-IN-BILLING+2 陰性對照，親跑 4/4 綠）。Critical 以『保留+守衛+故意違規實證』方式清零；申報對外送出/四包計價碼表/金額計算仍各自紅線、日後逐案回 Wilson。",
+    "blockedGates": "Critical/Major 清零（Codex 複審+控制中樞親跑+藥價守衛實證）後方宣有條件完成。真機 per-module 專屬 E2E 仍為殘留（需 docker stack）。",
+    "deploymentStatus": "未部署正式環境（紅線）；單元/契約層主機全綠；真機 HAPI 整合 2026-11-03 共用攔截器層已證，per-module 專屬真機 E2E 列殘留（需 docker stack，避 Docker 牆空轉）。",
+    "testInfraNote": "🟠 全套 npx jest 預設併發會偶發 worker 資源競爭崩潰（每次失敗 suite 不同、0 測試斷言失敗、單跑全綠）＝flaky 基礎設施非程式 bug（w1-backend+lane-I 坐實）。final gate/全套驗收固定用 --runInBand 或 --maxWorkers=2；本收尾全套基線 939/0 敗即以 --runInBand 跑。建議寫入 backend README。",
+    "residualDisposition": [
+      "🟠 per-module 專屬真機 HAPI E2E 未逐模組跑（共用攔截器隔離已證、integration.hapi 37 綠；需 docker stack，另安排，避 Docker 牆空轉）",
+      "🟠 規格未凍結（SPEC-BASELINE）＝平台級殘留、非五模組碼問題",
+      "🟠 全套測試需低併發跑（見 testInfraNote）",
+      "🟠 Minor（Codex 第 2 輪複審，非阻擋）：idempotency-fingerprint.spec.ts 的兩個 \\u0001 分隔符對抗案例在舊編碼下亦不碰撞、未證明抓舊漏洞（null vs \\u0000 案例則有鑑別力）；M1 修補本身正確。可後補『真舊 canonical 碰撞 pair＋Unicode normalization＋number/string』測試強化。",
+      "🔴 C-01 殘留：生產級 RS256/JWKS 正式 IdP（待 Wilson）",
+      "🔴 C-02 殘留：告警升級對象/管道/政策＋部署保證（待 Wilson＋部署決策）",
+      "🔴 藥價守衛只擋『算帳/申報引用』；申報對外送出/四包計價碼表/金額計算/薪資仍各自紅線、逐案回 Wilson（非本收尾解禁）",
+      "🔴 官方值（碼表/費率/配分/申報表單碼）上線前人工覆核＋Wilson 逐案解禁"
+    ],
+    "nextAction": "宣 Wave-1 五模組『有條件完成』（Critical/Major 清零+藥價守衛實證；真機 per-module E2E 列殘留）→commit deliveryCommit→回報 NG0→下一單位 A1 意外新類型（incident-fastpath）。"
+  },
+  "repositoryControl": {
+    "baselineCommit": "8835ad5a2aff088bf2ffe53d66e28277139c4822",
+    "scopedPaths": "acceptance.manifest.wave1-closure.json, docs/PROGRESS.md",
+    "secretScan": "git diff --cached 掃 api-key/secret/password/token/private-key 無命中（排除既有 Idempotency-Key 等詞）。",
+    "deliveryCommit": "冪等退修 a5fcdf9（第1輪）→22f08f7（第2輪，w1-backend writer）；藥價守衛＋收尾 manifest＋PROGRESS＝本 commit（見 git log）"
+  }
+}
