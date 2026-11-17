@@ -338,6 +338,20 @@ export class FakeFhirStore implements IFhirClient {
           .some((coding) => alternatives.some(([system, code]) => coding.system === system && coding.code === code)),
       );
     }
+    const patientRaw = Array.isArray(query.patient) ? query.patient[0] : query.patient;
+    const subjectRaw = Array.isArray(query.subject) ? query.subject[0] : query.subject;
+    const patientRef = typeof patientRaw === 'string' && patientRaw !== ''
+      ? (patientRaw.includes('/') ? patientRaw : `Patient/${patientRaw}`) : undefined;
+    const subjectRef = typeof subjectRaw === 'string' && subjectRaw !== ''
+      ? (subjectRaw.includes('/') ? subjectRaw : `Patient/${subjectRaw}`) : undefined;
+    if (patientRef || subjectRef) {
+      const expected = patientRef ?? subjectRef;
+      out = out.filter((r) => {
+        const ref = (r as { subject?: { reference?: unknown }; patient?: { reference?: unknown } }).subject?.reference
+          ?? (r as { patient?: { reference?: unknown } }).patient?.reference;
+        return ref === expected;
+      });
+    }
     return out;
   }
 
