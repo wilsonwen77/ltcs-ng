@@ -1,0 +1,55 @@
+{
+  "schema": "qf-acceptance-manifest.v1",
+  "taskId": "ltcs-ng-wave-a-activity-complaint-report-20261118",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "projectId": "ltcs-ng",
+  "canonicalRoot": "D:/life/ltcs-ng",
+  "risk": "M",
+  "title": "Wave A 三模組（A4 活動／A5 申訴／A6 報表）驗收通過＋接線整合",
+  "intentSource": "docs/AUTO-DEV-BLUEPRINT-20261117.md §Wave A（A4/A5/A6）＋.claude/intent/ACTIVE.md（program-envelope）",
+  "baselineCommit": "cb691f9",
+  "note": "控制 session（program-envelope 根）派 A4/A5/A6 給 ltcs-ng-g/-r/-i greenfield 建置；逐一親複驗(rerun 實測)＋QF-18 Codex 非作者模組驗收審清零；本 commit 為三模組接線 app.module.ts＋整合驗收。A1 意外新類型併入既有 incident（嗆咳/走失/衝突白名單已驗）標已完成不重工。",
+  "modules": [
+    { "name": "A4 活動", "writer": "ltcs-ng-g", "src": ["backend/src/activity/**"], "deliveryCommit": "37d9ccd", "green": "我親跑 15/15", "review": "Codex PASS（退修 2 輪：Bundle fail-closed 503＋searchset 型別閘）" },
+    { "name": "A5 申訴", "writer": "ltcs-ng-r", "src": ["backend/src/complaint/**"], "deliveryCommit": "667943a", "green": "我親跑 14/14", "review": "Codex PASS（退修 1 輪：冪等指紋納 performerId＋Task 搜尋參數 subject→patient）" },
+    { "name": "A6 報表", "writer": "ltcs-ng-i", "src": ["backend/src/report/**"], "deliveryCommit": "4088b8c", "green": "我親跑 19/19", "review": "Codex PASS（退修 1 輪：date 逗號-OR→陣列 AND＋malformed Bundle 503＋無 id fail-closed）" }
+  ],
+  "scope": {
+    "willChange": [
+      "acceptance.manifest.wave-a.json",
+      "backend/src/app.module.ts",
+      "docs/PROGRESS.md",
+      "backend/src/activity/**",
+      "backend/src/complaint/**",
+      "backend/src/report/**",
+      "backend/test/activity.spec.ts",
+      "backend/test/complaint.spec.ts",
+      "backend/test/report/generator.spec.ts"
+    ],
+    "redlineExcluded": [
+      "金流／費率／四包計價碼表／申報對外送出／薪資／意外法定通報③外送（全停匝道、逐案回 Wilson）"
+    ]
+  },
+  "integration": {
+    "wiring": "backend/src/app.module.ts 匯入並註冊 ActivityModule/ComplaintModule/ReportModule（單一 writer 時窗，控制 session）。",
+    "verification": "tsc --noEmit exit 0；bootstrap-smoke.spec.ts 綠（NestFactory.create(AppModule)+configureApp+init 不丟例外）＝/activities /complaints /report 正式裝配路徑成立。三模組各自 spec：A4 15/15、A5 14/14、A6 19/19（控制中樞親跑 --maxWorkers=2）。",
+    "testInfraNote": "全套 jest 預設併發 flaky，固定 --runInBand/--maxWorkers=2。"
+  },
+  "closureAudit": {
+    "worktreeStatus": "乾淨；三模組與接線皆 commit，無未提交後端碼。規劃 session/他 writer 的 docs（ROADMAP/研究檔/HANDOFF）保留未碰。",
+    "blockedGates": "無（三模組 Codex 非作者審皆 PASS、Critical/Major 清零）。",
+    "residualDisposition": [
+      "🟠 平台級系統性殘留①（Wilson 裁 A＝follow-up 不插隊）：FHIR Task 狀態機並發 lost-update——fhir-client.update 無 If-Match 樂觀鎖；handover-task 基線＋complaint 共通。Wave A/B 收完後開平台任務統一加樂觀鎖。",
+      "🟠 平台級系統性殘留②（follow-up）：stats-date 逗號-OR——service-stats/fall-stats/appointment-stats 的 monthRange 回 date 單字串逗號（FHIR OR），撈全租戶；結果因台北月二次篩選仍正確、僅效率。A6 已改陣列 AND，三既有模組待統一改。",
+      "🟡 各模組測試可觀測性 Minor（A5 FakeFhirStore patient query filter；A4 null/collection 型別測試；A6 真 HTTP URL 序列化測試）。",
+      "🟡 正式 CodeSystem 碼表（ltc-activity 等）待 fhir-ig 補；真 HAPI per-module E2E 需 docker stack。"
+    ],
+    "nextAction": "交棒 HOLD：Wilson 轉另一 AI 接手開發；worker 全部閒置、不派新單位；G3/G4/Wave B 暫停。"
+  },
+  "repositoryControl": {
+    "baselineCommit": "cb691f9",
+    "scopedPaths": "see scope.willChange",
+    "secretScan": "git diff --cached 掃 api-key/secret/password/token/private-key 無命中。",
+    "deliveryCommit": "A4 37d9ccd／A5 667943a／A6 4088b8c（各模組）＋接線 manifest/PROGRESS/app.module＝本 commit（見 git log）"
+  }
+}
