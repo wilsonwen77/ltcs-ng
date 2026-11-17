@@ -265,3 +265,4 @@
 補錄（2026-11-02）：`CASE-CAREPLAN-PATIENT-REFERENCE-20261102` — `backend/src/careplan/careplan.controller.ts` 與 `backend/test/cpcase-atomic.spec.ts`；照顧計畫交易前驗證同租戶既有 Patient 與 Patient.r，原子交易測試 36/36、typecheck 通過。
 
 補錄（2026-11-02）：`CODEX-CONTINUOUS-SESSION-HANDOFF-20261102` — 本段 Codex 施工交接紀錄集中於 `docs/PROGRESS.md`「Codex 連續施工交接紀錄」；列出 `9deb9d2`、`7b83f36`、`582e123`、`5998e20`、`12edc89` 的修改範圍、測試證據、殘留與未納入的使用者 dirty file。後續 AI 接手先讀此段，再依功能域路線繼續，不把局部綠燈誤報成全案完成。
+補錄（2026-11-17）：`CR-02-STATS-DATE-AND-20261117`—變更需求單 CR-02 已落地於 `backend/src/service-stats/service-stats.ts`、`backend/src/fall-stats/fall-stats.ts`、`backend/src/appointment-stats/appointment-stats.controller.ts` 與對應 specs；三模組月份 date query 改為 AND 陣列，定向測試與 typecheck 通過。CR-01/03/04/05/06/07/08 未由本輪變更處理。

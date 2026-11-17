@@ -95,12 +95,12 @@ export class FallStatsController {
   }
 
   /** HAPI date 參數：該台北月 [第一天00:00+08:00, 下月第一天00:00+08:00) 開區間。 */
-  private monthRange(month: string): string {
+  private monthRange(month: string): string[] {
     const [y, m] = month.split('-').map((n) => parseInt(n, 10));
     const nextY = m === 12 ? y + 1 : y;
     const nextM = m === 12 ? 1 : m + 1;
     const pad = (n: number) => String(n).padStart(2, '0');
-    return `ge${y}-${pad(m)}-01T00:00:00+08:00,lt${nextY}-${pad(nextM)}-01T00:00:00+08:00`;
+    return [`ge${y}-${pad(m)}-01T00:00:00+08:00`, `lt${nextY}-${pad(nextM)}-01T00:00:00+08:00`];
   }
 
   private isFall(resource: FhirResource): boolean {

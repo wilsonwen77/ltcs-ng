@@ -354,3 +354,4 @@
 | `12edc89` | `/careplan/case` 建立前要求 Patient.r，並驗證同租戶既有 Patient | cpcase atomic 36/36、backend typecheck |
 
 本段累計結果：機構／人員／角色核心 API＋UI 已形成可用閉環；個案／照顧關係已開始並完成 Patient 參照完整性第一段。尚未宣稱整個功能域或全案正式交付；真 HAPI／Keycloak、正式部署、完整 UI 點擊驗收與 QF final gate 仍是殘留。工作樹中 `frontend/src/styles.css` 為既有使用者變更，未由本段修改、未納入上述 commit。
+補錄（2026-11-17）：`CR-02-STATS-DATE-AND-20261117`—依變更需求單修正 `service-stats`、`fall-stats`、`appointment-stats` 的月份查詢：`date` 由逗號 OR 字串改為兩個重複參數（AND），並各新增查詢形狀斷言。定向測試 service 8/8、fall 8/8、appointment 8/8，backend typecheck 通過。

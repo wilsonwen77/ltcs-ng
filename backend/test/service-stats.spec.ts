@@ -45,9 +45,10 @@ function svc(opts: {
 
 describe('ServiceStats（服務量月統計）endpoint', () => {
   let app: INestApplication;
+  let store: FakeFhirStore;
 
   async function boot(leaky: boolean, extra: FhirResource[]): Promise<void> {
-    const store = new FakeFhirStore(leaky, [...SEED, ...extra]);
+    store = new FakeFhirStore(leaky, [...SEED, ...extra]);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(FHIR_CLIENT).useValue(store)
       .compile();
@@ -80,6 +81,15 @@ describe('ServiceStats（服務量月統計）endpoint', () => {
     expect(r.body.byActivity.feeding).toBe(1);
     expect(r.body.byActivity.toileting).toBe(0); // 白名單皆列，無者為 0
     expect(r.body.distinctPatients).toBe(2);
+  });
+
+  it('CR-02：月份查詢送兩個 date 參數（AND），不使用逗號 OR', async () => {
+    await boot(false, []);
+    const search = jest.spyOn(store, 'searchAll');
+    expect((await get('2026-11')).status).toBe(200);
+    const query = search.mock.calls[0][2] as { date?: unknown };
+    expect(query.date).toEqual(['ge2026-11-01T00:00:00+08:00', 'lt2026-12-01T00:00:00+08:00']);
+    expect(typeof query.date).not.toBe('string');
   });
 
   it('台北月界：UTC 10/31T16:00Z = 台北 11/01T00:00 計入 11 月；前一分鐘不計入', async () => {
