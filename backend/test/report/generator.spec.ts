@@ -216,6 +216,66 @@ describe('ReportGenerator（報表產生器，唯讀）/report/monthly', () => {
     expect(r.body.distinctPatients).toBe(2); // 住民以計數呈現
   });
 
+  // ---- 退修第 1 輪：M1 date 陣列（AND）/ M2 malformed Bundle 503 / Minor 無 id fail-closed ----
+  it('M1：date 以陣列（AND 區間）傳下游，非逗號-OR 單字串', async () => {
+    const store = new FakeFhirStore(false, [...SEED]);
+    const spy = jest.spyOn(store, 'searchAll');
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule, ReportModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(store)
+      .compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    const r = await request(app.getHttpServer()).get('/report/monthly?month=2026-11')
+      .set({ Authorization: `Bearer ${token()}` });
+    expect(r.status).toBe(200);
+    expect(spy).toHaveBeenCalled();
+    const query = spy.mock.calls[0][2] as Record<string, unknown>;
+    expect(Array.isArray(query.date)).toBe(true);
+    expect(query.date).toEqual(['ge2026-11-01T00:00:00+08:00', 'lt2026-12-01T00:00:00+08:00']);
+  });
+
+  async function bootStub(searchAllResult: unknown): Promise<void> {
+    const stub = { searchAll: async () => searchAllResult };
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule, ReportModule] })
+      .overrideProvider(FHIR_CLIENT).useValue(stub)
+      .compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  }
+
+  it('M2：下游回 type:history（非 searchset）→ 503（不得偽裝空報表）', async () => {
+    await bootStub({ resourceType: 'Bundle', type: 'history', entry: [] });
+    expect((await get('month=2026-11')).status).toBe(503);
+  });
+
+  it('M2：下游 Bundle.entry 非陣列 → 503', async () => {
+    await bootStub({ resourceType: 'Bundle', type: 'searchset', entry: 'nope' });
+    expect((await get('month=2026-11')).status).toBe(503);
+  });
+
+  it('M2：合法空 Bundle（entry 缺/空）→ 200 total 0（非 503）', async () => {
+    await bootStub({ resourceType: 'Bundle', type: 'searchset' });
+    const r = await get('month=2026-11');
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(0);
+  });
+
+  it('Minor：缺 id 的服務紀錄 → fail-closed 不計入（total == Σsources）', async () => {
+    const noId = svc({ performedDateTime: '2026-11-03T09:00:00+08:00', activity: 'bathing', patient: 'pat-A1' });
+    delete (noId as { id?: unknown }).id;
+    await boot(false, [
+      noId,
+      svc({ performedDateTime: '2026-11-04T09:00:00+08:00', activity: 'feeding', patient: 'pat-A1' }),
+    ]);
+    const r = await get('month=2026-11&fields=total,byActivity,sources');
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBe(1); // 無 id 的 bathing 不計入
+    expect(r.body.byActivity.bathing).toBe(0);
+    expect(r.body.byActivity.feeding).toBe(1);
+    const srcTotal = Object.values(r.body.sources as Record<string, string[]>).reduce((n, a) => n + a.length, 0);
+    expect(srcTotal).toBe(r.body.total); // total == Σsources（追溯一致）
+  });
+
   // ---- 唯讀：無寫入路由 ----
   it('唯讀：POST/PUT/PATCH/DELETE /report/monthly 皆無路由（非 2xx）', async () => {
     await boot(false, []);

@@ -3,7 +3,7 @@ import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
 import { hasPatientScope, scopesAllow } from '../auth/scope';
-import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
+import { AuthzCode, AuthzForbiddenException, FhirUnavailableException } from '../common/authz-error';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
@@ -63,10 +63,13 @@ export class ReportController {
 
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
     const bundle = await this.fhir.searchAll(ctx.tenant, 'Procedure', {
-      date: this.monthRange(month),
+      date: this.monthRange(month), // string[]（兩值重複參數＝AND 區間；逗號單字串＝FHIR OR 會撈全租戶）
       status: 'completed',
       [sec.key]: sec.value,
     });
+    // M2 fail-closed：下游須為合法 searchset Bundle；malformed（如 type:history/entry 非陣列）→ 503，
+    // 不得被 entriesOf 吞成「假空報表 total:0」。合法空（entry 缺/[]）仍 total 0。
+    this.assertSearchset(bundle);
     // 逐物件租戶強制：下游混入他租戶 → enforce 擲 403 CROSS-TENANT（leaky fail-closed、整包拒）。
     const authorized = this.tenantAuthz.enforce(bundle, ctx.tenant);
 
@@ -81,10 +84,11 @@ export class ReportController {
       if (taipeiMonthKey(this.performedAt(r)) !== month) continue; // 台北曆月複驗（防 HAPI date 邊界/時區落差）
       const activity = this.activityOf(r);
       if (activity === null) continue; // 活動碼非白名單者不納入（與寫入端硬擋一致）
+      const id = typeof (r as { id?: unknown }).id === 'string' ? (r as { id: string }).id : null;
+      if (id === null) continue; // Minor fail-closed：無 id 無法追溯 → 不計入（保 total == Σsources）
       total++;
       byActivity[activity]++;
-      const id = typeof (r as { id?: unknown }).id === 'string' ? (r as { id: string }).id : null;
-      if (id) sources[activity].push(id); // 來源追溯：只放 Procedure id，不放 Patient id
+      sources[activity].push(id); // 來源追溯：只放 Procedure id，不放 Patient id
       const subject = (r as { subject?: { reference?: unknown } }).subject?.reference;
       if (typeof subject === 'string' && subject.startsWith('Patient/')) patients.add(subject);
     }
@@ -118,13 +122,31 @@ export class ReportController {
     return out;
   }
 
-  /** HAPI date 參數：該台北月 [第一天00:00+08:00, 下月第一天00:00+08:00) 開區間。 */
-  private monthRange(month: string): string {
+  /**
+   * HAPI date 參數：該台北月 [第一天00:00+08:00, 下月第一天00:00+08:00) 開區間。
+   * 🔴 回 string[]（兩個下界/上界值），FhirQuery 序列化為重複參數 `date=ge...&date=lt...`＝AND 區間。
+   * 不可回逗號單字串 `ge...,lt...`——FHIR 逗號＝OR，會匹配所有日期→撈全租戶 Procedure（分頁膨脹/可能漏）。
+   */
+  private monthRange(month: string): string[] {
     const [y, m] = month.split('-').map((n) => parseInt(n, 10));
     const nextY = m === 12 ? y + 1 : y;
     const nextM = m === 12 ? 1 : m + 1;
     const pad = (n: number) => String(n).padStart(2, '0');
-    return `ge${y}-${pad(m)}-01T00:00:00+08:00,lt${nextY}-${pad(nextM)}-01T00:00:00+08:00`;
+    return [`ge${y}-${pad(m)}-01T00:00:00+08:00`, `lt${nextY}-${pad(nextM)}-01T00:00:00+08:00`];
+  }
+
+  /**
+   * 嚴驗下游為 searchset Bundle（鏡像 fhir-client assertSearchset）：resourceType=Bundle、type=searchset、
+   * entry 為陣列或缺。否則 fail-closed 擲 503——不得讓 malformed Bundle 被吞成「假空報表」。
+   */
+  private assertSearchset(bundle: FhirResource): void {
+    const b = bundle as { resourceType?: unknown; type?: unknown; entry?: unknown };
+    if (b.resourceType !== 'Bundle' || b.type !== 'searchset') {
+      throw new FhirUnavailableException('report: upstream is not a searchset Bundle');
+    }
+    if (b.entry !== undefined && !Array.isArray(b.entry)) {
+      throw new FhirUnavailableException('report: Bundle.entry present but not an array');
+    }
   }
 
   /** service-record 身分辨識：以 LtcsServiceRecord profile 判別（非此 profile 的 Procedure 不計入）。 */
