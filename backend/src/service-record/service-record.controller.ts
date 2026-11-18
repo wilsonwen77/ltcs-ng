@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Get,
   Headers,
@@ -11,11 +12,13 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { createHash, randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { SmartAuthGuard } from '../auth/smart-auth.guard';
 import { SmartContext, SMART_CONTEXT_KEY } from '../auth/smart-context';
 import { hasPatientScope, scopesAllow } from '../auth/scope';
-import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
+import { AuthzCode, AuthzForbiddenException, FhirUnavailableException } from '../common/authz-error';
+import { assertIdempotentContentMatch, contentFingerprint, fingerprintIdentifier } from '../common/idempotency-fingerprint';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
@@ -26,6 +29,20 @@ import {
   SERVICE_RECORD_PROFILE,
   ServiceActivity,
   SubmitServiceRecordBody,
+  CATHETER_QUESTIONS,
+  DAY_SERVICE_ENCOUNTER_PROFILE,
+  DAY_SERVICE_IDEMPOTENCY_SYSTEM,
+  EVV_EXTENSION_URL,
+  EVV_GEOLOCATION_EXTENSION_URL,
+  EVV_SEGMENTS,
+  FIELD_RECORD_CODE_SYSTEM,
+  FIELD_RECORD_VALUE_SYSTEM,
+  SubmitDayServiceUnitBody,
+  VITAL_MEASURES,
+  VitalMeasure,
+  isValidFieldRecord,
+  isValidGps,
+  validateEvvOrder,
 } from './service-record.contract';
 
 /**
@@ -246,6 +263,293 @@ export class ServiceRecordController {
       || !codeOk
     ) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'service record readback mismatch');
+    }
+  }
+
+  // =========================================================================
+  // CR-11+12「一案一天一張單」：Encounter(當日當案)＋EVV 四段打卡＋GPS＋現場紀錄 Observation。
+  // 原子 transaction Bundle（Encounter＋多 Observation 全成功或整體回滾）；冪等＝完整內容指紋。
+  // =========================================================================
+
+  @Post('day-unit')
+  async createDayUnit(
+    @Req() req: Request,
+    @Body() body: SubmitDayServiceUnitBody | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const ctx = this.ctx(req);
+    this.requireScope(ctx, 'Patient', 'r');
+    this.requireScope(ctx, 'Encounter', 'c');
+    this.requireScope(ctx, 'Observation', 'c');
+
+    const patientId = this.patientId(body?.patientId);
+    const serviceDate = this.serviceDate(body?.serviceDate);
+    const evv = this.parseEvv(body?.evv);
+    const gps = this.parseGps(body?.gps);
+    const records = this.parseFieldRecords(body?.fieldRecords);
+    const catheter = this.parseCatheter(body?.catheter);
+    const vitals = this.parseVitals(body?.vitals);
+    const performerId = this.optionalId(body?.performerId, 'performerId');
+    const note = this.optionalNote(body?.note);
+
+    // 病人讀回：enforce 租戶＋（patient-scope）compartment（跨租戶/跨病人 fail-closed）。
+    const patient = await this.fhir.read(ctx.tenant, 'Patient', patientId);
+    const authorizedPatient = this.tenantAuthz.enforce(patient, ctx.tenant);
+    if (authorizedPatient.resourceType !== 'Patient' || authorizedPatient.id !== patientId) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'patient readback mismatch');
+    }
+    if (hasPatientScope(ctx.scopes)) {
+      if (!ctx.patient) throw new AuthzForbiddenException(AuthzCode.MISSING_PATIENT_CONTEXT, 'patient-level needs patient');
+      this.tenantAuthz.enforcePatientScope(authorizedPatient, ctx.patient);
+    }
+
+    // 冪等：一案一天鍵(sha256(tenant,patient,serviceDate)) + 完整內容指紋。
+    const dayKey = createHash('sha256').update(`${ctx.tenant}\u0000${patientId}\u0000${serviceDate}`).digest('hex').slice(0, 32);
+    const fingerprint = contentFingerprint(this.fingerprintFields(serviceDate, evv, gps, records, catheter, vitals, performerId, note));
+    const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
+
+    // 既有一案一天單？命中→內容指紋一致回放(200)、不一致 409；無則原子建立。
+    const existingBundle = await this.fhir.search(ctx.tenant, 'Encounter', {
+      identifier: `${DAY_SERVICE_IDEMPOTENCY_SYSTEM}|${dayKey}`,
+      [sec.key]: sec.value,
+    });
+    this.assertSearchset(existingBundle);
+    const authorizedExisting = this.tenantAuthz.enforce(existingBundle, ctx.tenant);
+    const existingEnc = this.firstEncounter(authorizedExisting, patientId);
+    if (existingEnc) {
+      assertIdempotentContentMatch(existingEnc, fingerprint, 'LTCS-DSU-409-IDEMPOTENCY-CONFLICT', 'LTCS-DSU-409-NO-FINGERPRINT');
+      res.status(200);
+      return { created: false, encounter: existingEnc, records: this.countRecords(records, catheter, vitals) };
+    }
+
+    const effectiveAt = this.effectiveAt(evv, serviceDate);
+    const urnEnc = `urn:uuid:${randomUUID()}`;
+    const encounter = {
+      resourceType: 'Encounter',
+      meta: { profile: [DAY_SERVICE_ENCOUNTER_PROFILE] },
+      identifier: [{ system: DAY_SERVICE_IDEMPOTENCY_SYSTEM, value: dayKey }, fingerprintIdentifier(fingerprint)],
+      status: 'finished',
+      class: { system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode', code: 'AMB' },
+      subject: { reference: `Patient/${patientId}` },
+      ...this.encounterPeriod(evv, serviceDate),
+      extension: [this.evvExtension(evv, gps)],
+      ...(performerId ? { participant: [{ individual: { reference: `Practitioner/${performerId}` } }] } : {}),
+      ...(note ? { reasonCode: [{ text: note }] } : {}),
+    } as FhirResource;
+
+    const ifNoneExist = `identifier=${DAY_SERVICE_IDEMPOTENCY_SYSTEM}|${encodeURIComponent(dayKey)}&${sec.key}=${sec.value}`;
+    const entries: Array<Record<string, unknown>> = [
+      this.txEntry(urnEnc, this.writePipeline.prepare(ctx, encounter), ifNoneExist),
+    ];
+    for (const { code, value } of records) {
+      entries.push(this.txEntry(`urn:uuid:${randomUUID()}`,
+        this.writePipeline.prepare(ctx, this.fieldObservation(patientId, urnEnc, effectiveAt, code, value))));
+    }
+    for (const q of CATHETER_QUESTIONS) {
+      if (catheter[q] === undefined) continue;
+      entries.push(this.txEntry(`urn:uuid:${randomUUID()}`,
+        this.writePipeline.prepare(ctx, this.booleanObservation(patientId, urnEnc, effectiveAt, `catheter-${q}`, catheter[q]!))));
+    }
+    for (const [measure, value] of vitals) {
+      entries.push(this.txEntry(`urn:uuid:${randomUUID()}`,
+        this.writePipeline.prepare(ctx, this.vitalObservation(patientId, urnEnc, effectiveAt, measure, value))));
+    }
+
+    const bundle = { resourceType: 'Bundle', type: 'transaction', entry: entries } as unknown as FhirResource;
+    await this.fhir.transaction(ctx.tenant, bundle);
+
+    // 讀回落地 Encounter（narrow identifier 查詢，穩定）；enforce + compartment + 完整性。
+    const landedBundle = await this.fhir.search(ctx.tenant, 'Encounter', {
+      identifier: `${DAY_SERVICE_IDEMPOTENCY_SYSTEM}|${dayKey}`,
+      [sec.key]: sec.value,
+    });
+    this.assertSearchset(landedBundle);
+    const authorizedLanded = this.tenantAuthz.enforce(landedBundle, ctx.tenant);
+    if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorizedLanded, ctx.patient);
+    const landed = this.firstEncounter(authorizedLanded, patientId);
+    if (!landed) throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'day-unit Encounter 寫入後讀不回（完整性失敗）');
+    res.status(201);
+    return { created: true, encounter: landed, records: this.countRecords(records, catheter, vitals) };
+  }
+
+  // ── day-unit helpers ──
+
+  private serviceDate(value: unknown): string {
+    const s = typeof value === 'string' ? value.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(`${s}T00:00:00+08:00`))) {
+      throw new BadRequestException('invalid serviceDate (需 YYYY-MM-DD)');
+    }
+    return s;
+  }
+
+  private parseEvv(value: unknown): Record<string, string> {
+    if (value === undefined || value === null) return {};
+    if (typeof value !== 'object') throw new BadRequestException('invalid evv');
+    const evv = value as Record<string, unknown>;
+    const err = validateEvvOrder(evv);
+    if (err !== null) throw new BadRequestException(err);
+    const out: Record<string, string> = {};
+    for (const seg of EVV_SEGMENTS) {
+      const raw = evv[seg];
+      if (typeof raw === 'string' && raw.trim() !== '') out[seg] = raw;
+    }
+    return out;
+  }
+
+  private parseGps(value: unknown): Record<string, { lat: number; long: number }> {
+    if (value === undefined || value === null) return {};
+    if (typeof value !== 'object') throw new BadRequestException('invalid gps');
+    const gps = value as Record<string, unknown>;
+    const out: Record<string, { lat: number; long: number }> = {};
+    for (const seg of ['carsignin', 'carsignout'] as const) {
+      const p = gps[seg];
+      if (p === undefined || p === null) continue;
+      const point = p as { lat?: unknown; long?: unknown };
+      if (!isValidGps(point.lat, point.long)) throw new BadRequestException(`invalid gps.${seg}`);
+      out[seg] = { lat: point.lat as number, long: point.long as number };
+    }
+    return out;
+  }
+
+  private parseFieldRecords(value: unknown): Array<{ code: string; value: string }> {
+    if (value === undefined || value === null) return [];
+    if (typeof value !== 'object') throw new BadRequestException('invalid fieldRecords');
+    const out: Array<{ code: string; value: string }> = [];
+    for (const [code, v] of Object.entries(value as Record<string, unknown>)) {
+      if (!isValidFieldRecord(code, v)) throw new BadRequestException(`invalid fieldRecord ${code}（enum 白名單外）`);
+      out.push({ code, value: v as string });
+    }
+    return out;
+  }
+
+  private parseCatheter(value: unknown): Record<string, boolean | undefined> {
+    if (value === undefined || value === null) return {};
+    if (typeof value !== 'object') throw new BadRequestException('invalid catheter');
+    const out: Record<string, boolean | undefined> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (!(CATHETER_QUESTIONS as readonly string[]).includes(k)) throw new BadRequestException(`invalid catheter question ${k}`);
+      if (typeof v !== 'boolean') throw new BadRequestException(`catheter.${k} 須為 boolean`);
+      out[k] = v;
+    }
+    return out;
+  }
+
+  private parseVitals(value: unknown): Array<[VitalMeasure, number]> {
+    if (value === undefined || value === null) return [];
+    if (typeof value !== 'object') throw new BadRequestException('invalid vitals');
+    const out: Array<[VitalMeasure, number]> = [];
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (!(k in VITAL_MEASURES)) throw new BadRequestException(`invalid vital ${k}`);
+      if (typeof v !== 'number' || !Number.isFinite(v)) throw new BadRequestException(`vital.${k} 須為有限數`);
+      out.push([k as VitalMeasure, v]);
+    }
+    return out;
+  }
+
+  private fingerprintFields(
+    serviceDate: string, evv: Record<string, string>, gps: Record<string, { lat: number; long: number }>,
+    records: Array<{ code: string; value: string }>, catheter: Record<string, boolean | undefined>,
+    vitals: Array<[VitalMeasure, number]>, performerId: string | null, note: string | null,
+  ): Record<string, string | null> {
+    const f: Record<string, string | null> = { serviceDate, performerId, note };
+    for (const seg of EVV_SEGMENTS) f[`evv.${seg}`] = evv[seg] ?? null;
+    for (const seg of ['carsignin', 'carsignout'] as const) f[`gps.${seg}`] = gps[seg] ? `${gps[seg].lat},${gps[seg].long}` : null;
+    for (const { code, value } of [...records].sort((a, b) => a.code.localeCompare(b.code))) f[`rec.${code}`] = value;
+    for (const q of CATHETER_QUESTIONS) f[`cath.${q}`] = catheter[q] === undefined ? null : String(catheter[q]);
+    for (const [m, v] of [...vitals].sort((a, b) => a[0].localeCompare(b[0]))) f[`vital.${m}`] = String(v);
+    return f;
+  }
+
+  private effectiveAt(evv: Record<string, string>, serviceDate: string): string {
+    return evv.signin ?? evv.carsignin ?? `${serviceDate}T12:00:00+08:00`;
+  }
+
+  private encounterPeriod(evv: Record<string, string>, serviceDate: string): { period: { start: string; end?: string } } {
+    const start = evv.carsignin ?? evv.signin ?? `${serviceDate}T00:00:00+08:00`;
+    const end = evv.carsignout ?? evv.signout;
+    return { period: { start, ...(end ? { end } : {}) } };
+  }
+
+  private evvExtension(evv: Record<string, string>, gps: Record<string, { lat: number; long: number }>): Record<string, unknown> {
+    const sub: Array<Record<string, unknown>> = [];
+    for (const seg of EVV_SEGMENTS) {
+      if (!evv[seg]) continue;
+      const point = gps[seg];
+      sub.push({
+        url: seg,
+        valueDateTime: evv[seg],
+        ...(point ? {
+          extension: [{
+            url: EVV_GEOLOCATION_EXTENSION_URL,
+            extension: [{ url: 'latitude', valueDecimal: point.lat }, { url: 'longitude', valueDecimal: point.long }],
+          }],
+        } : {}),
+      });
+    }
+    return { url: EVV_EXTENSION_URL, extension: sub };
+  }
+
+  private fieldObservation(patientId: string, urnEnc: string, effectiveAt: string, code: string, value: string): FhirResource {
+    return {
+      resourceType: 'Observation', status: 'final',
+      code: { coding: [{ system: FIELD_RECORD_CODE_SYSTEM, code }] },
+      subject: { reference: `Patient/${patientId}` },
+      encounter: { reference: urnEnc },
+      effectiveDateTime: effectiveAt,
+      valueCodeableConcept: { coding: [{ system: FIELD_RECORD_VALUE_SYSTEM, code: value }] },
+    } as FhirResource;
+  }
+
+  private booleanObservation(patientId: string, urnEnc: string, effectiveAt: string, code: string, value: boolean): FhirResource {
+    return {
+      resourceType: 'Observation', status: 'final',
+      code: { coding: [{ system: FIELD_RECORD_CODE_SYSTEM, code }] },
+      subject: { reference: `Patient/${patientId}` },
+      encounter: { reference: urnEnc },
+      effectiveDateTime: effectiveAt,
+      valueBoolean: value,
+    } as FhirResource;
+  }
+
+  private vitalObservation(patientId: string, urnEnc: string, effectiveAt: string, measure: VitalMeasure, value: number): FhirResource {
+    return {
+      resourceType: 'Observation', status: 'final',
+      code: { coding: [{ system: FIELD_RECORD_CODE_SYSTEM, code: measure }] },
+      subject: { reference: `Patient/${patientId}` },
+      encounter: { reference: urnEnc },
+      effectiveDateTime: effectiveAt,
+      valueQuantity: { value, unit: VITAL_MEASURES[measure].unit, system: 'http://unitsofmeasure.org', code: VITAL_MEASURES[measure].unit },
+    } as FhirResource;
+  }
+
+  private txEntry(fullUrl: string, resource: FhirResource, ifNoneExist?: string): Record<string, unknown> {
+    const request: Record<string, unknown> = { method: 'POST', url: (resource as Record<string, unknown>).resourceType };
+    if (ifNoneExist) request.ifNoneExist = ifNoneExist;
+    return { fullUrl, resource, request };
+  }
+
+  private countRecords(
+    records: Array<{ code: string; value: string }>, catheter: Record<string, boolean | undefined>, vitals: Array<[VitalMeasure, number]>,
+  ): number {
+    return records.length + Object.values(catheter).filter((v) => v !== undefined).length + vitals.length;
+  }
+
+  private firstEncounter(bundle: FhirResource, patientId: string): FhirResource | null {
+    for (const entry of this.entriesOf(bundle)) {
+      const r = entry.resource as (FhirResource & { subject?: { reference?: unknown } }) | undefined;
+      if (r && r.resourceType === 'Encounter' && r.subject?.reference === `Patient/${patientId}`) return r;
+    }
+    return null;
+  }
+
+  /** 嚴驗下游為 searchset Bundle；malformed（非 searchset/entry 非陣列）→ 503，不得吞成假空。 */
+  private assertSearchset(bundle: FhirResource): void {
+    const b = bundle as { resourceType?: unknown; type?: unknown; entry?: unknown };
+    if (b.resourceType !== 'Bundle' || b.type !== 'searchset') {
+      throw new FhirUnavailableException('day-unit: upstream is not a searchset Bundle');
+    }
+    if (b.entry !== undefined && !Array.isArray(b.entry)) {
+      throw new FhirUnavailableException('day-unit: Bundle.entry present but not an array');
     }
   }
 }
