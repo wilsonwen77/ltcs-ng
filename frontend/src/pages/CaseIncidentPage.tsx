@@ -41,6 +41,7 @@ export default function CaseIncidentPage() {
   const [actionTaken, setActionTaken] = useState('');
   // CR-17 法規事件單（選填展開；一旦啟用，後端要求 類別/嚴重度/評估人員/評估日期 四必填）。
   const [regOpen, setRegOpen] = useState(false);
+  const [occurredAt, setOccurredAt] = useState('');
   const [accidentCategory, setAccidentCategory] = useState<IncidentAccidentCategory | ''>('');
   const [injurySeverity, setInjurySeverity] = useState<IncidentInjurySeverity | ''>('');
   const [assessorId, setAssessorId] = useState('');
@@ -93,6 +94,7 @@ export default function CaseIncidentPage() {
         bodySite: bodySite || undefined,
         narrative: narrative.trim() || undefined,
         actionTaken: actionTaken.trim() || undefined,
+        occurredAt: regOpen && occurredAt ? occurredAt : undefined,
         regulatory,
       });
       setSubmit({ kind: 'ok', id: created.id });
@@ -161,6 +163,10 @@ export default function CaseIncidentPage() {
         {regOpen && (
           <div className="incident-reg">
             <p className="muted">{t('incident.regHint')}</p>
+            <label className="field">
+              <span>{t('incident.occurredAtLabel')}*</span>
+              <input type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
+            </label>
             <label className="field">
               <span>{t('incident.accidentCategoryLabel')}*</span>
               <select value={accidentCategory} onChange={(e) => setAccidentCategory(e.target.value as IncidentAccidentCategory | '')}>

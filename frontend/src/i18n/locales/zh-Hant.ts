@@ -697,7 +697,8 @@ export const zhHant = {
     },
     // CR-17 法規事件單
     regToggle: '填寫法規意外事件單（通報骨架）',
-    regHint: '法規事件單：事件類別、傷害嚴重程度、評估人員、評估日期為必填；分析／追蹤／簽核供機構留痕。僅院內結構，不含對外法定通報送出。',
+    regHint: '法規事件單：發生日期時間、事件類別、傷害嚴重程度、評估人員、評估日期為必填；分析／追蹤／簽核供機構留痕。僅院內結構，不含對外法定通報送出。',
+    occurredAtLabel: '發生日期時間',
     accidentCategoryLabel: '事件類別',
     injurySeverityLabel: '個案傷害嚴重程度',
     assessorLabel: '評估人員（員工識別碼）',

@@ -133,8 +133,13 @@ export class IncidentController {
     const notifyRole = this.notifyRole(body?.notifyRole);
     const escalateAfterMinutes = this.escalateMinutes(body?.escalateAfterMinutes);
     const who = typeof ctx.subject === 'string' && ctx.subject.trim() !== '' ? ctx.subject.trim() : 'unknown';
-    // CR-17 法規事件單欄位（法規單模式：提供任一即觸發、事件類別*/嚴重程度*/評估人員*/評估日期* 必填）。
+    // CR-17 法規事件單欄位（法規單模式：提供任一即觸發、事件類別/嚴重度/評估人員/評估日期 必填）。
     const reg = this.parseRegulatory(body);
+    // 控制方採納：法規單模式下「發生日期/時間」改明確必填、不預設當下（意外常非當下回填，法規要求確切發生時刻）；
+    // 快捷①②模式維持 auto-stamp=now 便利不變。
+    if (reg && (body?.effectiveDateTime === undefined || body?.effectiveDateTime === null || body?.effectiveDateTime === '')) {
+      throw new BadRequestException('法規事件單模式需明確填寫發生日期與時間（effectiveDateTime，不可留空預設當下）');
+    }
 
     await this.assertPatient(ctx, patientId);
 

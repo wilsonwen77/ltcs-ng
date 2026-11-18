@@ -49,6 +49,8 @@ export interface IncidentInput {
   bodySite?: IncidentBodySite;
   narrative?: string;
   actionTaken?: string;
+  /** 發生日期時間 ISO8601（快捷模式省略＝伺服器當下；法規單模式必填）。 */
+  occurredAt?: string;
   /** CR-17 法規事件單（選填）。 */
   regulatory?: IncidentRegulatory;
 }
@@ -167,6 +169,7 @@ export async function createIncident(input: IncidentInput): Promise<IncidentRow>
       ...(input.bodySite ? { bodySite: input.bodySite } : {}),
       ...(input.narrative && input.narrative.trim() !== '' ? { narrative: input.narrative.trim() } : {}),
       ...(input.actionTaken && input.actionTaken.trim() !== '' ? { actionTaken: input.actionTaken.trim() } : {}),
+      ...(input.occurredAt && input.occurredAt.trim() !== '' ? { effectiveDateTime: new Date(input.occurredAt).toISOString() } : {}),
       ...regulatoryBody(input.regulatory),
     }),
   });

@@ -230,7 +230,8 @@ describe('Incident（意外快報①＋事件編排②）endpoint', () => {
   // ── CR-17 法規事件單骨架（對齊 esis EmergencyAccidentReport）──
   const reg = (overrides: Record<string, unknown> = {}) => ({
     accidentCategory: 'medication', injurySeverity: 'severe',
-    assessorId: 'prac-1', assessmentDate: '2026-11-18', ...overrides,
+    assessorId: 'prac-1', assessmentDate: '2026-11-18',
+    effectiveDateTime: '2026-11-18T09:30:00Z', ...overrides, // 法規單模式發生時間明確必填
   });
 
   it('A1 事件類別 9 類＋陰性對照：合法→201＋官方中文 display round-trip；白名單外→400', async () => {
@@ -259,6 +260,16 @@ describe('Incident（意外快報①＋事件編排②）endpoint', () => {
     expect((await submit(body(reg({ assessmentDate: '2026/11/18' })), 'cr17-r4')).status).toBe(400); // 日期格式錯
     // 只提供「後續追蹤」也進法規單模式→四必填缺→400
     expect((await submit(body({ followUp: '持續觀察' }), 'cr17-r5')).status).toBe(400);
+  });
+
+  it('法規單模式發生日期/時間明確必填：缺 effectiveDateTime→400；明確提供→201（快捷①②仍預設當下）', async () => {
+    // 法規單模式（含四必填但不帶 effectiveDateTime）→400
+    const noWhen = { patientId: 'pat-A1', incidentType: 'fall', severity: 'severe', accidentCategory: 'fall', injurySeverity: 'severe', assessorId: 'prac-1', assessmentDate: '2026-11-18' };
+    expect((await submit(noWhen, 'cr17-when0')).status).toBe(400);
+    // 明確提供 effectiveDateTime→201（陰性對照）
+    expect((await submit(body(reg({ effectiveDateTime: '2026-11-18T08:00:00Z' })), 'cr17-when1')).status).toBe(201);
+    // 快捷①②模式（不帶法規欄位）省略 effectiveDateTime 仍→201（auto-stamp 不受影響）
+    expect((await submit(body(), 'cr17-when2')).status).toBe(201);
   });
 
   it('A3 骨架欄位 round-trip：評估人員/評估日期/後續追蹤/原因分析/檢討改善/機構主管簽核 落地可讀回', async () => {
