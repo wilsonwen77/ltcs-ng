@@ -35,6 +35,7 @@ import {
   ANNOUNCEMENT_PROFILE,
   ANNOUNCEMENT_PUBLISHED_STATUS,
   ANNOUNCEMENT_STATUSES,
+  ANNOUNCEMENT_SYSTEM_SCOPE_RESOURCE,
   ANNOUNCEMENT_SYSTEM_TENANT,
   ANNOUNCEMENT_TRANSITIONS,
   ANNOUNCEMENT_UPDATE_STATUSES,
@@ -79,6 +80,8 @@ export class AnnouncementController {
 
     // 🔴 類型／租戶一致性：系統公告須由系統租戶建立；機構公告不得由系統租戶建立。
     this.assertCategoryTenant(category, ctx.tenant);
+    // 🔴 雙鎖第二道（退修2輪 Major）：建系統公告除 tenant===保留碼外，另須專屬 scope（特權不押單一 claim）。
+    if (category === 'system') this.assertSystemAnnouncementPrivilege(ctx);
 
     // 內容指紋涵蓋所有業務欄位（同鍵不同內容→409）。
     const fingerprint = contentFingerprint({ category, title, content, audience });
@@ -144,6 +147,8 @@ export class AnnouncementController {
       || !this.hasAnnouncementCategory(authorizedExisting)) {
       throw new BadRequestException({ code: 'LTCS-ANNOUNCEMENT-400-NOT-FOUND', message: '找不到公告' });
     }
+    // 🔴 雙鎖第二道（退修2輪 Major）：管理系統公告（發布/下架）同樣須專屬 scope，特權不押單一 tenant claim。
+    if (this.categoryOf(authorizedExisting) === 'system') this.assertSystemAnnouncementPrivilege(ctx);
     // enforce 合法狀態轉移：from 現狀 → 目標必須在 ANNOUNCEMENT_TRANSITIONS。
     const from = this.currentStatus(authorizedExisting);
     if (!ANNOUNCEMENT_TRANSITIONS[from].includes(target)) {
@@ -240,6 +245,11 @@ export class AnnouncementController {
         message: '系統租戶不得建立機構公告',
       });
     }
+  }
+
+  /** 系統公告管理特權（雙鎖第二道）：須持專屬 scope；缺→403（穩定 INSUFFICIENT_SCOPE 碼）。 */
+  private assertSystemAnnouncementPrivilege(ctx: SmartContext): void {
+    this.requireScope(ctx, ANNOUNCEMENT_SYSTEM_SCOPE_RESOURCE, 'c');
   }
 
   private hasAnnouncementCategory(resource: FhirResource): boolean {

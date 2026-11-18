@@ -3,9 +3,16 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AnnouncementModule } from '../src/announcement/announcement.module';
-import { ANNOUNCEMENT_CATEGORY_SYSTEM, ANNOUNCEMENT_SYSTEM_TENANT } from '../src/announcement/announcement.contract';
+import {
+  ANNOUNCEMENT_CATEGORY_SYSTEM,
+  ANNOUNCEMENT_SYSTEM_SCOPE_RESOURCE,
+  ANNOUNCEMENT_SYSTEM_TENANT,
+} from '../src/announcement/announcement.contract';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
+
+// 系統公告管理 token 的 scope：一般 Communication.cru ＋ 專屬 system-admin 特權標記（雙鎖第二道）。
+const SYS_SCOPE = `user/Communication.cru system/${ANNOUNCEMENT_SYSTEM_SCOPE_RESOURCE}.c`;
 
 // greenfield 模組：app.module.ts 尚未接線（控制 session 最後接），故同時 import AppModule（供全域 Auth/Tenant/Config）
 // ＋ AnnouncementModule（加 /announcements 控制器），FHIR_CLIENT override 為 FakeFhirStore。不改 app.module 即可測。
@@ -78,10 +85,10 @@ describe('Announcement（公告/訊息管理）endpoint', () => {
   });
 
   it('系統公告跨租戶唯讀：系統租戶發布後 A/B 租戶皆讀得到；機構租戶對系統公告寫入→403 CROSS-TENANT', async () => {
-    const sys = await create(body({ category: 'system', title: '全國長照政策更新' }), 'sys-x', 'user/Communication.cru', ANNOUNCEMENT_SYSTEM_TENANT);
+    const sys = await create(body({ category: 'system', title: '全國長照政策更新' }), 'sys-x', SYS_SCOPE, ANNOUNCEMENT_SYSTEM_TENANT);
     expect(sys.status).toBe(201);
     const sysId = sys.body.resource.id;
-    const pub = await setStatus(sysId, 'in-progress', 'user/Communication.cru', ANNOUNCEMENT_SYSTEM_TENANT);
+    const pub = await setStatus(sysId, 'in-progress', SYS_SCOPE, ANNOUNCEMENT_SYSTEM_TENANT);
     expect(pub.status).toBe(200);
     // 跨租戶唯讀：A 與 B 都讀得到此已發布系統公告
     const listA = await list('user/Communication.r', TENANT_A);
@@ -95,10 +102,16 @@ describe('Announcement（公告/訊息管理）endpoint', () => {
   });
 
   it('未發布系統公告（草稿）不對其他租戶顯示（唯讀面只回已發布）', async () => {
-    const sys = await create(body({ category: 'system', title: '草稿政策' }), 'sys-draft', 'user/Communication.cru', ANNOUNCEMENT_SYSTEM_TENANT);
+    const sys = await create(body({ category: 'system', title: '草稿政策' }), 'sys-draft', SYS_SCOPE, ANNOUNCEMENT_SYSTEM_TENANT);
     const sysId = sys.body.resource.id;
     const listA = await list('user/Communication.r', TENANT_A);
     expect(listA.body.entries.some((e: { id?: string }) => e.id === sysId)).toBe(false);
+  });
+
+  it('退修2輪 Major：tenant=__system__ 但缺專屬 scope（只有 Communication.c）建系統公告 → 403（雙鎖第二道，特權不押單一 claim）', async () => {
+    const r = await create(body({ category: 'system', title: '偽系統公告' }), 'noadmin-1', 'user/Communication.cru', ANNOUNCEMENT_SYSTEM_TENANT);
+    expect(r.status).toBe(403);
+    expect(String(r.body.code)).toContain('SCOPE');
   });
 
   it('去識別（write-pipeline）：標題/內容含 PII→readback 已抹為 [REDACTED-*]、不留原值', async () => {
@@ -138,14 +151,21 @@ describe('Announcement（公告/訊息管理）endpoint', () => {
     expect((await setStatus('no-such', 'in-progress')).body.code).toBe('LTCS-ANNOUNCEMENT-400-NOT-FOUND');
   });
 
-  // ── deny：patient 層不得管公告 ──
-  it('deny：patient-scope token → 建立/列表皆 403（公告非病人資料、不得管）', async () => {
+  // ── deny：patient 層不得管公告（建立/列表/狀態推進皆 403）──
+  it('deny：patient-scope token → 建立/列表/狀態推進皆 403（公告非病人資料、不得管）', async () => {
+    // 先用合法機構 token 建一筆，取得真實 id 供 patient-scope 試推進。
+    const c = await create(body(), 'p-seed');
+    const id = c.body.resource.id;
     const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Communication.cru' } });
     const cr = await request(app.getHttpServer()).post('/announcements')
       .set({ Authorization: `Bearer ${patientToken}`, 'Idempotency-Key': 'p-1' }).send(body());
     expect(cr.status).toBe(403);
     const ls = await request(app.getHttpServer()).get('/announcements').set({ Authorization: `Bearer ${patientToken}` });
     expect(ls.status).toBe(403);
+    // Minor（退修2輪）：狀態推進(updateStatus) 補 patient-scope 負向。
+    const st = await request(app.getHttpServer()).post(`/announcements/${id}/status`)
+      .set({ Authorization: `Bearer ${patientToken}` }).send({ status: 'in-progress' });
+    expect(st.status).toBe(403);
   });
 
   // ── deny：類型／租戶一致性 ──
@@ -220,6 +240,37 @@ describe('Announcement（公告/訊息管理）endpoint', () => {
     expect(r.body.total).toBeUndefined();
     // 註：enforce 的錯誤診斷訊息含資源 type/id(共享 tenant-authz 既有行為、非我範圍)，
     // 但那是 id 而非內容/PII，且請求已被擋；資料面(category/內容/tag)未外送。
+  });
+
+  // ── Minor（退修2輪）：allowlist 第二條件 category=system 獨立作用（非靠 enforce）──
+  it('系統分區若混入 __system__-tag 但 category=institution 記錄 → allowlist category=system 條件濾掉（不外露）', async () => {
+    const realSearch = store.search.bind(store);
+    store.search = (async (partition: string, rt: string, q?: unknown) => {
+      const bundle = await realSearch(partition, rt, q as never);
+      if (partition === ANNOUNCEMENT_SYSTEM_TENANT) {
+        // tag 合法(__system__)故 enforce(保留碼) 放行；但 category=institution → 應被 allowlist 第二條件擋。
+        const sneaky = {
+          resourceType: 'Communication', id: 'sys-tag-inst-cat',
+          meta: { security: [{ system: TENANT_SYSTEM, code: ANNOUNCEMENT_SYSTEM_TENANT }] },
+          category: [{ coding: [{ system: ANNOUNCEMENT_CATEGORY_SYSTEM, code: 'institution' }] }],
+          status: 'in-progress',
+        };
+        (bundle as { entry?: unknown[] }).entry = [...((bundle as { entry?: unknown[] }).entry ?? []), { resource: sneaky }];
+      }
+      return bundle;
+    }) as unknown as typeof store.search;
+    const r = await list('user/Communication.r', TENANT_A);
+    expect(r.status).toBe(200);
+    expect(r.body.entries.some((e: { id?: string }) => e.id === 'sys-tag-inst-cat')).toBe(false);
+  });
+
+  // ── Minor（退修2輪）：?status=preparation 與 Part B 已發布濾鏡互動——機構翻不出系統草稿 ──
+  it('機構帶 ?status=preparation 不得翻出系統草稿（Part B 只回已發布，先濾於 statusFilter）', async () => {
+    const sys = await create(body({ category: 'system', title: '未發布草稿' }), 'sdraft', SYS_SCOPE, ANNOUNCEMENT_SYSTEM_TENANT);
+    const sysId = sys.body.resource.id;
+    const r = await list('user/Communication.r', TENANT_A, '?status=preparation');
+    expect(r.status).toBe(200);
+    expect(r.body.entries.some((e: { id?: string }) => e.id === sysId)).toBe(false);
   });
 
   // ── dependency：malformed Bundle → 503 ──

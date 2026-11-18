@@ -47,6 +47,16 @@ export const ANNOUNCEMENT_AUDIENCE_EXT =
  */
 export const ANNOUNCEMENT_SYSTEM_TENANT = '__system__';
 
+/**
+ * 系統公告管理特權標記（虛擬特權資源型別；.c 權當 system-admin 能力）。
+ *
+ * 🔴 縱深防禦第二道獨立鎖（退修2輪 Major）：系統公告的跨租戶廣播特權不得只押 IdP 的 tenant claim
+ * （ctx.tenant===保留碼）——smart-token 層僅驗 tenant 非空、不拒保留碼，IdP 設錯／租戶碼撞號即可廣播全租戶。
+ * 故建立／管理系統公告(category=system) 另要求此專屬 scope（一般機構 token 永遠沒有），
+ * 形成「tenant===保留碼 ∧ 專屬 scope」兩個獨立來源 claim 皆須命中的雙鎖。
+ */
+export const ANNOUNCEMENT_SYSTEM_SCOPE_RESOURCE = 'LtcsSystemAnnouncement';
+
 /** 公告狀態（Communication.status 子集；建立時固定 preparation）。 */
 export const ANNOUNCEMENT_STATUSES = ['preparation', 'in-progress', 'stopped'] as const;
 export type AnnouncementStatus = (typeof ANNOUNCEMENT_STATUSES)[number];
