@@ -3,9 +3,9 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AnnouncementModule } from '../src/announcement/announcement.module';
-import { ANNOUNCEMENT_SYSTEM_TENANT } from '../src/announcement/announcement.contract';
+import { ANNOUNCEMENT_CATEGORY_SYSTEM, ANNOUNCEMENT_SYSTEM_TENANT } from '../src/announcement/announcement.contract';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
-import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B } from './fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
 
 // greenfield 模組：app.module.ts 尚未接線（控制 session 最後接），故同時 import AppModule（供全域 Auth/Tenant/Config）
 // ＋ AnnouncementModule（加 /announcements 控制器），FHIR_CLIENT override 為 FakeFhirStore。不改 app.module 即可測。
@@ -193,6 +193,33 @@ describe('Announcement（公告/訊息管理）endpoint', () => {
     const r = await list('user/Communication.r', TENANT_A);
     expect(r.body.total).toBe(1);
     expect(r.body.entries[0].meta.security.some((t: { code?: string }) => t.code === TENANT_A)).toBe(true);
+  });
+
+  // ── 高風險邊界實證（控制 session 升審硬要求 c②）：系統讀路徑餵 leaky 下游→fail-closed 不外洩 ──
+  it('故意違規：系統讀 allowlist 下游外洩他租戶 institution 記錄 → enforce(保留碼) fail-closed 403（跨租戶不外送）', async () => {
+    // TENANT_B caller 無自有公告（Part A 乾淨）；攔截系統分區 search，於系統 bundle 注入他租戶(TENANT_A) institution 記錄模擬下游外洩。
+    const realSearch = store.search.bind(store);
+    store.search = (async (partition: string, rt: string, q?: unknown) => {
+      const bundle = await realSearch(partition, rt, q as never);
+      if (partition === ANNOUNCEMENT_SYSTEM_TENANT) {
+        const leaked = {
+          resourceType: 'Communication', id: 'leak-xtenant',
+          meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] },
+          category: [{ coding: [{ system: ANNOUNCEMENT_CATEGORY_SYSTEM, code: 'institution' }] }],
+          status: 'in-progress',
+        };
+        (bundle as { entry?: unknown[] }).entry = [...((bundle as { entry?: unknown[] }).entry ?? []), { resource: leaked }];
+      }
+      return bundle;
+    }) as unknown as typeof store.search;
+    const r = await list('user/Communication.r', TENANT_B);
+    // fail-closed：整包回應被擋(403 CROSS-TENANT)，外洩記錄「不被當資料回傳」(無 entries)。
+    expect(r.status).toBe(403);
+    expect(String(r.body.code)).toContain('CROSS-TENANT');
+    expect(r.body.entries).toBeUndefined();
+    expect(r.body.total).toBeUndefined();
+    // 註：enforce 的錯誤診斷訊息含資源 type/id(共享 tenant-authz 既有行為、非我範圍)，
+    // 但那是 id 而非內容/PII，且請求已被擋；資料面(category/內容/tag)未外送。
   });
 
   // ── dependency：malformed Bundle → 503 ──
