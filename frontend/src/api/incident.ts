@@ -19,6 +19,28 @@ export const INCIDENT_BODYSITES = [
 ] as const;
 export type IncidentBodySite = (typeof INCIDENT_BODYSITES)[number];
 
+// CR-17 法規事件單 enum（定義文字照官方；display 走 i18n）。
+export const INCIDENT_ACCIDENT_CATEGORIES = [
+  'medication', 'tube', 'fall', 'care-related', 'unexpected-cardiac-arrest',
+  'security', 'public-accident', 'violence', 'other',
+] as const;
+export type IncidentAccidentCategory = (typeof INCIDENT_ACCIDENT_CATEGORIES)[number];
+export const INCIDENT_INJURY_SEVERITIES = ['death', 'severe', 'moderate', 'mild', 'none', 'undetermined'] as const;
+export type IncidentInjurySeverity = (typeof INCIDENT_INJURY_SEVERITIES)[number];
+
+/** CR-17 法規事件單欄位（選填；一旦填任一，後端法規單模式要求 類別/嚴重度/評估人員/評估日期 四必填）。 */
+export interface IncidentRegulatory {
+  accidentCategory?: IncidentAccidentCategory;
+  injurySeverity?: IncidentInjurySeverity;
+  assessorId?: string;
+  assessmentDate?: string;
+  followUp?: string;
+  followUpDate?: string;
+  rootCauseAnalysis?: string;
+  improvement?: string;
+  supervisorId?: string;
+}
+
 export interface IncidentInput {
   patientId: string;
   incidentType: IncidentType;
@@ -27,6 +49,8 @@ export interface IncidentInput {
   bodySite?: IncidentBodySite;
   narrative?: string;
   actionTaken?: string;
+  /** CR-17 法規事件單（選填）。 */
+  regulatory?: IncidentRegulatory;
 }
 
 export interface IncidentRow {
@@ -109,6 +133,25 @@ function toRow(r: IncidentResource): IncidentRow | null {
   };
 }
 
+/** 法規事件單欄位→送出 body（只帶有值者；trim 文字）。 */
+function regulatoryBody(reg: IncidentRegulatory | undefined): Record<string, unknown> {
+  if (!reg) return {};
+  const out: Record<string, unknown> = {};
+  const put = (k: keyof IncidentRegulatory, v: string | undefined) => {
+    if (typeof v === 'string' && v.trim() !== '') out[k] = v.trim();
+  };
+  put('accidentCategory', reg.accidentCategory);
+  put('injurySeverity', reg.injurySeverity);
+  put('assessorId', reg.assessorId);
+  put('assessmentDate', reg.assessmentDate);
+  put('followUp', reg.followUp);
+  put('followUpDate', reg.followUpDate);
+  put('rootCauseAnalysis', reg.rootCauseAnalysis);
+  put('improvement', reg.improvement);
+  put('supervisorId', reg.supervisorId);
+  return out;
+}
+
 /** 建立一筆意外快報（後端白名單＋病人隔離＋自動建通知 Task＋readback）。失敗一律丟。 */
 export async function createIncident(input: IncidentInput): Promise<IncidentRow> {
   if (!isOpaquePatientId(input.patientId)) throw new Error('incident: 個案識別碼無效');
@@ -124,6 +167,7 @@ export async function createIncident(input: IncidentInput): Promise<IncidentRow>
       ...(input.bodySite ? { bodySite: input.bodySite } : {}),
       ...(input.narrative && input.narrative.trim() !== '' ? { narrative: input.narrative.trim() } : {}),
       ...(input.actionTaken && input.actionTaken.trim() !== '' ? { actionTaken: input.actionTaken.trim() } : {}),
+      ...regulatoryBody(input.regulatory),
     }),
   });
   const result = await responseJson(res, 'POST');

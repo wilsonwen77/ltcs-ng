@@ -129,11 +129,119 @@ export interface SubmitIncidentBody {
   encounterId?: unknown;
   /** 事件時間 ISO8601（選填；省略＝伺服器當下）。 */
   effectiveDateTime?: unknown;
+  // ── CR-17 法規骨架欄位（法規事件單模式；提供任一即進模式、必填欄位見 controller）──
+  /** 法規事件類別：須為 INCIDENT_ACCIDENT_CATEGORIES 之一（法規單模式必填；硬擋白名單外）。 */
+  accidentCategory?: unknown;
+  /** 法規傷害嚴重程度：須為 INCIDENT_INJURY_SEVERITIES 之一（法規單模式必填；硬擋白名單外）。 */
+  injurySeverity?: unknown;
+  /** 評估人員 Practitioner id（法規單模式必填）。 */
+  assessorId?: unknown;
+  /** 評估日期 YYYY-MM-DD（法規單模式必填）。 */
+  assessmentDate?: unknown;
+  /** 後續追蹤（選填；去識別）。 */
+  followUp?: unknown;
+  /** 追蹤日期 YYYY-MM-DD（選填）。 */
+  followUpDate?: unknown;
+  /** 原因分析（選填；去識別）。 */
+  rootCauseAnalysis?: unknown;
+  /** 檢討改善（選填；去識別）。 */
+  improvement?: unknown;
+  /** 機構主管簽核 Practitioner id（選填）。 */
+  supervisorId?: unknown;
   /** ② 事件編排：通知角色（選填，預設 nursing；硬擋白名單外）。 */
   notifyRole?: unknown;
   /** ② 升級計時器：N 分鐘未確認可升級（選填 1..1440，預設 15）。 */
   escalateAfterMinutes?: unknown;
 }
+
+// ── CR-17 法規骨架：事件類別／傷害嚴重程度 enum（定義文字照官方 esis EmergencyAccidentReport，別自創）──
+
+/** 法規事件類別 CodeSystem（component 綁定、硬擋白名單外）。 */
+export const INCIDENT_ACCIDENT_CATEGORY_SYSTEM =
+  'https://fhir.ltcs-ng.tw/CodeSystem/ltc-incident-accident-category';
+export const INCIDENT_ACCIDENT_CATEGORY_VALUESET_URL =
+  'https://fhir.ltcs-ng.tw/ValueSet/ltc-incident-accident-category';
+/** 9 類（8＋其他）；display＝官方定義文字。 */
+export const INCIDENT_ACCIDENT_CATEGORIES = [
+  'medication', // 藥物相關事件
+  'tube', // 管路事件
+  'fall', // 跌倒事件
+  'care-related', // 照顧相關事件
+  'unexpected-cardiac-arrest', // 不預期心跳停止事件
+  'security', // 治安事件
+  'public-accident', // 公共意外事件
+  'violence', // 暴力衝突傷害事件
+  'other', // 其他事件（請說明）
+] as const;
+export type IncidentAccidentCategory = (typeof INCIDENT_ACCIDENT_CATEGORIES)[number];
+export const INCIDENT_ACCIDENT_CATEGORY_DISPLAY: Record<IncidentAccidentCategory, string> = {
+  medication: '藥物相關事件',
+  tube: '管路事件',
+  fall: '跌倒事件',
+  'care-related': '照顧相關事件',
+  'unexpected-cardiac-arrest': '不預期心跳停止事件',
+  security: '治安事件',
+  'public-accident': '公共意外事件',
+  violence: '暴力衝突傷害事件',
+  other: '其他事件',
+};
+
+/** 法規傷害嚴重程度 CodeSystem（6 級，含死亡/無法判定；與快捷層 severity 分離）。 */
+export const INCIDENT_INJURY_SEVERITY_SYSTEM =
+  'https://fhir.ltcs-ng.tw/CodeSystem/ltc-incident-injury-severity';
+export const INCIDENT_INJURY_SEVERITY_VALUESET_URL =
+  'https://fhir.ltcs-ng.tw/ValueSet/ltc-incident-injury-severity';
+export const INCIDENT_INJURY_SEVERITIES = [
+  'death', // 死亡
+  'severe', // 重度
+  'moderate', // 中度
+  'mild', // 輕度
+  'none', // 無傷害
+  'undetermined', // 無法判定
+] as const;
+export type IncidentInjurySeverity = (typeof INCIDENT_INJURY_SEVERITIES)[number];
+export const INCIDENT_INJURY_SEVERITY_DISPLAY: Record<IncidentInjurySeverity, string> = {
+  death: '死亡',
+  severe: '重度',
+  moderate: '中度',
+  mild: '輕度',
+  none: '無傷害',
+  undetermined: '無法判定傷害嚴重程度',
+};
+
+/** FHIR ValueSet 資源（供對照/驗證；compose.include 全碼＋官方 display）。 */
+function buildValueSet(url: string, system: string, codes: readonly string[], display: Record<string, string>) {
+  return {
+    resourceType: 'ValueSet',
+    url,
+    status: 'active',
+    compose: {
+      include: [{ system, concept: codes.map((code) => ({ code, display: display[code] })) }],
+    },
+  } as const;
+}
+export const INCIDENT_ACCIDENT_CATEGORY_VALUESET = buildValueSet(
+  INCIDENT_ACCIDENT_CATEGORY_VALUESET_URL,
+  INCIDENT_ACCIDENT_CATEGORY_SYSTEM,
+  INCIDENT_ACCIDENT_CATEGORIES,
+  INCIDENT_ACCIDENT_CATEGORY_DISPLAY,
+);
+export const INCIDENT_INJURY_SEVERITY_VALUESET = buildValueSet(
+  INCIDENT_INJURY_SEVERITY_VALUESET_URL,
+  INCIDENT_INJURY_SEVERITY_SYSTEM,
+  INCIDENT_INJURY_SEVERITIES,
+  INCIDENT_INJURY_SEVERITY_DISPLAY,
+);
+
+/** 法規骨架 extension URL（分析／追蹤／簽核）。 */
+export const INCIDENT_EXT_BASE = 'https://fhir.ltcs-ng.tw/StructureDefinition';
+export const INCIDENT_EXT_ASSESSOR = `${INCIDENT_EXT_BASE}/ltc-incident-assessor`;
+export const INCIDENT_EXT_ASSESSMENT_DATE = `${INCIDENT_EXT_BASE}/ltc-incident-assessment-date`;
+export const INCIDENT_EXT_FOLLOWUP = `${INCIDENT_EXT_BASE}/ltc-incident-followup`;
+export const INCIDENT_EXT_FOLLOWUP_DATE = `${INCIDENT_EXT_BASE}/ltc-incident-followup-date`;
+export const INCIDENT_EXT_ROOT_CAUSE = `${INCIDENT_EXT_BASE}/ltc-incident-root-cause`;
+export const INCIDENT_EXT_IMPROVEMENT = `${INCIDENT_EXT_BASE}/ltc-incident-improvement`;
+export const INCIDENT_EXT_SUPERVISOR = `${INCIDENT_EXT_BASE}/ltc-incident-supervisor`;
 
 // ── Incident 通知 Task（② 事件編排層）──
 export const INCIDENT_TASK_PROFILE =

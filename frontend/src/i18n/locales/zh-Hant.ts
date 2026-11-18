@@ -695,6 +695,26 @@ export const zhHant = {
       'hand-left': '左手', 'hand-right': '右手', 'leg-left': '左腿', 'leg-right': '右腿',
       'foot-left': '左足', 'foot-right': '右足', other: '其他',
     },
+    // CR-17 法規事件單
+    regToggle: '填寫法規意外事件單（通報骨架）',
+    regHint: '法規事件單：事件類別、傷害嚴重程度、評估人員、評估日期為必填；分析／追蹤／簽核供機構留痕。僅院內結構，不含對外法定通報送出。',
+    accidentCategoryLabel: '事件類別',
+    injurySeverityLabel: '個案傷害嚴重程度',
+    assessorLabel: '評估人員（員工識別碼）',
+    assessmentDateLabel: '評估日期',
+    followUpLabel: '後續追蹤',
+    followUpDateLabel: '追蹤日期',
+    rootCauseLabel: '原因分析',
+    improvementLabel: '檢討改善',
+    supervisorLabel: '機構主管簽核（員工識別碼）',
+    accidentCategories: {
+      medication: '藥物相關事件', tube: '管路事件', fall: '跌倒事件', 'care-related': '照顧相關事件',
+      'unexpected-cardiac-arrest': '不預期心跳停止事件', security: '治安事件', 'public-accident': '公共意外事件',
+      violence: '暴力衝突傷害事件', other: '其他事件（請說明）',
+    },
+    injurySeverities: {
+      death: '死亡', severe: '重度', moderate: '中度', mild: '輕度', none: '無傷害', undetermined: '無法判定',
+    },
   },
   reposition: {
     title: '翻身擺位紀錄',

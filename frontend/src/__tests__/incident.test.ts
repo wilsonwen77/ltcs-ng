@@ -71,6 +71,19 @@ describe('incident api', () => {
     expect(rows[0]).toMatchObject({ id: 't-1', patientId: 'pat-1', incidentId: 'i-1', overdue: true, businessStatus: 'awaiting-ack' });
   });
 
+  it('createIncident：帶法規事件單欄位時只送有值者（CR-17）', async () => {
+    const fetchSpy = vi.fn().mockResolvedValueOnce(jsonResponse({ created: true, resource: incident('i-9', 'fall', 'severe'), task: { id: 't-9' } }, 201));
+    vi.stubGlobal('fetch', fetchSpy);
+    await createIncident({
+      patientId: 'pat-1', incidentType: 'fall', severity: 'severe',
+      regulatory: { accidentCategory: 'medication', injurySeverity: 'death', assessorId: 'prac-1', assessmentDate: '2026-11-18', followUp: '  ', improvement: '雙核' },
+    });
+    const sent = JSON.parse(fetchSpy.mock.calls[0][1].body);
+    expect(sent).toMatchObject({ accidentCategory: 'medication', injurySeverity: 'death', assessorId: 'prac-1', assessmentDate: '2026-11-18', improvement: '雙核' });
+    expect(sent).not.toHaveProperty('followUp'); // 空白不送
+    expect(sent).not.toHaveProperty('supervisorId');
+  });
+
   it('ackIncidentTask：非法 Task id → 丟且無 fetch；合法→POST ack', async () => {
     const noFetch = vi.fn();
     vi.stubGlobal('fetch', noFetch);

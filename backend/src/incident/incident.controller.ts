@@ -22,8 +22,23 @@ import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { WritePipelineService } from '../fhir/write-pipeline.service';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import {
+  INCIDENT_ACCIDENT_CATEGORIES,
+  INCIDENT_ACCIDENT_CATEGORY_DISPLAY,
+  INCIDENT_ACCIDENT_CATEGORY_SYSTEM,
   INCIDENT_ACTION_CODE,
   INCIDENT_ACTION_SYSTEM,
+  INCIDENT_EXT_ASSESSMENT_DATE,
+  INCIDENT_EXT_ASSESSOR,
+  INCIDENT_EXT_FOLLOWUP,
+  INCIDENT_EXT_FOLLOWUP_DATE,
+  INCIDENT_EXT_IMPROVEMENT,
+  INCIDENT_EXT_ROOT_CAUSE,
+  INCIDENT_EXT_SUPERVISOR,
+  INCIDENT_INJURY_SEVERITIES,
+  INCIDENT_INJURY_SEVERITY_DISPLAY,
+  INCIDENT_INJURY_SEVERITY_SYSTEM,
+  IncidentAccidentCategory,
+  IncidentInjurySeverity,
   INCIDENT_BODYSITE_COORD_CODE,
   INCIDENT_BODYSITE_COORD_SYSTEM,
   INCIDENT_BODYSITE_SYSTEM,
@@ -60,6 +75,19 @@ import {
   OBSERVATION_CATEGORY_SYSTEM,
   SubmitIncidentBody,
 } from './incident.contract';
+
+/** CR-17 法規事件單欄位（法規單模式解析結果）。 */
+interface RegulatoryFields {
+  accidentCategory: IncidentAccidentCategory;
+  injurySeverity: IncidentInjurySeverity;
+  assessorId: string;
+  assessmentDate: string;
+  followUp: string | null;
+  followUpDate: string | null;
+  rootCauseAnalysis: string | null;
+  improvement: string | null;
+  supervisorId: string | null;
+}
 
 /**
  * 意外快報 API（Observation/LtcsIncident）。一鍵意外快報＋自動建內部通知 Task（② 事件編排）。
@@ -105,6 +133,8 @@ export class IncidentController {
     const notifyRole = this.notifyRole(body?.notifyRole);
     const escalateAfterMinutes = this.escalateMinutes(body?.escalateAfterMinutes);
     const who = typeof ctx.subject === 'string' && ctx.subject.trim() !== '' ? ctx.subject.trim() : 'unknown';
+    // CR-17 法規事件單欄位（法規單模式：提供任一即觸發、事件類別*/嚴重程度*/評估人員*/評估日期* 必填）。
+    const reg = this.parseRegulatory(body);
 
     await this.assertPatient(ctx, patientId);
 
@@ -117,6 +147,11 @@ export class IncidentController {
     if (coord) component.push({ code: { coding: [{ system: INCIDENT_BODYSITE_COORD_SYSTEM, code: INCIDENT_BODYSITE_COORD_CODE }] }, valueString: coord });
     if (actionTaken) component.push({ code: { coding: [{ system: INCIDENT_ACTION_SYSTEM, code: INCIDENT_ACTION_CODE }] }, valueString: actionTaken });
     if (voiceTranscript) component.push({ code: { coding: [{ system: INCIDENT_VOICE_SYSTEM, code: INCIDENT_VOICE_CODE }] }, valueString: voiceTranscript });
+    if (reg) {
+      component.push({ code: { coding: [{ system: INCIDENT_ACCIDENT_CATEGORY_SYSTEM, code: reg.accidentCategory, display: INCIDENT_ACCIDENT_CATEGORY_DISPLAY[reg.accidentCategory] }] }, valueString: reg.accidentCategory });
+      component.push({ code: { coding: [{ system: INCIDENT_INJURY_SEVERITY_SYSTEM, code: reg.injurySeverity, display: INCIDENT_INJURY_SEVERITY_DISPLAY[reg.injurySeverity] }] }, valueString: reg.injurySeverity });
+    }
+    const extension = reg ? this.buildRegulatoryExtensions(reg) : [];
 
     const resource = {
       resourceType: 'Observation',
@@ -134,6 +169,7 @@ export class IncidentController {
       ...(encounterId ? { encounter: { reference: `Encounter/${encounterId}` } } : {}),
       ...(photoId ? { derivedFrom: [{ reference: `DocumentReference/${photoId}` }] } : {}),
       ...(narrative ? { note: [{ text: narrative }] } : {}),
+      ...(extension.length ? { extension } : {}),
     } as FhirResource;
 
     const prepared = this.writePipeline.prepare(ctx, resource);
@@ -398,8 +434,9 @@ export class IncidentController {
 
     const now = Date.now();
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    // 🔴 Major-1 修：FHIR R4 Task 無 `subject` 搜尋參數，病人軸為 `patient`（對映 Task.for）；用錯參數真 HAPI 會回空/400。
-    const bundle = await this.fhir.search(ctx.tenant, 'Task', { patient: `Patient/${patientId}`, [sec.key]: sec.value, _sort: '-authored-on' });
+    // 🔴 Major-1 修：FHIR R4 Task 無 `subject` 搜尋參數（病人軸＝Task.for）。沿用 tasks/board 的穩健模式：
+    //    只用租戶 `_security` 查、再以 JS 層 `for.reference` 嚴格過濾本病人，真 HAPI／Fake 皆正確，徹底避開無效參數。
+    const bundle = await this.fhir.search(ctx.tenant, 'Task', { [sec.key]: sec.value, _sort: '-authored-on' });
     const authorizedBundle = this.tenantAuthz.enforce(bundle, ctx.tenant);
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorizedBundle, ctx.patient);
     const entries: Array<FhirResource & { overdue?: boolean }> = [];
@@ -578,6 +615,77 @@ export class IncidentController {
     if (t === '') return null;
     if (t.length > max) throw new BadRequestException(`${label} too long`);
     return t;
+  }
+
+  // ── CR-17 法規事件單欄位解析 ──
+  /**
+   * 法規單模式：提供任一法規欄位即觸發；進模式後 事件類別、嚴重程度、評估人員、評估日期 四項必填（缺→400）。
+   * 完全不提供＝純快捷快報，回 null（既有①②不回歸）。
+   */
+  private parseRegulatory(body: SubmitIncidentBody | undefined): RegulatoryFields | null {
+    const present = (v: unknown) => v !== undefined && v !== null && v !== '';
+    const anyReg = present(body?.accidentCategory) || present(body?.injurySeverity)
+      || present(body?.assessorId) || present(body?.assessmentDate)
+      || present(body?.followUp) || present(body?.followUpDate)
+      || present(body?.rootCauseAnalysis) || present(body?.improvement)
+      || present(body?.supervisorId);
+    if (!anyReg) return null;
+    return {
+      accidentCategory: this.requiredAccidentCategory(body?.accidentCategory),
+      injurySeverity: this.requiredInjurySeverity(body?.injurySeverity),
+      assessorId: this.requiredId(body?.assessorId, 'assessorId（評估人員）'),
+      assessmentDate: this.requiredDate(body?.assessmentDate, 'assessmentDate（評估日期）'),
+      followUp: this.optionalText(body?.followUp, 'followUp', 2000),
+      followUpDate: this.optionalDate(body?.followUpDate, 'followUpDate'),
+      rootCauseAnalysis: this.optionalText(body?.rootCauseAnalysis, 'rootCauseAnalysis', 2000),
+      improvement: this.optionalText(body?.improvement, 'improvement', 2000),
+      supervisorId: this.optionalId(body?.supervisorId, 'supervisorId'),
+    };
+  }
+
+  /** 法規骨架 extension（分析／追蹤／簽核）。自由文字經去識別管線處理。 */
+  private buildRegulatoryExtensions(reg: RegulatoryFields): Array<Record<string, unknown>> {
+    const ext: Array<Record<string, unknown>> = [
+      { url: INCIDENT_EXT_ASSESSOR, valueReference: { reference: `Practitioner/${reg.assessorId}` } },
+      { url: INCIDENT_EXT_ASSESSMENT_DATE, valueDate: reg.assessmentDate },
+    ];
+    if (reg.followUp) ext.push({ url: INCIDENT_EXT_FOLLOWUP, valueString: reg.followUp });
+    if (reg.followUpDate) ext.push({ url: INCIDENT_EXT_FOLLOWUP_DATE, valueDate: reg.followUpDate });
+    if (reg.rootCauseAnalysis) ext.push({ url: INCIDENT_EXT_ROOT_CAUSE, valueString: reg.rootCauseAnalysis });
+    if (reg.improvement) ext.push({ url: INCIDENT_EXT_IMPROVEMENT, valueString: reg.improvement });
+    if (reg.supervisorId) ext.push({ url: INCIDENT_EXT_SUPERVISOR, valueReference: { reference: `Practitioner/${reg.supervisorId}` } });
+    return ext;
+  }
+
+  private requiredAccidentCategory(value: unknown): IncidentAccidentCategory {
+    if (typeof value !== 'string' || !INCIDENT_ACCIDENT_CATEGORIES.includes(value as IncidentAccidentCategory)) {
+      throw new BadRequestException('invalid accidentCategory（法規事件類別必填且須為白名單）');
+    }
+    return value as IncidentAccidentCategory;
+  }
+
+  private requiredInjurySeverity(value: unknown): IncidentInjurySeverity {
+    if (typeof value !== 'string' || !INCIDENT_INJURY_SEVERITIES.includes(value as IncidentInjurySeverity)) {
+      throw new BadRequestException('invalid injurySeverity（法規傷害嚴重程度必填且須為白名單）');
+    }
+    return value as IncidentInjurySeverity;
+  }
+
+  private requiredId(value: unknown, label: string): string {
+    const id = typeof value === 'string' ? value.trim() : '';
+    if (!/^[A-Za-z0-9\-.]{1,64}$/.test(id) || id === '.' || id === '..') throw new BadRequestException(`invalid ${label}`);
+    return id;
+  }
+
+  private requiredDate(value: unknown, label: string): string {
+    const d = typeof value === 'string' ? value.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) throw new BadRequestException(`invalid ${label}（須 YYYY-MM-DD）`);
+    return d;
+  }
+
+  private optionalDate(value: unknown, label: string): string | null {
+    if (value === undefined || value === null || value === '') return null;
+    return this.requiredDate(value, label);
   }
 
   private optionalId(value: unknown, label: string): string | null {

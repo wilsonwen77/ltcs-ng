@@ -4,10 +4,17 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import {
+  INCIDENT_ACCIDENT_CATEGORY_DISPLAY,
+  INCIDENT_ACCIDENT_CATEGORY_SYSTEM,
   INCIDENT_BODYSITE_COORD_SYSTEM,
   INCIDENT_BODYSITE_SYSTEM,
   INCIDENT_CODE_SYSTEM,
+  INCIDENT_EXT_ASSESSOR,
+  INCIDENT_EXT_ASSESSMENT_DATE,
+  INCIDENT_EXT_FOLLOWUP,
+  INCIDENT_EXT_SUPERVISOR,
   INCIDENT_GPS_SYSTEM,
+  INCIDENT_INJURY_SEVERITY_SYSTEM,
   INCIDENT_TASK_BUSINESS_ACK,
   INCIDENT_TASK_BUSINESS_AWAITING,
   INCIDENT_TASK_CODE_SYSTEM,
@@ -187,17 +194,18 @@ describe('Incident（意外快報①＋事件編排②）endpoint', () => {
   });
 
   // ── 退修回歸（Codex 審查 R1）──
-  it('Major-1：個案通知清單用 R4 合法 Task 參數 `patient`（非 subject）並回該病人 Task', async () => {
-    await submit(body(), 'm1-1');
+  it('Major-1：個案通知清單不用無效 Task `subject` 參數，且嚴格只回該病人 Task（跨住民不回）', async () => {
+    await submit(body({ patientId: 'pat-A1' }), 'm1-1');
+    await submit(body({ patientId: 'pat-A2' }), 'm1-2'); // 他住民，不應出現
     const spy = jest.spyOn(store, 'search');
     const r = await request(app.getHttpServer()).get('/incidents/tasks/active?patientId=pat-A1')
       .set({ Authorization: `Bearer ${token('user/Patient.r user/Task.r')}` });
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(1);
+    expect(r.body.entries[0].for.reference).toBe('Patient/pat-A1');
     const taskSearch = spy.mock.calls.find((c) => c[1] === 'Task');
     expect(taskSearch).toBeTruthy();
-    expect(taskSearch![2]).toHaveProperty('patient', 'Patient/pat-A1');
-    expect(taskSearch![2]).not.toHaveProperty('subject'); // R4 Task 無 subject 搜尋參數
+    expect(taskSearch![2]).not.toHaveProperty('subject'); // R4 Task 無 subject 搜尋參數（原 bug）
     spy.mockRestore();
   });
 
@@ -217,5 +225,70 @@ describe('Incident（意外快報①＋事件編排②）endpoint', () => {
     const board = await request(app.getHttpServer()).get('/incidents/tasks/board')
       .set({ Authorization: `Bearer ${token('user/Task.r')}` });
     expect(board.body.total).toBe(1);
+  });
+
+  // ── CR-17 法規事件單骨架（對齊 esis EmergencyAccidentReport）──
+  const reg = (overrides: Record<string, unknown> = {}) => ({
+    accidentCategory: 'medication', injurySeverity: 'severe',
+    assessorId: 'prac-1', assessmentDate: '2026-11-18', ...overrides,
+  });
+
+  it('A1 事件類別 9 類＋陰性對照：合法→201＋官方中文 display round-trip；白名單外→400', async () => {
+    const ok = await submit(body(reg({ accidentCategory: 'violence' })), 'cr17-a1');
+    expect(ok.status).toBe(201);
+    const cat = (ok.body.resource.component as Array<{ code: { coding: Array<{ system: string; code: string; display?: string }> } }>)
+      .find((c) => c.code.coding[0].system === INCIDENT_ACCIDENT_CATEGORY_SYSTEM);
+    expect(cat?.code.coding[0]).toMatchObject({ code: 'violence', display: INCIDENT_ACCIDENT_CATEGORY_DISPLAY.violence });
+    expect((await submit(body(reg({ accidentCategory: 'earthquake' })), 'cr17-a1x')).status).toBe(400); // 白名單外
+  });
+
+  it('A2 傷害嚴重程度 6 級＋陰性對照：合法(含死亡/無法判定)→201；白名單外→400', async () => {
+    expect((await submit(body(reg({ injurySeverity: 'death' })), 'cr17-a2a')).status).toBe(201);
+    expect((await submit(body(reg({ injurySeverity: 'undetermined' })), 'cr17-a2b')).status).toBe(201);
+    const ok = await submit(body(reg({ injurySeverity: 'mild' })), 'cr17-a2c');
+    const sev = (ok.body.resource.component as Array<{ code: { coding: Array<{ system: string; code: string }> } }>)
+      .find((c) => c.code.coding[0].system === INCIDENT_INJURY_SEVERITY_SYSTEM);
+    expect(sev?.code.coding[0].code).toBe('mild');
+    expect((await submit(body(reg({ injurySeverity: 'critical' })), 'cr17-a2x')).status).toBe(400); // 白名單外
+  });
+
+  it('法規單模式必填：提供法規欄位但缺 類別/嚴重度/評估人員/評估日期 任一→400', async () => {
+    expect((await submit(body({ accidentCategory: 'fall', injurySeverity: 'severe', assessmentDate: '2026-11-18' }), 'cr17-r1')).status).toBe(400); // 缺 assessorId
+    expect((await submit(body({ accidentCategory: 'fall', assessorId: 'prac-1', assessmentDate: '2026-11-18' }), 'cr17-r2')).status).toBe(400); // 缺 injurySeverity
+    expect((await submit(body({ injurySeverity: 'severe', assessorId: 'prac-1', assessmentDate: '2026-11-18' }), 'cr17-r3')).status).toBe(400); // 缺 accidentCategory
+    expect((await submit(body(reg({ assessmentDate: '2026/11/18' })), 'cr17-r4')).status).toBe(400); // 日期格式錯
+    // 只提供「後續追蹤」也進法規單模式→四必填缺→400
+    expect((await submit(body({ followUp: '持續觀察' }), 'cr17-r5')).status).toBe(400);
+  });
+
+  it('A3 骨架欄位 round-trip：評估人員/評估日期/後續追蹤/原因分析/檢討改善/機構主管簽核 落地可讀回', async () => {
+    const r = await submit(body(reg({
+      followUp: '一週後追蹤', followUpDate: '2026-11-25',
+      rootCauseAnalysis: '給藥流程未雙核', improvement: '導入雙人核對',
+      supervisorId: 'prac-9',
+    })), 'cr17-a3');
+    expect(r.status).toBe(201);
+    const ext = r.body.resource.extension as Array<{ url: string; valueReference?: { reference: string }; valueDate?: string; valueString?: string }>;
+    const byUrl = (u: string) => ext.find((e) => e.url === u);
+    expect(byUrl(INCIDENT_EXT_ASSESSOR)?.valueReference?.reference).toBe('Practitioner/prac-1');
+    expect(byUrl(INCIDENT_EXT_ASSESSMENT_DATE)?.valueDate).toBe('2026-11-18');
+    expect(byUrl(INCIDENT_EXT_FOLLOWUP)?.valueString).toBe('一週後追蹤');
+    expect(byUrl(INCIDENT_EXT_SUPERVISOR)?.valueReference?.reference).toBe('Practitioner/prac-9');
+  });
+
+  it('A4 既有不回歸：純快捷快報(不帶法規欄位)→201、無法規 component/extension', async () => {
+    const r = await submit(body(), 'cr17-a4');
+    expect(r.status).toBe(201);
+    const comps = r.body.resource.component as Array<{ code: { coding: Array<{ system: string }> } }>;
+    expect(comps.some((c) => c.code.coding[0].system === INCIDENT_ACCIDENT_CATEGORY_SYSTEM)).toBe(false);
+    expect(r.body.resource.extension).toBeUndefined();
+  });
+
+  it('A5 冪等/隔離不破壞：帶法規欄位的冪等重放→200 同筆', async () => {
+    const first = await submit(body(reg()), 'cr17-a5');
+    const replay = await submit(body(reg()), 'cr17-a5');
+    expect(first.status).toBe(201);
+    expect(replay.status).toBe(200);
+    expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
 });

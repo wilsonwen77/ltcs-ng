@@ -9,8 +9,13 @@ import {
   INCIDENT_SEVERITIES,
   INCIDENT_LOCATIONS,
   INCIDENT_BODYSITES,
+  INCIDENT_ACCIDENT_CATEGORIES,
+  INCIDENT_INJURY_SEVERITIES,
+  type IncidentAccidentCategory,
   type IncidentBodySite,
+  type IncidentInjurySeverity,
   type IncidentLocation,
+  type IncidentRegulatory,
   type IncidentRow,
   type IncidentSeverity,
   type IncidentType,
@@ -34,6 +39,17 @@ export default function CaseIncidentPage() {
   const [bodySite, setBodySite] = useState<IncidentBodySite | ''>('');
   const [narrative, setNarrative] = useState('');
   const [actionTaken, setActionTaken] = useState('');
+  // CR-17 法規事件單（選填展開；一旦啟用，後端要求 類別/嚴重度/評估人員/評估日期 四必填）。
+  const [regOpen, setRegOpen] = useState(false);
+  const [accidentCategory, setAccidentCategory] = useState<IncidentAccidentCategory | ''>('');
+  const [injurySeverity, setInjurySeverity] = useState<IncidentInjurySeverity | ''>('');
+  const [assessorId, setAssessorId] = useState('');
+  const [assessmentDate, setAssessmentDate] = useState('');
+  const [followUp, setFollowUp] = useState('');
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [rootCauseAnalysis, setRootCauseAnalysis] = useState('');
+  const [improvement, setImprovement] = useState('');
+  const [supervisorId, setSupervisorId] = useState('');
   const [submit, setSubmit] = useState<SubmitState>({ kind: 'idle' });
   const [rows, setRows] = useState<IncidentRow[]>([]);
   const [loadErr, setLoadErr] = useState(false);
@@ -58,12 +74,26 @@ export default function CaseIncidentPage() {
     if (submit.kind === 'busy') return;
     setSubmit({ kind: 'busy' });
     try {
+      const regulatory: IncidentRegulatory | undefined = regOpen
+        ? {
+            accidentCategory: accidentCategory || undefined,
+            injurySeverity: injurySeverity || undefined,
+            assessorId: assessorId.trim() || undefined,
+            assessmentDate: assessmentDate || undefined,
+            followUp: followUp.trim() || undefined,
+            followUpDate: followUpDate || undefined,
+            rootCauseAnalysis: rootCauseAnalysis.trim() || undefined,
+            improvement: improvement.trim() || undefined,
+            supervisorId: supervisorId.trim() || undefined,
+          }
+        : undefined;
       const created = await createIncident({
         patientId, incidentType, severity,
         where: where || undefined,
         bodySite: bodySite || undefined,
         narrative: narrative.trim() || undefined,
         actionTaken: actionTaken.trim() || undefined,
+        regulatory,
       });
       setSubmit({ kind: 'ok', id: created.id });
       setNarrative('');
@@ -122,6 +152,60 @@ export default function CaseIncidentPage() {
           <span>{t('incident.actionLabel')}</span>
           <textarea value={actionTaken} maxLength={2000} onChange={(e) => setActionTaken(e.target.value)} />
         </label>
+
+        {/* CR-17 法規事件單（選填展開） */}
+        <label className="field-check">
+          <input type="checkbox" checked={regOpen} onChange={(e) => setRegOpen(e.target.checked)} />
+          <span>{t('incident.regToggle')}</span>
+        </label>
+        {regOpen && (
+          <div className="incident-reg">
+            <p className="muted">{t('incident.regHint')}</p>
+            <label className="field">
+              <span>{t('incident.accidentCategoryLabel')}*</span>
+              <select value={accidentCategory} onChange={(e) => setAccidentCategory(e.target.value as IncidentAccidentCategory | '')}>
+                <option value="">{t('incident.optionNone')}</option>
+                {INCIDENT_ACCIDENT_CATEGORIES.map((x) => <option key={x} value={x}>{t(`incident.accidentCategories.${x}`)}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t('incident.injurySeverityLabel')}*</span>
+              <select value={injurySeverity} onChange={(e) => setInjurySeverity(e.target.value as IncidentInjurySeverity | '')}>
+                <option value="">{t('incident.optionNone')}</option>
+                {INCIDENT_INJURY_SEVERITIES.map((x) => <option key={x} value={x}>{t(`incident.injurySeverities.${x}`)}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>{t('incident.assessorLabel')}*</span>
+              <input type="text" value={assessorId} maxLength={64} onChange={(e) => setAssessorId(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('incident.assessmentDateLabel')}*</span>
+              <input type="date" value={assessmentDate} onChange={(e) => setAssessmentDate(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('incident.followUpLabel')}</span>
+              <textarea value={followUp} maxLength={2000} onChange={(e) => setFollowUp(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('incident.followUpDateLabel')}</span>
+              <input type="date" value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('incident.rootCauseLabel')}</span>
+              <textarea value={rootCauseAnalysis} maxLength={2000} onChange={(e) => setRootCauseAnalysis(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('incident.improvementLabel')}</span>
+              <textarea value={improvement} maxLength={2000} onChange={(e) => setImprovement(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t('incident.supervisorLabel')}</span>
+              <input type="text" value={supervisorId} maxLength={64} onChange={(e) => setSupervisorId(e.target.value)} />
+            </label>
+          </div>
+        )}
+
         <button type="button" className="btn-primary" disabled={submit.kind === 'busy'} onClick={onSubmit}>
           {submit.kind === 'busy' ? t('incident.adding') : t('incident.add')}
         </button>
