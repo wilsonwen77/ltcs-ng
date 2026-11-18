@@ -302,4 +302,25 @@ describe('Incident（意外快報①＋事件編排②）endpoint', () => {
     expect(replay.status).toBe(200);
     expect(replay.body.resource.id).toBe(first.body.resource.id);
   });
+
+  // ── CR-17 退修第 1 輪 ──
+  it('退修 Major：法規欄位納入冪等指紋——同鍵換 事件類別/傷害嚴重度→409；快捷↔法規互換→409；同內容→200', async () => {
+    const first = await submit(body(reg({ accidentCategory: 'medication' })), 'fp-1');
+    expect(first.status).toBe(201);
+    expect((await submit(body(reg({ accidentCategory: 'fall' })), 'fp-1')).status).toBe(409); // 換事件類別
+    expect((await submit(body(reg({ injurySeverity: 'death' })), 'fp-1')).status).toBe(409); // 換傷害嚴重度
+    expect((await submit(body(reg({ assessorId: 'prac-2' })), 'fp-1')).status).toBe(409); // 換評估人員
+    expect((await submit(body(), 'fp-1')).status).toBe(409); // 法規→快捷 模式互換
+    expect((await submit(body(reg({ accidentCategory: 'medication' })), 'fp-1')).status).toBe(200); // 同內容真冪等
+  });
+
+  it('退修 Minor-1：法規 injurySeverity death/severe 自動升級內部通知 Task→urgent（即使快捷 severity 不升級）', async () => {
+    const death = await submit(body({ ...reg({ injurySeverity: 'death' }), severity: 'none' }), 'up-1');
+    expect(death.status).toBe(201);
+    expect(death.body.task.priority).toBe('urgent'); // 死亡→升級
+    const severe = await submit(body({ ...reg({ injurySeverity: 'severe' }), severity: 'none' }), 'up-2');
+    expect(severe.body.task.priority).toBe('urgent'); // 重度→升級
+    const mild = await submit(body({ ...reg({ injurySeverity: 'mild' }), severity: 'none' }), 'up-3');
+    expect(mild.body.task.priority).toBe('routine'); // 輕度＋快捷 none→不升級（陰性對照）
+  });
 });

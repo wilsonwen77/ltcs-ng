@@ -190,7 +190,7 @@ export class IncidentController {
     if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorized, ctx.patient);
     // 🔴 Major-2 修：冪等語意＝同 key 命中既有筆時，若送入內容(類型/嚴重度)與既有不符＝同鍵不同內容衝突→409，
     // 不得靜默回舊筆。相同內容的重放仍回 200 既有筆（真冪等）。
-    if (!created) this.assertIdempotentContentMatch(authorized, incidentType, severity);
+    if (!created) this.assertIdempotentContentMatch(authorized, incidentType, severity, reg);
     this.assertReadback(authorized, patientId, incidentType, severity, idempotencyKey);
 
     // ② 事件編排層：自動建內部通知 Task（冪等綁同一 incident key，重放不重複建）。
@@ -199,6 +199,7 @@ export class IncidentController {
       incidentId,
       incidentType,
       severity,
+      injurySeverity: reg?.injurySeverity,
       notifyRole,
       escalateAfterMinutes,
       idempotencyKey,
@@ -220,6 +221,7 @@ export class IncidentController {
       incidentId: string;
       incidentType: IncidentType;
       severity: IncidentSeverity;
+      injurySeverity?: IncidentInjurySeverity;
       notifyRole: IncidentNotifyRole;
       escalateAfterMinutes: number;
       idempotencyKey: string;
@@ -228,7 +230,10 @@ export class IncidentController {
     const taskIdemKey = `${args.idempotencyKey}:notify`;
     const now = Date.now();
     const deadline = new Date(now + args.escalateAfterMinutes * 60_000).toISOString();
-    const priority = args.severity === 'severe' || args.severity === 'moderate' ? 'urgent' : 'routine';
+    // Minor-1（生命安全升級）：快捷 severity moderate/severe 或 法規 injurySeverity death/severe ⇒ urgent（取其高）。
+    const urgentByQuick = args.severity === 'severe' || args.severity === 'moderate';
+    const urgentByInjury = args.injurySeverity === 'death' || args.injurySeverity === 'severe';
+    const priority = urgentByQuick || urgentByInjury ? 'urgent' : 'routine';
 
     const resource = {
       resourceType: 'Task',
@@ -711,16 +716,70 @@ export class IncidentController {
     return null;
   }
 
-  /** 🔴 Major-2：冪等命中既有筆時，送入內容(類型/嚴重度)須與既有一致，否則同鍵不同內容衝突→409。 */
-  private assertIdempotentContentMatch(existing: FhirResource, incidentType: IncidentType, severity: IncidentSeverity): void {
-    const existingType = this.incidentTypeOf(existing);
-    const existingSeverity = (existing as { valueString?: unknown }).valueString;
-    if (existingType !== incidentType || existingSeverity !== severity) {
+  /**
+   * 🔴 冪等指紋：命中既有筆時，送入內容須與既有一致，否則同鍵不同內容衝突→409（對齊 wave1 全專案規則）。
+   * 指紋涵蓋：快捷層(類型/嚴重度) ＋ 法規層(是否 reg 模式、事件類別、傷害嚴重程度、評估人員、評估日期)。
+   * 法規自由文字(後續追蹤/原因分析/檢討改善)經去識別可能改寫，不納入指紋以免誤判；結構化關鍵欄位已足以擋更正遺失。
+   */
+  private assertIdempotentContentMatch(existing: FhirResource, incidentType: IncidentType, severity: IncidentSeverity, reg: RegulatoryFields | null): void {
+    const conflict = () => {
       throw new ConflictException({
         code: 'LTCS-INCIDENT-409-IDEMPOTENCY-CONFLICT',
-        message: '同一 Idempotency-Key 不得用於不同意外內容（類型/嚴重度）',
+        message: '同一 Idempotency-Key 不得用於不同意外內容（類型/嚴重度/法規欄位）',
       });
+    };
+    const existingType = this.incidentTypeOf(existing);
+    const existingSeverity = (existing as { valueString?: unknown }).valueString;
+    if (existingType !== incidentType || existingSeverity !== severity) conflict();
+
+    // 法規層指紋
+    const existingCategory = this.componentCodeOf(existing, INCIDENT_ACCIDENT_CATEGORY_SYSTEM);
+    const existingInjury = this.componentCodeOf(existing, INCIDENT_INJURY_SEVERITY_SYSTEM);
+    const existingRegMode = existingCategory !== null; // reg 模式必帶事件類別 component
+    const newRegMode = reg !== null;
+    if (existingRegMode !== newRegMode) conflict(); // 快捷↔法規 互換＝不同內容
+    if (newRegMode && reg) {
+      const existingAssessor = this.extReferenceId(existing, INCIDENT_EXT_ASSESSOR, 'Practitioner/');
+      const existingAssessmentDate = this.extValueDate(existing, INCIDENT_EXT_ASSESSMENT_DATE);
+      if (
+        existingCategory !== reg.accidentCategory
+        || existingInjury !== reg.injurySeverity
+        || existingAssessor !== reg.assessorId
+        || existingAssessmentDate !== reg.assessmentDate
+      ) conflict();
     }
+  }
+
+  /** 讀既有 Observation 指定 CodeSystem 的 component code。 */
+  private componentCodeOf(resource: FhirResource, system: string): string | null {
+    const comps = (resource as { component?: Array<{ code?: { coding?: Array<{ system?: unknown; code?: unknown }> } }> }).component;
+    for (const comp of comps ?? []) {
+      for (const c of comp.code?.coding ?? []) {
+        if (c.system === system && typeof c.code === 'string') return c.code;
+      }
+    }
+    return null;
+  }
+
+  /** 讀既有 Observation 指定 extension 的 valueReference，剝除前綴回識別碼。 */
+  private extReferenceId(resource: FhirResource, url: string, prefix: string): string | null {
+    const exts = (resource as { extension?: Array<{ url?: unknown; valueReference?: { reference?: unknown } }> }).extension;
+    for (const e of exts ?? []) {
+      if (e.url === url) {
+        const ref = e.valueReference?.reference;
+        if (typeof ref === 'string' && ref.startsWith(prefix)) return ref.slice(prefix.length);
+      }
+    }
+    return null;
+  }
+
+  /** 讀既有 Observation 指定 extension 的 valueDate。 */
+  private extValueDate(resource: FhirResource, url: string): string | null {
+    const exts = (resource as { extension?: Array<{ url?: unknown; valueDate?: unknown }> }).extension;
+    for (const e of exts ?? []) {
+      if (e.url === url && typeof e.valueDate === 'string') return e.valueDate;
+    }
+    return null;
   }
 
   private assertReadback(resource: FhirResource, patientId: string, incidentType: IncidentType, severity: IncidentSeverity, idempotencyKey: string): void {
