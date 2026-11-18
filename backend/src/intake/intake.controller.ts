@@ -9,6 +9,7 @@ import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service
 import { WritePipelineService } from '../fhir/write-pipeline.service';
 import { FHIR_CLIENT, IFhirClient } from '../fhir/fhir-client.service';
 import { ltc3EligibilityExtension, ltc3IntakeEligibility } from './intake-eligibility.contract';
+import { CaregiverInput, CaregiverRole, CaseProfileFields, CAREGIVER_ROLE, applyCaseProfile, mapCaregiver } from './caseprofile.contract';
 
 /** 開案冪等鍵的 FHIR business identifier system (蓋在 EpisodeOfCare 作為 case 錨點)。 */
 export const INTAKE_IDEMPOTENCY_SYSTEM = 'https://ltcs-ng.tw/fhir/intake-idempotency';
@@ -27,10 +28,15 @@ export const LIVING_SITUATION_EXT = 'https://ltcs-ng.tw/fhir/living-situation'; 
  * 皆為「部分資源」(免帶 resourceType，後端蓋)；patient 與 episodeOfCare 必填，其餘選填。
  */
 interface IntakeCaseBody {
-  // 住民：便利欄位 preferredLanguage(常用語言→Patient.communication)、livingSituation(居住狀況→extension)；姓名保留
-  patient?: Record<string, unknown> & { preferredLanguage?: string; livingSituation?: string };
+  // 住民：便利欄位 preferredLanguage(常用語言→Patient.communication)、livingSituation(居住狀況→extension)；
+  //   CR-13 深欄位(障礙程度/福利身份/原住民/經緯度/里程/家系圖生態圖→extension/address)；姓名保留
+  patient?: Record<string, unknown> & { preferredLanguage?: string; livingSituation?: string } & CaseProfileFields;
   // 主要聯絡人(家屬)：便利欄位 phone(→telecom)、relationship(字串→relationship[{text}])
   relatedPerson?: Record<string, unknown> & { phone?: string; relationship?: unknown };
+  // CR-13 照顧者(主要+次要)：RelatedPerson(加 role extension)；身分證→valueString(去識別)、姓名保留
+  caregivers?: { primary?: CaregiverInput; secondary?: CaregiverInput };
+  // CR-13 代理人(法定代理/委任)：RelatedPerson(role=agent)
+  agent?: CaregiverInput;
   // 開案：便利欄位 cmsLevel(CMS 等級)、serviceType(服務型態)→EpisodeOfCare.type coding
   episodeOfCare?: Record<string, unknown> & { cmsLevel?: string; serviceType?: string };
   // 給付：便利欄位 welfareStatus(福利身份)→Coverage.type coding
@@ -98,7 +104,8 @@ export class IntakeController {
     // 建檔 scope 檢查 (每個將建型別需 create)。
     this.requireCreate(ctx, 'Patient');
     this.requireCreate(ctx, 'EpisodeOfCare');
-    if (body.relatedPerson) this.requireCreate(ctx, 'RelatedPerson');
+    const hasCaregiver = !!(body.caregivers?.primary || body.caregivers?.secondary || body.agent);
+    if (body.relatedPerson || hasCaregiver) this.requireCreate(ctx, 'RelatedPerson');
     if (body.coverage) this.requireCreate(ctx, 'Coverage');
     if (body.bedAssignment) this.requireCreate(ctx, BED_ASSIGNMENT_TYPE);
 
@@ -106,12 +113,18 @@ export class IntakeController {
     //    (identifier + 本租戶 _security)。HAPI 伺服器端「條件式建立」為原子——重放(含併發)每型別
     //    命中既有即 reuse、不重複落地；杜絕 search-before 的競態假綠。 ──
     const sec = this.tenantAuthz.tenantSearchParam(ctx.tenant);
-    const ifNoneExist = `identifier=${INTAKE_IDEMPOTENCY_SYSTEM}|${encodeURIComponent(idempotencyKey)}&${sec.key}=${sec.value}`;
-    const withIdem = (input: Record<string, unknown>): Record<string, unknown> => {
+    // 🔴 CR-13：同一型別可有多筆(RelatedPerson＝主要聯絡人＋主要/次要照顧者＋代理人)。冪等以 identifier.value 命中，
+    //   若同型別多筆共用同一冪等值會「塌成一筆」(findByIfNoneExist 命中第一筆) → 每個 RelatedPerson 需「角色後綴」
+    //   的獨立冪等值，各自 If-None-Exist，確保重放各自 reuse、不互相覆蓋。主資源(Patient/EoC/Coverage/Bed)型別
+    //   互異，沿用基礎冪等值(無後綴)＝不改既有行為。
+    const idemValue = (suffix?: string): string => (suffix ? `${idempotencyKey}:${suffix}` : idempotencyKey);
+    const ifNoneFor = (suffix?: string): string =>
+      `identifier=${INTAKE_IDEMPOTENCY_SYSTEM}|${encodeURIComponent(idemValue(suffix))}&${sec.key}=${sec.value}`;
+    const withIdem = (input: Record<string, unknown>, suffix?: string): Record<string, unknown> => {
       const existing = Array.isArray((input as { identifier?: unknown }).identifier)
         ? ((input as { identifier: Array<{ system?: string }> }).identifier).filter((i) => i?.system !== INTAKE_IDEMPOTENCY_SYSTEM)
         : [];
-      return { ...input, identifier: [...existing, { system: INTAKE_IDEMPOTENCY_SYSTEM, value: idempotencyKey }] };
+      return { ...input, identifier: [...existing, { system: INTAKE_IDEMPOTENCY_SYSTEM, value: idemValue(suffix) }] };
     };
 
     // ── 建交易 Bundle (urn:uuid 內部參照；HAPI 原子解析 + 原子條件建立) ──
@@ -119,24 +132,33 @@ export class IntakeController {
     const patientRef = { reference: urnPatient };
     const entries: Array<Record<string, unknown>> = [];
 
-    // R3：便利欄位(常用語言/居住/聯絡人電話/服務型態/福利身份)映射到 FHIR 屬性後再入管線。
-    entries.push(this.entry(urnPatient, this.prep(ctx, 'Patient', withIdem(this.mapPatient(body.patient))), ifNoneExist));
+    // R3＋CR-13：便利欄位(常用語言/居住/深欄位：障礙程度/福利身份/原住民/經緯度/里程/家系圖生態圖)映射到 FHIR 後再入管線。
+    entries.push(this.entry(urnPatient, this.prep(ctx, 'Patient', withIdem(this.mapPatient(body.patient))), ifNoneFor()));
 
     if (body.relatedPerson) {
-      entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, 'RelatedPerson', withIdem({ ...this.mapRelatedPerson(body.relatedPerson), patient: patientRef })), ifNoneExist));
+      entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, 'RelatedPerson', withIdem({ ...this.mapRelatedPerson(body.relatedPerson), patient: patientRef })), ifNoneFor()));
     }
 
+    // CR-13 照顧者/代理人：各為獨立 RelatedPerson，角色後綴冪等值(杜絕塌成一筆)；身分證經去識別、姓名保留。
+    const addCaregiver = (input: CaregiverInput | undefined, role: CaregiverRole, suffix: string): void => {
+      if (!input) return;
+      entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, 'RelatedPerson', withIdem({ ...mapCaregiver(input, role), patient: patientRef }, suffix)), ifNoneFor(suffix)));
+    };
+    addCaregiver(body.caregivers?.primary, CAREGIVER_ROLE.primary, 'primary-caregiver');
+    addCaregiver(body.caregivers?.secondary, CAREGIVER_ROLE.secondary, 'secondary-caregiver');
+    addCaregiver(body.agent, CAREGIVER_ROLE.agent, 'agent');
+
     const eocBase: Record<string, unknown> = { ...this.mapEpisodeOfCare(body.episodeOfCare), patient: patientRef };
-    entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, 'EpisodeOfCare', withIdem(eocBase)), ifNoneExist));
+    entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, 'EpisodeOfCare', withIdem(eocBase)), ifNoneFor()));
 
     if (body.coverage) {
-      entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, 'Coverage', withIdem({ ...this.mapCoverage(body.coverage), beneficiary: patientRef })), ifNoneExist));
+      entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, 'Coverage', withIdem({ ...this.mapCoverage(body.coverage), beneficiary: patientRef })), ifNoneFor()));
     }
 
     if (body.bedAssignment) {
       const bedInput = { ...body.bedAssignment };
       if (!bedInput.code) bedInput.code = { coding: [{ system: BED_ASSIGNMENT_SYSTEM, code: 'bed-assign' }] };
-      entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, BED_ASSIGNMENT_TYPE, withIdem({ ...bedInput, subject: patientRef })), ifNoneExist));
+      entries.push(this.entry(`urn:uuid:${randomUUID()}`, this.prep(ctx, BED_ASSIGNMENT_TYPE, withIdem({ ...bedInput, subject: patientRef })), ifNoneFor()));
     }
 
     const bundle: FhirResource = { resourceType: 'Bundle', type: 'transaction', entry: entries } as unknown as FhirResource;
@@ -158,6 +180,9 @@ export class IntakeController {
     if (!eoc || !eoc.id || !(isNew || isReuse)) {
       throw new FhirUnavailableException('intake transaction response missing or invalid EpisodeOfCare');
     }
+    // CR-13：同型別可多筆(多個 RelatedPerson)——回應帶「全部」資源(非 byType 去重)，供照顧者/代理人逐筆 readback。
+    // 既有單型別 fixtures 不含重複型別 → resources 長度與行為不變(無回歸)。
+    const allResources = this.allResources(response);
     res.status(isNew ? 201 : 200);
     return {
       created: isNew,
@@ -168,14 +193,21 @@ export class IntakeController {
       relatedPersonId: byType['RelatedPerson']?.id,
       coverageId: byType['Coverage']?.id,
       bedAssignmentId: byType[BED_ASSIGNMENT_TYPE]?.id,
-      resources: Object.values(byType),
+      // CR-13 照顧者/代理人：全部 RelatedPerson(含主要聯絡人)；呼叫端可依 caregiver-role extension 辨識角色。
+      relatedPersons: allResources.filter((r) => r.resourceType === 'RelatedPerson'),
+      resources: allResources,
     };
   }
 
   // ── R3 便利欄位 → FHIR 屬性映射 (便利欄位自 raw spread 剝離，不污染 FHIR 資源) ──
   /** 住民：preferredLanguage→communication、livingSituation→extension；其餘原樣。 */
   private mapPatient(input: Record<string, unknown>): Record<string, unknown> {
-    const { preferredLanguage, livingSituation, ...rest } = input as Record<string, unknown> & { preferredLanguage?: unknown; livingSituation?: unknown };
+    // CR-13：先剝離深欄位便利鍵(不污染 FHIR)，其餘(含既有 preferredLanguage/livingSituation)如常映射。
+    const {
+      preferredLanguage, livingSituation,
+      disabilityLevel, welfareStatus, indigenous, indigenousPeople, geolocation, mileageToFacilityKm, genogramRef, ecomapRef,
+      ...rest
+    } = input as Record<string, unknown> & { preferredLanguage?: unknown; livingSituation?: unknown } & CaseProfileFields;
     const out: Record<string, unknown> = { ...rest };
     if (typeof preferredLanguage === 'string' && preferredLanguage !== '') {
       out.communication = [...(Array.isArray(rest.communication) ? rest.communication : []), { language: { text: preferredLanguage }, preferred: true }];
@@ -183,6 +215,8 @@ export class IntakeController {
     if (typeof livingSituation === 'string' && livingSituation !== '') {
       out.extension = [...(Array.isArray(rest.extension) ? rest.extension : []), { url: LIVING_SITUATION_EXT, valueString: livingSituation }];
     }
+    // CR-13 深欄位：障礙程度/福利身份(強制 enum→400)、原住民、經緯度、里程、家系圖/生態圖(非參照→400)。就地加 extension/address。
+    applyCaseProfile(out, { disabilityLevel, welfareStatus, indigenous, indigenousPeople, geolocation, mileageToFacilityKm, genogramRef, ecomapRef });
     return out;
   }
 
@@ -282,5 +316,32 @@ export class IntakeController {
       }
     }
     return { byType, statusByType };
+  }
+
+  /**
+   * 收集交易回應的「全部」資源(不依型別去重)，供同型別多筆(多個 RelatedPerson)逐筆 readback。
+   * 與 collect() 同樣支援「僅 location、無 inline resource」的容錯(由 location 解析 Type/id)。
+   */
+  private allResources(bundle: FhirResource): FhirResource[] {
+    const out: FhirResource[] = [];
+    const entries = Array.isArray((bundle as Record<string, unknown>).entry)
+      ? ((bundle as Record<string, unknown>).entry as Array<{ resource?: FhirResource; response?: { location?: string } }>)
+      : [];
+    for (const e of entries) {
+      const r = e?.resource;
+      const loc = e?.response?.location;
+      let rt = r?.resourceType;
+      let id = r?.id;
+      if ((!rt || !id) && typeof loc === 'string') {
+        const parts = loc.split('/');
+        rt = rt ?? parts[0];
+        id = id ?? parts[1];
+      }
+      if (!rt) continue;
+      const resource = r ?? ({ resourceType: rt, id } as FhirResource);
+      if (id && !resource.id) (resource as { id?: string }).id = id;
+      out.push(resource);
+    }
+    return out;
   }
 }

@@ -4,6 +4,10 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FakeFhirStore, mintToken, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
+import {
+  CAREGIVER_ROLE_EXT, CAREGIVER_NATIONAL_ID_EXT, DISABILITY_LEVEL_EXT, PATIENT_WELFARE_STATUS_EXT,
+  INDIGENOUS_EXT, FACILITY_MILEAGE_EXT, GENOGRAM_EXT, GEOLOCATION_EXT,
+} from '../src/intake/caseprofile.contract';
 
 /**
  * Batch1-2 r2：POST /intake/case 交易性開案聚合端點驗收 (worker-b)。
@@ -267,5 +271,134 @@ describe('POST /intake/case 交易性開案聚合 (Batch1-2 r2)', () => {
         resources: expect.any(Array),
       }));
     });
+  });
+});
+
+/**
+ * CR-13 個案主檔深欄位（Patient profile 擴充 + 照顧者/代理人 RelatedPerson）。
+ * 擴充同一 /intake/case 交易聚合：深欄位 extension、照顧者/代理人多筆 RelatedPerson（獨立冪等、不塌成一筆）、
+ * 強制 enum（障礙程度/福利身份）、家系圖/生態圖只收參照、🔴 身分證去識別 [REDACTED-ID]、姓名保留。
+ */
+describe('CR-13 個案主檔深欄位（Patient profile + 照顧者/代理人）', () => {
+  let app: INestApplication;
+  beforeEach(async () => { ({ app } = await makeApp()); });
+  afterEach(async () => { await app?.close(); });
+
+  const deepPatient = () => ({
+    name: [{ text: '陳阿嬤' }],
+    disabilityLevel: 'severe',
+    welfareStatus: 'low-income',
+    indigenous: true,
+    indigenousPeople: 'amis', // 16 族官方碼待補 → vendor 承載、不強制
+    geolocation: { latitude: 22.63, longitude: 120.33 },
+    mileageToFacilityKm: 4.2,
+    genogramRef: 'DocumentReference/geno-1',
+    ecomapRef: 'Binary/eco-1',
+  });
+  const fullProfile = () => ({
+    patient: deepPatient(),
+    caregivers: {
+      primary: { name: [{ text: '陳大兒' }], relationship: '子', phone: '07-123-4567', nationalId: 'A123456789' },
+      secondary: { name: [{ text: '陳小女' }], relationship: '女' },
+    },
+    agent: { name: [{ text: '王律師' }], relationship: '委任代理', nationalId: 'B223456788' },
+    episodeOfCare: { cmsLevel: 'CMS-5' },
+  });
+
+  it('allow：深欄位個案＋主要/次要照顧者＋代理人 → 201；extension/address 落地、3 RelatedPerson 皆蓋本租戶', async () => {
+    const r = await postCase(app, supA(), 'cr13-full', fullProfile());
+    expect(r.status).toBe(201);
+    expect(r.body.created).toBe(true);
+    const pat = r.body.resources.find((x: any) => x.resourceType === 'Patient');
+    const exts = JSON.stringify(pat.extension);
+    expect(exts).toContain(DISABILITY_LEVEL_EXT);
+    expect(exts).toContain('severe');
+    expect(exts).toContain(PATIENT_WELFARE_STATUS_EXT);
+    expect(exts).toContain(INDIGENOUS_EXT);
+    expect(exts).toContain('amis');
+    expect(exts).toContain(FACILITY_MILEAGE_EXT);
+    expect(exts).toContain(GENOGRAM_EXT);
+    expect(exts).toContain('DocumentReference/geno-1');
+    // 服務地址經緯度 → HL7 geolocation extension 掛在 address
+    expect(JSON.stringify(pat.address)).toContain(GEOLOCATION_EXT);
+    expect(JSON.stringify(pat.address)).toContain('22.63');
+    // 3 RelatedPerson（主要/次要照顧者＋代理人），皆蓋本租戶、各帶角色碼
+    const rels = r.body.relatedPersons;
+    expect(rels.length).toBe(3);
+    const roles = rels.map((rp: any) => (rp.extension ?? []).find((e: any) => e.url === CAREGIVER_ROLE_EXT)?.valueCode).sort();
+    expect(roles).toEqual(['agent', 'primary-caregiver', 'secondary-caregiver']);
+    for (const rp of rels) expect((rp.meta?.security ?? []).map((s: any) => s.code)).toContain(TENANT_A);
+  });
+
+  it('🔴 去識別：照顧者/代理人身分證 → readback [REDACTED-ID]（姓名保留、電話保留於 telecom）', async () => {
+    const r = await postCase(app, supA(), 'cr13-deid', fullProfile());
+    expect(r.status).toBe(201);
+    const agent = r.body.relatedPersons.find((rp: any) => (rp.extension ?? []).some((e: any) => e.valueCode === 'agent'));
+    const primary = r.body.relatedPersons.find((rp: any) => (rp.extension ?? []).some((e: any) => e.valueCode === 'primary-caregiver'));
+    const agentId = (agent.extension ?? []).find((e: any) => e.url === CAREGIVER_NATIONAL_ID_EXT)?.valueString;
+    const primaryId = (primary.extension ?? []).find((e: any) => e.url === CAREGIVER_NATIONAL_ID_EXT)?.valueString;
+    expect(agentId).toBe('[REDACTED-ID]'); // 🔴 身分證抹除
+    expect(primaryId).toBe('[REDACTED-ID]');
+    // 全資源不得殘留任何原始身分證明碼
+    expect(JSON.stringify(r.body.resources)).not.toContain('A123456789');
+    expect(JSON.stringify(r.body.resources)).not.toContain('B223456788');
+    // 姓名保留（照護聯絡人）、電話保留於 telecom（營運聯絡）
+    expect(JSON.stringify(agent.name)).toContain('王律師');
+    expect(JSON.stringify(primary.telecom)).toContain('07-123-4567');
+  });
+
+  it('冪等重放：同 key → 200 created:false、同 caseId；3 RelatedPerson 各自 reuse（不塌成一筆、不重複落地）', async () => {
+    const first = await postCase(app, supA(), 'cr13-idem', fullProfile());
+    expect(first.status).toBe(201);
+    expect(first.body.relatedPersons.length).toBe(3);
+    const second = await postCase(app, supA(), 'cr13-idem', fullProfile());
+    expect(second.status).toBe(200);
+    expect(second.body.created).toBe(false);
+    expect(second.body.caseId).toBe(first.body.caseId);
+    // 重放後 RelatedPerson 仍為 3 筆（角色後綴冪等 → 各自命中、無新增）
+    const s = await request(app.getHttpServer()).get('/fhir/RelatedPerson').set(bearer(supA()));
+    expect((s.body.entry ?? []).length).toBe(3);
+  });
+
+  it('🔴 deny(enum 白名單外→400)：障礙程度非法 → 400；福利身份非法 → 400', async () => {
+    const bad1 = await postCase(app, supA(), 'cr13-dis', { patient: { name: [{ text: '甲' }], disabilityLevel: '超重' }, episodeOfCare: { cmsLevel: 'CMS-1' } });
+    expect(bad1.status).toBe(400);
+    expect(bad1.body.code).toBe('LTCS-INTAKE-400-DISABILITY-LEVEL');
+    const bad2 = await postCase(app, supA(), 'cr13-wel', { patient: { name: [{ text: '甲' }], welfareStatus: 'rich' }, episodeOfCare: { cmsLevel: 'CMS-1' } });
+    expect(bad2.status).toBe(400);
+    expect(bad2.body.code).toBe('LTCS-INTAKE-400-WELFARE-STATUS');
+  });
+
+  it('🔴 deny(家系圖/生態圖只收參照)：外部 URL→400；data:→400', async () => {
+    const ext = await postCase(app, supA(), 'cr13-geno-u', { patient: { name: [{ text: '甲' }], genogramRef: 'https://evil.example/g.png' }, episodeOfCare: { cmsLevel: 'CMS-1' } });
+    expect(ext.status).toBe(400);
+    expect(ext.body.code).toBe('LTCS-INTAKE-400-GENOGRAM-REF');
+    const data = await postCase(app, supA(), 'cr13-eco-d', { patient: { name: [{ text: '甲' }], ecomapRef: 'data:image/png;base64,AAAA' }, episodeOfCare: { cmsLevel: 'CMS-1' } });
+    expect(data.status).toBe(400);
+    expect(data.body.code).toBe('LTCS-INTAKE-400-ECOMAP-REF');
+  });
+
+  it('🔴 deny：有照顧者但缺 RelatedPerson.c scope → 403', async () => {
+    const noRel = mintToken({ tenant: TENANT_A, role: 'supervisor', overrides: { scope: 'user/Patient.cruds user/EpisodeOfCare.cruds' } });
+    const r = await postCase(app, noRel, 'cr13-noscope', { patient: { name: [{ text: '甲' }] }, caregivers: { primary: { name: [{ text: '乙' }] } }, episodeOfCare: { cmsLevel: 'CMS-1' } });
+    expect(r.status).toBe(403);
+  });
+
+  it('🔴 deny：patient 夾帶他租戶（含照顧者）→ 403 CROSS-TENANT（不信前端 tenant）', async () => {
+    const body = { ...fullProfile(), patient: { ...deepPatient(), meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_B }] } } };
+    const r = await postCase(app, supA(), 'cr13-spoof', body);
+    expect(r.status).toBe(403);
+  });
+
+  it('🔴 dependency：交易回應缺 EpisodeOfCare（即使含照顧者）→ 503（不假綠）', async () => {
+    const { app: a2, store: s2 } = await makeApp();
+    s2.transactionResponseOverride = {
+      resourceType: 'Bundle', type: 'transaction-response',
+      entry: [{ response: { status: '201 Created', location: 'Patient/1' } }],
+    } as any;
+    try {
+      const r = await postCase(a2, supA(), 'cr13-noeoc', fullProfile());
+      expect(r.status).toBe(503);
+    } finally { await a2.close(); }
   });
 });
