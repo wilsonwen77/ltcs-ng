@@ -75,3 +75,47 @@ export interface SubmitTransportBody {
   /** 備註（選填；經去識別）。 */
   note?: unknown;
 }
+
+// ──────────────────────────────────────────────────────────────────────────
+// 交通車主檔＋簡易排班（日照專屬，§7.10 Traffic.html / §11.1，CR-16 擴充）。
+// 機構層、純營運、無金額：車輛主檔＝Device(kind=vehicle)；簡易排班＝Basic(使用日期/預設當日個案)。
+// 與上方「病人層接送排程(Basic/LtcsTransportTrip)」為不同資源，獨立碼系統、不互相覆寫。
+// ──────────────────────────────────────────────────────────────────────────
+export const VEHICLE_PROFILE = 'https://fhir.ltcs-ng.tw/StructureDefinition/LtcsTransportVehicle';
+export const VEHICLE_TYPE_SYSTEM = 'https://fhir.ltcs-ng.tw/CodeSystem/ltc-transport-vehicle';
+export const VEHICLE_KIND = 'vehicle';
+export const VEHICLE_IDEMPOTENCY_SYSTEM = 'https://ltcs-ng.tw/fhir/transport-vehicle-idempotency';
+export const VEHICLE_PLATE_SYSTEM = 'https://ltcs-ng.tw/fhir/transport-vehicle-plate';
+export const VEHICLE_EXT = {
+  driver: 'https://ltcs-ng.tw/fhir/StructureDefinition/transport-vehicle-driver',
+  route: 'https://ltcs-ng.tw/fhir/StructureDefinition/transport-vehicle-route',
+} as const;
+
+export const VEHICLE_SCHEDULE_PROFILE = 'https://fhir.ltcs-ng.tw/StructureDefinition/LtcsTransportVehicleSchedule';
+export const VEHICLE_SCHEDULE_CODE_SYSTEM = 'https://fhir.ltcs-ng.tw/CodeSystem/ltc-transport-vehicle-schedule';
+export const VEHICLE_SCHEDULE_CODE = 'vehicle-schedule';
+export const VEHICLE_SCHEDULE_IDEMPOTENCY_SYSTEM = 'https://ltcs-ng.tw/fhir/transport-vehicle-schedule-idempotency';
+export const VEHICLE_SCHEDULE_EXT = {
+  useDate: 'https://ltcs-ng.tw/fhir/StructureDefinition/transport-schedule-usedate',
+  vehicle: 'https://ltcs-ng.tw/fhir/StructureDefinition/transport-schedule-vehicle',
+  case: 'https://ltcs-ng.tw/fhir/StructureDefinition/transport-schedule-case',
+} as const;
+
+export const VEHICLE_PLATE_MAX = 32;
+export const VEHICLE_DRIVER_MAX = 64;
+export const VEHICLE_ROUTE_MAX = 128;
+export const VEHICLE_SCHEDULE_MAX_CASES = 50;
+
+/** POST /transport-vehicles：車輛主檔（車牌必填、駕駛人/路線選填）。 */
+export interface SubmitVehicleBody {
+  licensePlate?: unknown;
+  driver?: unknown;
+  route?: unknown;
+}
+
+/** POST /transport-vehicle-schedules：簡易排班（車輛＋使用日期＋預設當日個案）。 */
+export interface SubmitVehicleScheduleBody {
+  vehicleId?: unknown;
+  useDate?: unknown;
+  casePatientIds?: unknown;
+}
