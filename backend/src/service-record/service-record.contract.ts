@@ -62,6 +62,17 @@ export const EVV_EXTENSION_URL =
 export const EVV_GEOLOCATION_EXTENSION_URL =
   'https://fhir.ltcs-ng.tw/StructureDefinition/evv-geolocation';
 
+/**
+ * EVV 時間戳可信度標記 extension（掛 Encounter，與 evv-clock 同層）。
+ * 🟠 P0 誠實標記：四段打卡時間由「客戶端自述」(client-asserted)，非伺服器時鐘或裝置時鐘佐證。
+ * 完整地理圍欄比對 / 裝置時鐘防偽＝未來工作（CR-11+12 殘留，標而不做）。
+ */
+export const EVV_ASSERTION_EXTENSION_URL =
+  'https://fhir.ltcs-ng.tw/StructureDefinition/evv-time-assertion';
+
+/** EVV 打卡時間戳與 serviceDate 不同台北曆日時的錯誤碼（M2 戊：時間綁當日）。 */
+export const EVV_DATE_MISMATCH_CODE = 'LTCS-DSU-400-EVV-DATE-MISMATCH';
+
 /** 一案一天一張單冪等鍵 system（server 衍生 sha256(tenant,patient,serviceDate)）。 */
 export const DAY_SERVICE_IDEMPOTENCY_SYSTEM =
   'https://ltcs-ng.tw/fhir/day-service-unit-idempotency';
@@ -186,6 +197,33 @@ export function validateEvvOrder(evv: EvvClock): string | null {
   for (let i = 1; i < times.length; i++) {
     if (times[i].ms < times[i - 1].ms) {
       return `EVV 順序違規：${times[i].seg} 早於 ${times[i - 1].seg}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * 台北曆日（YYYY-MM-DD）。台北為固定 UTC+8 無日光節約，故 epoch+8h 後取 UTC 日期即台北曆日。
+ * 回 null＝非合法 ISO 時間（上游 validateEvvOrder 已先擋，這裡 defensive）。
+ */
+export function taipeiDateKey(iso: string): string | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * M2 戊：EVV 四段打卡每段時間戳的「台北曆日」必須 === serviceDate，否則拒。
+ * 防跨日打卡（如 serviceDate=11-18 卻把某段時間打在 11-19）汙染一案一天單。
+ * 提供的段才檢查（缺段允許）；回 null＝全部同日，否則回含錯誤碼的訊息。
+ */
+export function validateEvvDateMatch(evv: EvvClock, serviceDate: string): string | null {
+  for (const seg of EVV_SEGMENTS) {
+    const raw = (evv as Record<string, unknown>)[seg];
+    if (typeof raw !== 'string' || raw.trim() === '') continue;
+    const day = taipeiDateKey(raw);
+    if (day !== serviceDate) {
+      return `${EVV_DATE_MISMATCH_CODE}：evv.${seg} 台北曆日(${day ?? '非法'}) 與 serviceDate(${serviceDate}) 不同日`;
     }
   }
   return null;

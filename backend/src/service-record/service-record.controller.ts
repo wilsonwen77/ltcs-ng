@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Body,
-  ConflictException,
   Controller,
   Get,
   Headers,
@@ -32,6 +31,7 @@ import {
   CATHETER_QUESTIONS,
   DAY_SERVICE_ENCOUNTER_PROFILE,
   DAY_SERVICE_IDEMPOTENCY_SYSTEM,
+  EVV_ASSERTION_EXTENSION_URL,
   EVV_EXTENSION_URL,
   EVV_GEOLOCATION_EXTENSION_URL,
   EVV_SEGMENTS,
@@ -42,6 +42,7 @@ import {
   VitalMeasure,
   isValidFieldRecord,
   isValidGps,
+  validateEvvDateMatch,
   validateEvvOrder,
 } from './service-record.contract';
 
@@ -204,6 +205,16 @@ export class ServiceRecordController {
     }
   }
 
+  /**
+   * M1 庚：建單（一案一天服務單）＝機構服務員限定；家屬/個案本人（patient-scope）一律 403。
+   * 比照 estamp/classspace/vehicle 機構層先擋。只用於 day-unit 建單路徑；讀/列不套（患者可讀自己個案）。
+   */
+  private rejectPatientScope(ctx: SmartContext): void {
+    if (hasPatientScope(ctx.scopes)) {
+      throw new AuthzForbiddenException(AuthzCode.CROSS_PATIENT, 'service record 建單為機構服務員作業，patient-scope 不得建立');
+    }
+  }
+
   private idempotencyKey(value: string | undefined): string {
     const key = typeof value === 'string' ? value.trim() : '';
     if (key === '') throw new BadRequestException('service record requires non-empty Idempotency-Key header');
@@ -278,13 +289,17 @@ export class ServiceRecordController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const ctx = this.ctx(req);
+    // 🔴 M1 庚：一案一天建單＝服務員（機構層）限定。家屬/個案本人（patient-scope）建單一律 403，
+    // 與純打卡/帶現場紀錄一致（不再因 transaction 內 urn Observation 的 fail-closed 而時過時擋）。
+    // 讀/列（listActive）仍允許 patient-scope 看自己個案照護紀錄，不受此擋。
+    this.rejectPatientScope(ctx);
     this.requireScope(ctx, 'Patient', 'r');
     this.requireScope(ctx, 'Encounter', 'c');
     this.requireScope(ctx, 'Observation', 'c');
 
     const patientId = this.patientId(body?.patientId);
     const serviceDate = this.serviceDate(body?.serviceDate);
-    const evv = this.parseEvv(body?.evv);
+    const evv = this.parseEvv(body?.evv, serviceDate);
     const gps = this.parseGps(body?.gps);
     const records = this.parseFieldRecords(body?.fieldRecords);
     const catheter = this.parseCatheter(body?.catheter);
@@ -298,10 +313,7 @@ export class ServiceRecordController {
     if (authorizedPatient.resourceType !== 'Patient' || authorizedPatient.id !== patientId) {
       throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'patient readback mismatch');
     }
-    if (hasPatientScope(ctx.scopes)) {
-      if (!ctx.patient) throw new AuthzForbiddenException(AuthzCode.MISSING_PATIENT_CONTEXT, 'patient-level needs patient');
-      this.tenantAuthz.enforcePatientScope(authorizedPatient, ctx.patient);
-    }
+    // patient-scope 已於入口 rejectPatientScope 擋下，此處必為 user/system 層（機構服務員）。
 
     // 冪等：一案一天鍵(sha256(tenant,patient,serviceDate)) + 完整內容指紋。
     const dayKey = createHash('sha256').update(`${ctx.tenant}\u0000${patientId}\u0000${serviceDate}`).digest('hex').slice(0, 32);
@@ -332,7 +344,8 @@ export class ServiceRecordController {
       class: { system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode', code: 'AMB' },
       subject: { reference: `Patient/${patientId}` },
       ...this.encounterPeriod(evv, serviceDate),
-      extension: [this.evvExtension(evv, gps)],
+      // 🟠 EVV 時間戳為 client-asserted（客戶端自述），非伺服器/裝置時鐘佐證——誠實標記，與 evv-clock 同層。
+      extension: [this.evvExtension(evv, gps), { url: EVV_ASSERTION_EXTENSION_URL, valueCode: 'client-asserted' }],
       ...(performerId ? { participant: [{ individual: { reference: `Practitioner/${performerId}` } }] } : {}),
       ...(note ? { reasonCode: [{ text: note }] } : {}),
     } as FhirResource;
@@ -365,7 +378,6 @@ export class ServiceRecordController {
     });
     this.assertSearchset(landedBundle);
     const authorizedLanded = this.tenantAuthz.enforce(landedBundle, ctx.tenant);
-    if (hasPatientScope(ctx.scopes) && ctx.patient) this.tenantAuthz.enforcePatientScope(authorizedLanded, ctx.patient);
     const landed = this.firstEncounter(authorizedLanded, patientId);
     if (!landed) throw new AuthzForbiddenException(AuthzCode.CROSS_TENANT, 'day-unit Encounter 寫入後讀不回（完整性失敗）');
     res.status(201);
@@ -382,12 +394,15 @@ export class ServiceRecordController {
     return s;
   }
 
-  private parseEvv(value: unknown): Record<string, string> {
+  private parseEvv(value: unknown, serviceDate: string): Record<string, string> {
     if (value === undefined || value === null) return {};
     if (typeof value !== 'object') throw new BadRequestException('invalid evv');
     const evv = value as Record<string, unknown>;
     const err = validateEvvOrder(evv);
     if (err !== null) throw new BadRequestException(err);
+    // 🔴 M2 戊：每段打卡時間的台北曆日必須 === serviceDate（防跨日打卡汙染一案一天單）。
+    const dateErr = validateEvvDateMatch(evv, serviceDate);
+    if (dateErr !== null) throw new BadRequestException(dateErr);
     const out: Record<string, string> = {};
     for (const seg of EVV_SEGMENTS) {
       const raw = evv[seg];

@@ -6,10 +6,12 @@ import { FHIR_CLIENT } from '../../src/fhir/fhir-client.service';
 import { FhirResource } from '../../src/tenant/tenant-authz.service';
 import {
   DAY_SERVICE_ENCOUNTER_PROFILE,
+  EVV_ASSERTION_EXTENSION_URL,
+  EVV_DATE_MISMATCH_CODE,
   EVV_EXTENSION_URL,
   EVV_GEOLOCATION_EXTENSION_URL,
 } from '../../src/service-record/service-record.contract';
-import { FakeFhirStore, mintToken, SEED, TENANT_A, TENANT_SYSTEM } from '../fixtures';
+import { FakeFhirStore, mintToken, SEED, TENANT_A } from '../fixtures';
 
 /**
  * CR-11+12 服務紀錄「一案一天一張單」day-unit 端點測試。置於 test/service-record/ 子目錄
@@ -78,6 +80,9 @@ describe('DayServiceUnit（一案一天一張單）/service-records/day-unit', (
     const carsignin = evvExt!.extension!.find((s) => s.url === 'carsignin');
     const geo = (carsignin!.extension ?? []).find((g) => (g as { url?: string }).url === EVV_GEOLOCATION_EXTENSION_URL);
     expect(geo).toBeDefined();
+    // M2 戊：Encounter 誠實標記 EVV 時間戳為 client-asserted（與 evv-clock 同層、不污染四段）。
+    const assertion = enc.extension?.find((e) => e.url === EVV_ASSERTION_EXTENSION_URL);
+    expect((assertion as { valueCode?: string } | undefined)?.valueCode).toBe('client-asserted');
   });
 
   it('allow：只打部分 EVV 段（缺下車）仍可建 201', async () => {
@@ -115,21 +120,72 @@ describe('DayServiceUnit（一案一天一張單）/service-records/day-unit', (
     expect((await post(validBody(), 'user/Patient.r user/Observation.c')).status).toBe(403);
   });
 
-  it('deny：patient-scope 跨住民（token 綁 pat-A1、建 pat-A2）→ 403 CROSS-PATIENT', async () => {
-    // pat-A2＝同租戶既有他住民（讓流程走到 compartment 檢查、非 readback mismatch）。
-    await boot(false, [{ resourceType: 'Patient', id: 'pat-A2', meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }], versionId: '1' } } as unknown as FhirResource]);
+  // ---- M1 庚：建單＝服務員限定 ----
+  it('M1 庚：patient-scope（家屬/個案本人）建單一律 403——即便建自己個案（純打卡亦擋，與帶現場紀錄一致）', async () => {
+    await boot();
     const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Patient.r patient/Encounter.c patient/Observation.c' } });
-    const r = await request(app.getHttpServer()).post('/service-records/day-unit')
-      .set({ Authorization: `Bearer ${patientToken}` }).send(validBody({ patientId: 'pat-A2' }));
-    expect(r.status).toBe(403);
-    expect(JSON.stringify(r.body)).toContain('CROSS-PATIENT');
+    // 自己個案 pat-A1、含現場紀錄：舊法會因 transaction urn fail-closed 時過時擋；新法一律 403。
+    const withRecords = await request(app.getHttpServer()).post('/service-records/day-unit')
+      .set({ Authorization: `Bearer ${patientToken}` }).send(validBody({ patientId: 'pat-A1' }));
+    expect(withRecords.status).toBe(403);
+    // 純打卡（無現場紀錄）同樣 403（一致性）。
+    const clockOnly = await request(app.getHttpServer()).post('/service-records/day-unit')
+      .set({ Authorization: `Bearer ${patientToken}` })
+      .send({ patientId: 'pat-A1', serviceDate: '2026-11-18', evv: { carsignin: '2026-11-18T08:00:00+08:00' }, gps: {} });
+    expect(clockOnly.status).toBe(403);
+    // 故意違規被擋實證：無任何 Encounter 落地。
+    const found = await store.search(TENANT_A, 'Encounter', {});
+    expect(found.total).toBe(0);
   });
 
-  it('deny（租戶隔離）：leaky 跨租戶 Patient（建 pat-B1）→ 403 CROSS-TENANT', async () => {
+  it('M1 庚：服務員（user scope）建單帶現場紀錄 → 201（機構層正常建單不受影響）', async () => {
+    await boot();
+    const r = await post(validBody()); // validBody 含 10 筆現場紀錄
+    expect(r.status).toBe(201);
+    expect(r.body.records).toBe(10);
+  });
+
+  it('M1 庚：patient-scope（家屬）讀自己個案服務紀錄（listActive）→ 200（讀不受建單擋影響）', async () => {
+    await boot();
+    const patientToken = mintToken({ tenant: TENANT_A, role: 'family', patient: 'pat-A1', overrides: { scope: 'patient/Patient.r patient/Procedure.r' } });
+    const r = await request(app.getHttpServer()).get('/service-records/active?patientId=pat-A1')
+      .set({ Authorization: `Bearer ${patientToken}` });
+    expect(r.status).toBe(200);
+  });
+
+  it('deny（租戶隔離）：leaky 跨租戶 Patient（user scope 建 pat-B1）→ 403 CROSS-TENANT', async () => {
     await boot(true);
     const r = await post(validBody({ patientId: 'pat-B1' }));
     expect(r.status).toBe(403);
     expect(JSON.stringify(r.body)).toContain('CROSS-TENANT');
+  });
+
+  // ---- M2 戊：EVV 時間綁當日 ----
+  it('M2 戊：跨日打卡（下車時間台北曆日 ≠ serviceDate）→ 400 EVV-DATE-MISMATCH', async () => {
+    await boot();
+    const r = await post(validBody({
+      serviceDate: '2026-11-18',
+      evv: {
+        carsignin: '2026-11-18T08:00:00+08:00',
+        signin: '2026-11-18T09:00:00+08:00',
+        signout: '2026-11-18T23:30:00+08:00',
+        carsignout: '2026-11-19T00:30:00+08:00', // 跨到隔日台北曆日
+      },
+      gps: {},
+    }));
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain(EVV_DATE_MISMATCH_CODE);
+  });
+
+  it('M2 戊：台北曆日換算非 naive UTC 前綴——同台北日→201、同 UTC 日但跨台北日→400（鑑別力）', async () => {
+    await boot();
+    // UTC 2026-11-17T20:00Z = 台北 2026-11-18 04:00 → 屬 serviceDate 11-18 → 201
+    const ok = await post(validBody({ serviceDate: '2026-11-18', evv: { signin: '2026-11-17T20:00:00Z' }, gps: {} }));
+    expect(ok.status).toBe(201);
+    // UTC 2026-11-18T23:30Z = 台北 2026-11-19 07:30 → 跨台北日 → 400（證明非 naive UTC 日期比對）
+    const bad = await post(validBody({ serviceDate: '2026-11-18', evv: { signin: '2026-11-18T23:30:00Z' }, gps: {} }));
+    expect(bad.status).toBe(400);
+    expect(JSON.stringify(bad.body)).toContain(EVV_DATE_MISMATCH_CODE);
   });
 
   it('deny：非白名單 enum 值 → 400', async () => {
