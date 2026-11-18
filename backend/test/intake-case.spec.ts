@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { FakeFhirStore, mintToken, TENANT_A, TENANT_B, TENANT_SYSTEM } from './fixtures';
+import { INTAKE_IDEMPOTENCY_SYSTEM } from '../src/intake/intake.controller';
 import {
   CAREGIVER_ROLE_EXT, CAREGIVER_NATIONAL_ID_EXT, DISABILITY_LEVEL_EXT, PATIENT_WELFARE_STATUS_EXT,
   INDIGENOUS_EXT, FACILITY_MILEAGE_EXT, GENOGRAM_EXT, GEOLOCATION_EXT,
@@ -330,7 +331,7 @@ describe('CR-13 個案主檔深欄位（Patient profile + 照顧者/代理人）
     for (const rp of rels) expect((rp.meta?.security ?? []).map((s: any) => s.code)).toContain(TENANT_A);
   });
 
-  it('🔴 去識別：照顧者/代理人身分證 → readback [REDACTED-ID]（姓名保留、電話保留於 telecom）', async () => {
+  it('🔴 去識別(複驗B)：身分證→[REDACTED-ID]；原始 ID 絕不持久化（整個 body＋stored 層＋冪等 identifier 皆查無）', async () => {
     const r = await postCase(app, supA(), 'cr13-deid', fullProfile());
     expect(r.status).toBe(201);
     const agent = r.body.relatedPersons.find((rp: any) => (rp.extension ?? []).some((e: any) => e.valueCode === 'agent'));
@@ -339,12 +340,41 @@ describe('CR-13 個案主檔深欄位（Patient profile + 照顧者/代理人）
     const primaryId = (primary.extension ?? []).find((e: any) => e.url === CAREGIVER_NATIONAL_ID_EXT)?.valueString;
     expect(agentId).toBe('[REDACTED-ID]'); // 🔴 身分證抹除
     expect(primaryId).toBe('[REDACTED-ID]');
-    // 全資源不得殘留任何原始身分證明碼
-    expect(JSON.stringify(r.body.resources)).not.toContain('A123456789');
-    expect(JSON.stringify(r.body.resources)).not.toContain('B223456788');
+    // 🔴 複驗B①：整個回應 body（含 identifier/extension）絕無原始 ID 子字串，只有 [REDACTED-ID]
+    expect(JSON.stringify(r.body)).not.toContain('A123456789');
+    expect(JSON.stringify(r.body)).not.toContain('B223456788');
+    // 🔴 複驗B②：冪等 identifier.value 由 Idempotency-Key＋role 衍生、「不」由原始 ID 衍生
+    for (const rp of r.body.relatedPersons) {
+      const idem = (rp.identifier ?? []).find((i: any) => i.system === INTAKE_IDEMPOTENCY_SYSTEM)?.value ?? '';
+      expect(idem).toContain('cr13-deid'); // 源自 Idempotency-Key
+      expect(idem).not.toContain('A123456789'); // 非 ID 衍生
+      expect(idem).not.toContain('B223456788');
+    }
+    // 🔴 複驗B③：持久層（stored）readback 亦查無原始 ID（證明不只回應遮罩、是真的沒存下來）
+    const stored = await request(app.getHttpServer()).get('/fhir/RelatedPerson').set(bearer(supA()));
+    expect(JSON.stringify(stored.body)).not.toContain('A123456789');
+    expect(JSON.stringify(stored.body)).not.toContain('B223456788');
+    expect(JSON.stringify(stored.body)).toContain('[REDACTED-ID]');
     // 姓名保留（照護聯絡人）、電話保留於 telecom（營運聯絡）
     expect(JSON.stringify(agent.name)).toContain('王律師');
     expect(JSON.stringify(primary.telecom)).toContain('07-123-4567');
+  });
+
+  it('🔴 複驗A：兩個不同 case 各自的主要照顧者 → readback 兩筆、不塌縮（角色後綴冪等須綁 case key＋租戶）', async () => {
+    const caseX = await postCase(app, supA(), 'cr13-caseX', { patient: { name: [{ text: '甲嬤' }] }, caregivers: { primary: { name: [{ text: 'X 子' }], relationship: '子' } }, episodeOfCare: { cmsLevel: 'CMS-2' } });
+    const caseY = await postCase(app, supA(), 'cr13-caseY', { patient: { name: [{ text: '乙嬤' }] }, caregivers: { primary: { name: [{ text: 'Y 女' }], relationship: '女' } }, episodeOfCare: { cmsLevel: 'CMS-3' } });
+    expect(caseX.status).toBe(201);
+    expect(caseY.status).toBe(201);
+    // 兩 case 的 primary-caregiver 應為兩筆獨立 RelatedPerson（不因同 role suffix 而塌成一筆）
+    const s = await request(app.getHttpServer()).get('/fhir/RelatedPerson').set(bearer(supA()));
+    const primaries = (s.body.entry ?? [])
+      .map((e: any) => e.resource)
+      .filter((rp: any) => (rp.extension ?? []).some((x: any) => x.url === CAREGIVER_ROLE_EXT && x.valueCode === 'primary-caregiver'));
+    expect(primaries.length).toBe(2);
+    expect(new Set(primaries.map((rp: any) => rp.id)).size).toBe(2); // 兩筆不同 id
+    // 冪等值各綁各自 case key（caseX / caseY），不互相塌縮
+    const idemVals = primaries.map((rp: any) => (rp.identifier ?? []).find((i: any) => i.system === INTAKE_IDEMPOTENCY_SYSTEM)?.value).sort();
+    expect(idemVals).toEqual(['cr13-caseX:primary-caregiver', 'cr13-caseY:primary-caregiver']);
   });
 
   it('冪等重放：同 key → 200 created:false、同 caseId；3 RelatedPerson 各自 reuse（不塌成一筆、不重複落地）', async () => {
