@@ -377,6 +377,33 @@ describe('CR-13 個案主檔深欄位（Patient profile + 照顧者/代理人）
     expect(idemVals).toEqual(['cr13-caseX:primary-caregiver', 'cr13-caseY:primary-caregiver']);
   });
 
+  it('🔴 陰性對照（Major B）：移除角色後綴＝三照顧者共用同一冪等值 → 交易內塌成 1 筆（證後綴必要、賦予不塌測鑑別力）', async () => {
+    // 直接以交易替身驗「同型別同 ifNoneExist」的塌縮：這正是缺陷版(controller 不加角色後綴)會產生的 bundle。
+    // 若替身無此偵測，缺陷版也會假性存 3 筆 → 不塌測失去鑑別力(對抗審 Major B)。此測證明替身已具鑑別力。
+    const store = new FakeFhirStore(false, []);
+    const sameIne = `identifier=${INTAKE_IDEMPOTENCY_SYSTEM}|${encodeURIComponent('caseZ')}&_security=${TENANT_SYSTEM}|${TENANT_A}`;
+    const rp = (fullUrl: string, who: string) => ({
+      fullUrl,
+      resource: {
+        resourceType: 'RelatedPerson',
+        meta: { security: [{ system: TENANT_SYSTEM, code: TENANT_A }] },
+        identifier: [{ system: INTAKE_IDEMPOTENCY_SYSTEM, value: 'caseZ' }], // 缺陷版：三筆共用同一冪等值(無角色後綴)
+        name: [{ text: who }],
+      },
+      request: { method: 'POST', url: 'RelatedPerson', ifNoneExist: sameIne },
+    });
+    const bundle: any = { resourceType: 'Bundle', type: 'transaction', entry: [rp('urn:1', '主照'), rp('urn:2', '次照'), rp('urn:3', '代理')] };
+    const resp: any = await store.transaction(TENANT_A, bundle);
+    const created = resp.entry.filter((e: any) => String(e.response.status).startsWith('201'));
+    const collapsed = resp.entry.filter((e: any) => String(e.response.status).startsWith('200'));
+    expect(created.length).toBe(1); // 僅 1 筆實際建立
+    expect(collapsed.length).toBe(2); // 另 2 筆塌縮命中同一筆
+    expect(collapsed.every((e: any) => e.response.location === created[0].response.location)).toBe(true);
+    // 持久層只落 1 筆 RelatedPerson（三照顧者塌成一筆＝資料靜默遺失，正是角色後綴要防的）
+    const s: any = await store.search(TENANT_A, 'RelatedPerson', { _security: `${TENANT_SYSTEM}|${TENANT_A}` } as any);
+    expect((s.entry ?? []).filter((e: any) => e.resource?.resourceType === 'RelatedPerson').length).toBe(1);
+  });
+
   it('冪等重放：同 key → 200 created:false、同 caseId；3 RelatedPerson 各自 reuse（不塌成一筆、不重複落地）', async () => {
     const first = await postCase(app, supA(), 'cr13-idem', fullProfile());
     expect(first.status).toBe(201);

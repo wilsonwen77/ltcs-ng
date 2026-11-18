@@ -223,8 +223,13 @@ export class FakeFhirStore implements IFhirClient {
     const entries = Array.isArray((bundle as any).entry) ? ((bundle as any).entry as any[]) : [];
     const idMap = new Map<string, string>();
     // ── 原子性 pass 1：全驗 + 解析冪等(ifNoneExist 命中=reuse)；任一失敗→整筆不套用 ──
-    type Plan = { fullUrl?: string; resource: FhirResource; reuse?: FhirResource; id?: string };
+    // 🔴 Major B(對抗審)：真 HAPI 的條件建立以「序列化」語意處理同一交易內多筆相同 If-None-Exist——
+    //   第二筆起會命中前一筆（本交易內已規劃建立者）而「塌成一筆」(資料靜默遺失的生產風險)。
+    //   故 reuse 不可只比對「交易前 seed」，必須同時偵測「本交易內已規劃、同型別同 ifNoneExist」的衝突，
+    //   否則缺陷版(多照顧者共用冪等值)也會假性通過，使不塌測失去鑑別力(違 QF-07/08 陰性對照)。
+    type Plan = { fullUrl?: string; resource: FhirResource; reuse?: FhirResource; dupOf?: Plan; id?: string };
     const plan: Plan[] = [];
+    const plannedByKey = new Map<string, Plan>(); // `${resourceType}|${ifNoneExist}` → 先規劃建立者
     for (const e of entries) {
       const r = e?.resource as FhirResource | undefined;
       if (!r || !r.resourceType) {
@@ -235,22 +240,40 @@ export class FakeFhirStore implements IFhirClient {
       }
       const ine: string | undefined = e?.request?.ifNoneExist;
       const reuse = ine ? this.findByIfNoneExist(r.resourceType, ine) : undefined;
-      plan.push({ fullUrl: e.fullUrl, resource: r, reuse });
+      const p: Plan = { fullUrl: e.fullUrl, resource: r };
+      if (reuse) {
+        p.reuse = reuse; // 命中交易前既有 → reuse(冪等重放)
+      } else if (ine) {
+        const key = `${r.resourceType}|${ine}`;
+        const prior = plannedByKey.get(key);
+        if (prior) p.dupOf = prior; // 🔴 本交易內同型別同 ifNoneExist → 塌縮，指向先規劃者(不另建)
+        else plannedByKey.set(key, p); // 首見 → 登記為本交易的規劃建立者
+      }
+      plan.push(p);
     }
-    // ── pass 2：指派 id（僅 create；reuse 用既有 id）+ 建 urn:uuid→Type/id 映射 ──
+    // ── pass 2：指派 id（僅實際 create；reuse 用既有 id；dup 指向先規劃者 id）+ 建 urn:uuid→Type/id 映射 ──
     for (const p of plan) {
       if (p.reuse) {
         if (p.fullUrl) idMap.set(p.fullUrl, `${p.reuse.resourceType}/${p.reuse.id}`);
+      } else if (p.dupOf) {
+        // 塌縮：指向先規劃者(plan 順序保證其已先指派 id)。
+        const tid = p.dupOf.id;
+        if (p.fullUrl && tid) idMap.set(p.fullUrl, `${p.dupOf.resource.resourceType}/${tid}`);
       } else {
         p.id = `new-${++this.createCounter}`;
         if (p.fullUrl) idMap.set(p.fullUrl, `${p.resource.resourceType}/${p.id}`);
       }
     }
-    // ── pass 3：解析內部參照 + 一次寫入 (原子套用；reuse 不重複建立) ──
+    // ── pass 3：解析內部參照 + 一次寫入 (原子套用；reuse/dup 不重複建立) ──
     const respEntries = plan.map((p) => {
       if (p.reuse) {
         const resp = { status: '200 OK', location: `${p.reuse.resourceType}/${p.reuse.id}` };
         return this.transactionLocationOnly ? { response: resp } : { response: resp, resource: p.reuse };
+      }
+      if (p.dupOf) {
+        // 🔴 塌縮：不新建、回指向先規劃者（200，模擬條件建立命中本交易內已規劃者）。
+        const resp = { status: '200 OK', location: `${p.dupOf.resource.resourceType}/${p.dupOf.id}` };
+        return { response: resp };
       }
       const stored = JSON.parse(JSON.stringify(p.resource)) as FhirResource;
       (stored as any).id = p.id;
