@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { FieldCryptoService, FieldEnvelope } from './field-crypto.service';
 
 /**
@@ -90,6 +90,25 @@ interface Match {
 @Injectable()
 export class EncryptTransformService {
   constructor(private readonly crypto: FieldCryptoService) {}
+
+  /**
+   * 🔴 F5（對抗審）：ingest 清洗——加密前只信「服務自產信封」。
+   * 客端若在 policy-url extension 送「複合/加密形」（無 valueString，卻掛子 extension）→ 不可信、拒（400）。
+   * 杜絕「送假 ciphertext/alg 佔位 → encryptResourcePii 誤判已加密而 skip → 真內容未加密落地」。
+   * 正當客端一律送明文 { url:<X>, valueString:<明文> }，由伺服器加密。
+   */
+  assertNoClientEnvelope(resource: unknown, policy: PiiFieldPolicy): void {
+    const byUrl = this.indexPolicy(policy);
+    for (const { ext } of this.collectMatches(resource, byUrl)) {
+      if (!byUrl.has(ext.url as string)) continue;
+      if (ext.valueString === undefined && Array.isArray(ext.extension)) {
+        throw new BadRequestException({
+          code: 'LTCS-PII-400-CLIENT-ENVELOPE',
+          message: `PII 欄位 ${String(ext.url)} 不得由客端送複合/加密形；請送明文 valueString 由伺服器加密`,
+        });
+      }
+    }
+  }
 
   /** ingest：就地把 policy 命中的 extension.valueString 換成密文複合 extension（+盲索引）。冪等。 */
   encryptResourcePii(resource: unknown, policy: PiiFieldPolicy): void {

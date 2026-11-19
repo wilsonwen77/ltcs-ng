@@ -9,6 +9,9 @@ import {
   CAREGIVER_ROLE_EXT, CAREGIVER_NATIONAL_ID_EXT, DISABILITY_LEVEL_EXT, PATIENT_WELFARE_STATUS_EXT,
   INDIGENOUS_EXT, FACILITY_MILEAGE_EXT, GENOGRAM_EXT, GEOLOCATION_EXT,
 } from '../src/intake/caseprofile.contract';
+import { FieldCryptoService } from '../src/deid/field-crypto.service';
+import { EncryptTransformService } from '../src/deid/encrypt-transform.service';
+import { PII_FIELD_POLICY } from '../src/deid/pii-policy';
 
 /**
  * Batch1-2 r2：POST /intake/case 交易性開案聚合端點驗收 (worker-b)。
@@ -331,33 +334,69 @@ describe('CR-13 個案主檔深欄位（Patient profile + 照顧者/代理人）
     for (const rp of rels) expect((rp.meta?.security ?? []).map((s: any) => s.code)).toContain(TENANT_A);
   });
 
-  it('🔴 去識別(複驗B)：身分證→[REDACTED-ID]；原始 ID 絕不持久化（整個 body＋stored 層＋冪等 identifier 皆查無）', async () => {
+  it('🔴 去識別轉向(CR-18)：身分證→加密保留（密文信封＋盲索引；原值絕不明文持久化，授權可解回原號）', async () => {
     const r = await postCase(app, supA(), 'cr13-deid', fullProfile());
     expect(r.status).toBe(201);
+    // 以測試 KEK（jest.setup 注入）建解密工具，驗「加密保留」。
+    const crypto = new FieldCryptoService({ enabled: true, kek: process.env.LTCS_FIELD_KEK! });
+    const xform = new EncryptTransformService(crypto);
+    const nidExtOf = (rp: any) => (rp.extension ?? []).find((e: any) => e.url === CAREGIVER_NATIONAL_ID_EXT);
+
     const agent = r.body.relatedPersons.find((rp: any) => (rp.extension ?? []).some((e: any) => e.valueCode === 'agent'));
     const primary = r.body.relatedPersons.find((rp: any) => (rp.extension ?? []).some((e: any) => e.valueCode === 'primary-caregiver'));
-    const agentId = (agent.extension ?? []).find((e: any) => e.url === CAREGIVER_NATIONAL_ID_EXT)?.valueString;
-    const primaryId = (primary.extension ?? []).find((e: any) => e.url === CAREGIVER_NATIONAL_ID_EXT)?.valueString;
-    expect(agentId).toBe('[REDACTED-ID]'); // 🔴 身分證抹除
-    expect(primaryId).toBe('[REDACTED-ID]');
-    // 🔴 複驗B①：整個回應 body（含 identifier/extension）絕無原始 ID 子字串，只有 [REDACTED-ID]
+
+    // 🔴 身分證＝密文複合 extension（非 [REDACTED-ID]、非明文），且帶盲索引（可查）。
+    for (const rp of [agent, primary]) {
+      const ext = nidExtOf(rp);
+      expect(xform.isEncrypted(ext)).toBe(true);
+      expect(ext.valueString).toBeUndefined();
+      expect(xform.blindIndexOf(ext)).toMatch(/^[0-9a-f]{64}$/);
+    }
+    // 🔴 原始 ID 絕不明文持久化（整個回應 body 無原值子字串）。
     expect(JSON.stringify(r.body)).not.toContain('A123456789');
     expect(JSON.stringify(r.body)).not.toContain('B223456788');
-    // 🔴 複驗B②：冪等 identifier.value 由 Idempotency-Key＋role 衍生、「不」由原始 ID 衍生
+
+    // 🔴 加密「保留」原值：授權解密還原原號（證明非抹除、為可逆加密保留）。
+    const decAgent = JSON.parse(JSON.stringify(agent));
+    xform.decryptResourcePii(decAgent, PII_FIELD_POLICY, () => true);
+    expect(nidExtOf(decAgent).valueString).toBe('B223456788');
+    const decPrimary = JSON.parse(JSON.stringify(primary));
+    xform.decryptResourcePii(decPrimary, PII_FIELD_POLICY, () => true);
+    expect(nidExtOf(decPrimary).valueString).toBe('A123456789');
+
+    // 冪等 identifier.value 由 Idempotency-Key＋role 衍生、「不」由原始 ID 衍生。
     for (const rp of r.body.relatedPersons) {
       const idem = (rp.identifier ?? []).find((i: any) => i.system === INTAKE_IDEMPOTENCY_SYSTEM)?.value ?? '';
-      expect(idem).toContain('cr13-deid'); // 源自 Idempotency-Key
-      expect(idem).not.toContain('A123456789'); // 非 ID 衍生
+      expect(idem).toContain('cr13-deid');
+      expect(idem).not.toContain('A123456789');
       expect(idem).not.toContain('B223456788');
     }
-    // 🔴 複驗B③：持久層（stored）readback 亦查無原始 ID（證明不只回應遮罩、是真的沒存下來）
+    // 持久層（stored）readback 亦查無原始 ID 明文（證明真的沒明文存下來）。
     const stored = await request(app.getHttpServer()).get('/fhir/RelatedPerson').set(bearer(supA()));
     expect(JSON.stringify(stored.body)).not.toContain('A123456789');
     expect(JSON.stringify(stored.body)).not.toContain('B223456788');
-    expect(JSON.stringify(stored.body)).toContain('[REDACTED-ID]');
-    // 姓名保留（照護聯絡人）、電話保留於 telecom（營運聯絡）
+    // 姓名保留（照護聯絡人）、電話保留於 telecom（營運聯絡）。
     expect(JSON.stringify(agent.name)).toContain('王律師');
     expect(JSON.stringify(primary.telecom)).toContain('07-123-4567');
+  });
+
+  it('🔴 F5：客端自帶身分證「複合/加密形」→ 400 拒（ingest 只信服務自產信封）', async () => {
+    const forged = {
+      resourceType: 'RelatedPerson',
+      patient: { reference: 'Patient/forge-1' },
+      extension: [
+        {
+          url: CAREGIVER_NATIONAL_ID_EXT,
+          extension: [
+            { url: 'ciphertext', valueString: 'ZmFrZQ==' },
+            { url: 'alg', valueString: 'AES-256-GCM' },
+          ],
+        },
+      ],
+    };
+    const res = await request(app.getHttpServer()).post('/fhir/RelatedPerson').set(bearer(supA())).send(forged);
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('LTCS-PII-400-CLIENT-ENVELOPE');
   });
 
   it('🔴 複驗A：兩個不同 case 各自的主要照顧者 → readback 兩筆、不塌縮（角色後綴冪等須綁 case key＋租戶）', async () => {

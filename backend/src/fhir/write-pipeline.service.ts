@@ -4,6 +4,9 @@ import { SmartContext } from '../auth/smart-context';
 import { hasPatientScope } from '../auth/scope';
 import { FhirResource, TenantAuthzService } from '../tenant/tenant-authz.service';
 import { DeidentificationService } from '../deid/deidentification.service';
+import { FieldCryptoService } from '../deid/field-crypto.service';
+import { EncryptTransformService } from '../deid/encrypt-transform.service';
+import { PII_FIELD_POLICY } from '../deid/pii-policy';
 import { assertAssessmentValueInRange } from '../assessment/assessment-validation';
 import { assertSafeReferences } from './reference-validation';
 import { assertReportNoMoney } from './report-validation';
@@ -31,6 +34,8 @@ export class WritePipelineService {
     private readonly tenantAuthz: TenantAuthzService,
     private readonly deid: DeidentificationService,
     private readonly medicationMaster: MedicationMasterService,
+    private readonly fieldCrypto: FieldCryptoService,
+    private readonly encryptTransform: EncryptTransformService,
   ) {}
 
   prepare(ctx: SmartContext, body: FhirResource): FhirResource {
@@ -42,6 +47,14 @@ export class WritePipelineService {
     // 🔴 紅線：統計報表(Measure/MeasureReport)不得含金額(請款/給付屬紅線)。非報表型別 no-op。
     assertReportNoMoney(body);
     this.assertMedicationCodes(body);
+    // 🔴 CR-18：PII 欄位（CR-13 身分證）改「加密保留」而非落地抹——於 deid 前處理：
+    //   F5：拒客端自帶複合/加密形（只信服務自產信封）；啟用加密→密文信封＋盲索引（原值保留、可查）。
+    //   加密後身分證＝密文/盲索引，deid 的自由文字去識別不會誤抹（非 TW-ID 樣式）。
+    //   加密未啟用（dev 無 KEK）→ 不加密、退回既有 deid 去識別（national id 抹 [REDACTED-ID]），不破壞既有行為。
+    this.encryptTransform.assertNoClientEnvelope(body, PII_FIELD_POLICY);
+    if (this.fieldCrypto.enabled) {
+      this.encryptTransform.encryptResourcePii(body, PII_FIELD_POLICY);
+    }
     const deidentified = this.deid.deidentify(body);
     const stamped = this.tenantAuthz.stampWriteTenant(deidentified, ctx.tenant);
     if (hasPatientScope(ctx.scopes)) {
