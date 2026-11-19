@@ -54,6 +54,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
       // 陰性對照：未指派 → 拒
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT, field: 'national-id' }).allowed).toBe(false);
       s.assign(adminCtx(), NURSE);
+      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT, field: 'national-id' }).allowed).toBe(true);
     });
 
@@ -81,6 +82,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('被指派後解密仍走 decision；授權者不丟（陰性對照）', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
+      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
       expect(() => s.requireUnmask(readerCtx(), { patient: PAT, field: 'national-id' })).not.toThrow();
     });
   });
@@ -126,10 +128,28 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
       expect(d.reason).toBe('missing-patient-context');
     });
 
-    it('user-level 被指派者不受單一 patient 限制（可跨住民解密本租戶）', () => {
+    it('F6：user-level 僅能解「有在案服務關係」的住民（收斂、非全租戶）', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
-      expect(s.authorizeUnmask(readerCtx(), { patient: 'pat-ANY' }).allowed).toBe(true);
+      s.linkServiceRelationship(TENANT_A, NURSE, PAT);
+      // 有服務關係 → 准
+      expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(true);
+      // 無服務關係的他住民 → 拒（no-service-relationship）
+      const d = s.authorizeUnmask(readerCtx(), { patient: 'pat-NOREL' });
+      expect(d.allowed).toBe(false);
+      expect(d.reason).toBe('no-service-relationship');
+      // user-level 省略 target patient → 拒（無法查關係）
+      expect(s.authorizeUnmask(readerCtx(), {}).reason).toBe('missing-patient-context');
+    });
+
+    it('F6：服務關係租戶隔離——A 的關係不在 B 生效', () => {
+      const s = new PiiUnmaskService();
+      s.assign(adminCtx(TENANT_A), NURSE);
+      s.assign(adminCtx(TENANT_B, 'admin-B'), NURSE);
+      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // 只在 A 建立關係
+      expect(s.authorizeUnmask(readerCtx(TENANT_A, NURSE), { patient: PAT }).allowed).toBe(true);
+      // B 租戶：有指派但無服務關係 → 拒
+      expect(s.authorizeUnmask(readerCtx(TENANT_B, NURSE), { patient: PAT }).reason).toBe('no-service-relationship');
     });
   });
 
@@ -146,6 +166,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('撤銷後 → 由准轉拒（狀態變更鑑別力）', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
+      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(true);
       s.revoke(adminCtx(), NURSE);
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(false);
@@ -156,6 +177,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('指派與解密各留稽核條目，含 who/tenant/時戳，解密含欄位與住民', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
+      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
       s.authorizeUnmask(readerCtx(), { patient: PAT, field: 'national-id' }); // allow
       s.authorizeUnmask(ctx({ tenant: TENANT_A, subject: 'stranger', scope: 'user/Patient.r' }), { patient: PAT, field: 'national-id' }); // deny
 
@@ -210,6 +232,30 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
       // missing-patient-context（patient-scope 省略 target）→ MISSING_PATIENT_CONTEXT(008)
       expect(() => s.requireUnmask(patientReaderCtx(PAT), { field: 'national-id' }))
         .toThrow(/LTCS-AUTHZ-008-MISSING-PATIENT-CONTEXT/);
+    });
+  });
+
+  describe('R2.1b（Wilson 裁：F3 禁自派＋F6 服務關係）', () => {
+    it('F3：機構管理人不得自派 pii-unmask（SoD；附指派他人→准陰性對照）', () => {
+      const s = new PiiUnmaskService();
+      // 管理人指派自己（target === admin subject）→ 拒（職責分離）
+      expect(() => s.assign(adminCtx(TENANT_A, ADMIN_A), ADMIN_A)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      // 陰性對照：指派他人 → 准
+      expect(() => s.assign(adminCtx(TENANT_A, ADMIN_A), NURSE)).not.toThrow();
+    });
+
+    it('F6：user-level requireUnmask——省略 patient→403(008)、無服務關係→403(010)', () => {
+      const s = new PiiUnmaskService();
+      s.assign(adminCtx(), NURSE);
+      s.linkServiceRelationship(TENANT_A, NURSE, PAT);
+      // 省略 target patient → missing-patient-context → 403
+      expect(() => s.requireUnmask(readerCtx(), { field: 'national-id' }))
+        .toThrow(/LTCS-AUTHZ-008-MISSING-PATIENT-CONTEXT/);
+      // 無服務關係 → 403（no-service-relationship → INSUFFICIENT_SCOPE）
+      expect(() => s.requireUnmask(readerCtx(), { patient: 'pat-NOREL', field: 'national-id' }))
+        .toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      // 陰性對照：有服務關係的本住民 → 不丟
+      expect(() => s.requireUnmask(readerCtx(), { patient: PAT, field: 'national-id' })).not.toThrow();
     });
   });
 });

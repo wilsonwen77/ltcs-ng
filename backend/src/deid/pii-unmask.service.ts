@@ -25,7 +25,8 @@ export type UnmaskDenyReason =
   | 'not-assigned'
   | 'no-principal'
   | 'missing-patient-context'
-  | 'cross-patient';
+  | 'cross-patient'
+  | 'no-service-relationship'; // F6：user-level 與 target 住民無在案服務關係
 
 export interface UnmaskDecision {
   allowed: boolean;
@@ -66,6 +67,11 @@ class InMemoryAuditSink implements PiiAuditSink {
 export class PiiUnmaskService {
   /** tenant → 被指派 pii-unmask 的 principal 集合（資料驅動；機構管理人後台自管）。 */
   private readonly assignments = new Map<string, Set<string>>();
+  /**
+   * 🔴 F6（Wilson 裁）服務關係 seam：tenant → principal → 有在案服務關係的住民集合。
+   * 本輪記憶體；正式由「在案照護/服務指派」資料（EpisodeOfCare/CarePlan 等）填充＝列殘留回 Wilson。
+   */
+  private readonly careRelationships = new Map<string, Map<string, Set<string>>>();
   private readonly sink: PiiAuditSink;
   private readonly memorySink?: InMemoryAuditSink;
 
@@ -90,6 +96,11 @@ export class PiiUnmaskService {
     if (!targetPrincipal) {
       throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, '指派對象 principal 不得為空');
     }
+    // 🔴 F3（Wilson 裁，SoD 職責分離）：機構管理人不得自派 pii-unmask 給自己——
+    //   指派權與解密權分離，防單人自授看全機構身分證。
+    if (adminCtx.subject && targetPrincipal === adminCtx.subject) {
+      throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, '機構管理人不得自派 pii-unmask（職責分離 SoD）');
+    }
     const set = this.assignments.get(tenant) ?? new Set<string>();
     set.add(targetPrincipal);
     this.assignments.set(tenant, set);
@@ -108,6 +119,30 @@ export class PiiUnmaskService {
   isAssigned(tenant: string, principal: string): boolean {
     if (!tenant || !principal) return false;
     return this.assignments.get(tenant)?.has(principal) ?? false;
+  }
+
+  /**
+   * 🔴 F6 服務關係 seam（本輪記憶體；正式由在案照護/服務指派資料填充＝列殘留）：
+   * 登錄 principal 與住民「在案服務關係」。租戶隔離（以 tenant 為外層鍵）。
+   */
+  linkServiceRelationship(tenant: string, principal: string, patient: string): void {
+    if (!tenant || !principal || !patient) return;
+    const byPrincipal = this.careRelationships.get(tenant) ?? new Map<string, Set<string>>();
+    const patients = byPrincipal.get(principal) ?? new Set<string>();
+    patients.add(patient);
+    byPrincipal.set(principal, patients);
+    this.careRelationships.set(tenant, byPrincipal);
+  }
+
+  /** 解除某 principal 與某住民的服務關係。 */
+  unlinkServiceRelationship(tenant: string, principal: string, patient: string): void {
+    this.careRelationships.get(tenant)?.get(principal)?.delete(patient);
+  }
+
+  /** 查 principal 與住民是否有在案服務關係（fail-closed：缺值一律 false；租戶隔離）。 */
+  hasServiceRelationship(tenant: string, principal: string, patient: string): boolean {
+    if (!tenant || !principal || !patient) return false;
+    return this.careRelationships.get(tenant)?.get(principal)?.has(patient) ?? false;
   }
 
   /**
@@ -152,13 +187,20 @@ export class PiiUnmaskService {
     const who = ctx?.subject ?? '';
     if (!who) return { allowed: false, reason: 'no-principal' }; // fail-closed：無可辨識請求者
     if (!this.isAssigned(ctx.tenant, who)) return { allowed: false, reason: 'not-assigned' };
-    // patient-scope：patient-level token 僅能解密「本 launch patient」的 PII。
-    // 🔴 F1 修（對抗審 Critical）：移除原 `patient !== undefined` 放行護欄——patient-scope 下必須「證明」是本住民；
-    //   缺 launch patient（ctx.patient）或呼叫端未綁資源住民（target undefined）皆無法證明→拒，不符→跨住民拒。
     if (hasPatientScope(ctx.scopes)) {
+      // patient-scope：patient-level token 僅能解密「本 launch patient」的 PII。
+      // 🔴 F1 修（對抗審 Critical）：移除原 `patient !== undefined` 放行護欄——patient-scope 下必須「證明」是本住民；
+      //   缺 launch patient（ctx.patient）或呼叫端未綁資源住民（target undefined）皆無法證明→拒，不符→跨住民拒。
       if (!ctx.patient) return { allowed: false, reason: 'missing-patient-context' };
       if (patient === undefined) return { allowed: false, reason: 'missing-patient-context' };
       if (patient !== ctx.patient) return { allowed: false, reason: 'cross-patient' };
+    } else {
+      // 🔴 F6 修（Wilson 裁）：user-level（非患者層）收斂到「服務關係」——不得解全租戶住民。
+      //   必帶 target 住民（否則無法查關係→拒）；且須與該住民有在案服務關係，否則拒。
+      if (patient === undefined) return { allowed: false, reason: 'missing-patient-context' };
+      if (!this.hasServiceRelationship(ctx.tenant, who, patient)) {
+        return { allowed: false, reason: 'no-service-relationship' };
+      }
     }
     return { allowed: true };
   }
