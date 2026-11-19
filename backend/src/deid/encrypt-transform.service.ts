@@ -10,6 +10,10 @@ import { FieldCryptoService, FieldEnvelope } from './field-crypto.service';
  *   - 讀路徑解密閘＋匯出遮罩＝控制 session 於 fhir controller enforce/$export 接線；
  *     本服務只提供「純 transform（可純單元驗）」，不自接 fhir 讀路徑。
  *
+ * ⚠️ 就地 mutate 警告（對抗審 F2）：encryptResourcePii／decryptResourcePii／maskResourcePii
+ *    **三方法皆就地改寫傳入物件**。呼叫端（讀路徑/匯出）**必須先 deep clone 再傳入**，
+ *    絕不可在「持久化實體／快取物件」上直接呼叫——否則會把密文回寫成明文、或毀損快取。
+ *
  * ───────────────────────────────────────────────────────────────────────────
  * 🔑 FHIR 儲存表示法規格（控制 session 讀路徑接線據此；本輪正式定稿）：
  *   一個「承載 PII 的 extension」原為  { url: <X>, valueString: <明文> }。
@@ -28,7 +32,8 @@ import { FieldCryptoService, FieldEnvelope } from './field-crypto.service';
  *   - 偵測「已加密」＝該 extension 無 valueString、且子 extension 含 url 'ciphertext' 與 'alg'。
  *   - 盲索引查詢：讀路徑以子 extension 'blindIndex'.valueString 做等值比對（身分證可查、原值仍加密）。
  *   - 解密（授權）→ 還原 { url:<X>, valueString:<明文> }，移除子 extension。
- *   - 遮罩（未授權/匯出）→ { url:<X>, valueString:<maskTag> }，移除子 extension（匯出不暴露明文、免解密）。
+ *   - 遮罩（未授權/匯出）→ { url:<X>, valueString:<maskTag> }，移除子 extension。
+ *     🔴 F1：遮罩「命中即遮、不以已加密為前提」——policy 命中欄位無論加密或明文一律遮（最後防線）。
  * ───────────────────────────────────────────────────────────────────────────
  *
  * 🔴 紅線：本服務不含金鑰管理（委 FieldCryptoService，正式 KMS 留 seam）；不碰讀路徑/匯出接線。
@@ -43,6 +48,8 @@ const SUB_ALG = 'alg';
 const SUB_BLIND_INDEX = 'blindIndex';
 
 const DEFAULT_MASK_TAG = '[REDACTED]';
+/** 遞迴深度上限（FHIR 資源遠不及此；防惡意深巢狀爆堆疊）。 */
+const MAX_WALK_DEPTH = 64;
 
 export interface PiiFieldPolicyEntry {
   /** 承載 PII 的 extension url（其 valueString 為明文）。 */
@@ -57,15 +64,28 @@ export interface PiiFieldPolicyEntry {
 
 export type PiiFieldPolicy = PiiFieldPolicyEntry[];
 
+/** 授權回呼參數（對抗審 F3：攜帶「該欄位所屬資源」供逐住民綁定）。 */
+export interface FieldAuthorizeArgs {
+  field: string;
+  /** 該 PII extension 最近所屬的 FHIR resource（有 resourceType 的上層物件）；供讀路徑取住民。 */
+  ownerResource: unknown;
+}
+
 /**
  * 讀路徑每欄位授權回呼：回 true 才解密、否則遮罩。
- * 🔑 F4 接線契約（控制 session 讀路徑遵守）：authorize 必綁 `authorizeUnmask(ctx, { patient: <資源所屬住民>, field })`
- *   ——① 必帶「資源實際所屬住民」（不得省略）② 回傳即驅動「解密 or 遮罩」（遮罩為預設、解密為例外）
- *   ③ authorizeUnmask 內含稽核，故每欄位解密判定都留痕；禁止旁路 isAssigned 自理布林。
+ * 🔑 F3/F4 接線契約（控制 session 讀路徑遵守）：
+ *   - authorize 必綁 `authorizeUnmask(ctx, { patient: <ownerResource 的住民>, field })`——逐資源帶住民。
+ *   - 回傳即驅動「解密 or 遮罩」（遮罩為預設、解密為例外）；authorizeUnmask 內含稽核，禁旁路 isAssigned。
+ *   - 🔴 F4：本服務對 authorize「兜底總函式」——回呼擲例外一律視為「不授權→遮罩」，呼叫端亦應保證不拋。
  */
-export type FieldAuthorizer = (field: string) => boolean;
+export type FieldAuthorizer = (args: FieldAuthorizeArgs) => boolean;
 
 type Ext = Record<string, unknown>;
+interface Match {
+  ext: Ext;
+  /** 該 ext 最近所屬 resource（供授權帶住民）。 */
+  owner: unknown;
+}
 
 @Injectable()
 export class EncryptTransformService {
@@ -74,7 +94,7 @@ export class EncryptTransformService {
   /** ingest：就地把 policy 命中的 extension.valueString 換成密文複合 extension（+盲索引）。冪等。 */
   encryptResourcePii(resource: unknown, policy: PiiFieldPolicy): void {
     const byUrl = this.indexPolicy(policy);
-    for (const ext of this.collectExtensions(resource, byUrl)) {
+    for (const { ext } of this.collectMatches(resource, byUrl)) {
       const entry = byUrl.get(ext.url as string);
       if (!entry) continue;
       if (this.isEncrypted(ext)) continue; // 冪等：已加密略過
@@ -83,28 +103,37 @@ export class EncryptTransformService {
     }
   }
 
-  /** read：就地解密——每欄位問 authorize；授權→還原 valueString、未授權→遮罩。遮罩為預設。 */
+  /**
+   * read：就地解密——每欄位帶 ownerResource 問 authorize；授權→還原 valueString、未授權→遮罩。
+   * 🔴 F4：先「全部判定（含解密到暫存）」、再「一次性套用」——杜絕迴圈中途拋例外留下半解密物件；
+   *   authorize 以兜底總函式包裹（擲例外→不授權→遮罩）。整合破壞（竄改 ciphertext/iv/authTag）→
+   *   解密於「判定階段」拋出（此時尚未套用任何欄位）→ 資源原封不動（fail-closed、無半解密、無明文外洩）。
+   */
   decryptResourcePii(resource: unknown, policy: PiiFieldPolicy, authorize: FieldAuthorizer): void {
     const byUrl = this.indexPolicy(policy);
-    for (const ext of this.collectExtensions(resource, byUrl)) {
-      const entry = byUrl.get(ext.url as string);
-      if (!entry || !this.isEncrypted(ext)) continue;
-      if (authorize(entry.field)) {
-        const plain = this.crypto.decrypt(this.decodeEnvelope(ext));
-        this.setPlain(ext, plain);
-      } else {
-        this.setMask(ext, entry);
-      }
+    const matches = this.collectMatches(resource, byUrl).filter((m) => this.isEncrypted(m.ext));
+    const plan: Array<{ ext: Ext; valueString: string }> = [];
+    for (const { ext, owner } of matches) {
+      const entry = byUrl.get(ext.url as string)!;
+      const allowed = this.safeAuthorize(authorize, { field: entry.field, ownerResource: owner });
+      const value = allowed
+        ? this.crypto.decrypt(this.decodeEnvelope(ext)) // 竄改→此處拋（套用前，無半解密）
+        : (entry.maskTag ?? DEFAULT_MASK_TAG);
+      plan.push({ ext, valueString: value });
     }
+    for (const p of plan) this.setValue(p.ext, p.valueString);
   }
 
-  /** export/log：就地遮罩（不解密、直接以 maskTag 取代密文）——匯出不暴露明文。 */
+  /**
+   * export/log：就地遮罩。🔴 F1：policy 命中欄位「無論加密或明文一律遮」（不解密、不以已加密為前提）——
+   * 匯出不暴露明文、且涵蓋「加密旗標關/漏加密/既有未加密」殘留明文。
+   */
   maskResourcePii(resource: unknown, policy: PiiFieldPolicy): void {
     const byUrl = this.indexPolicy(policy);
-    for (const ext of this.collectExtensions(resource, byUrl)) {
+    for (const { ext } of this.collectMatches(resource, byUrl)) {
       const entry = byUrl.get(ext.url as string);
-      if (!entry || !this.isEncrypted(ext)) continue;
-      this.setMask(ext, entry);
+      if (!entry) continue;
+      this.setValue(ext, entry.maskTag ?? DEFAULT_MASK_TAG);
     }
   }
 
@@ -121,6 +150,15 @@ export class EncryptTransformService {
   blindIndexOf(ext: Ext): string | undefined {
     const v = this.subValue(ext, SUB_BLIND_INDEX);
     return typeof v === 'string' ? v : undefined;
+  }
+
+  /** 🔴 F4：兜底總函式——authorize 擲例外一律當「不授權」（不確定→遮罩）。 */
+  private safeAuthorize(authorize: FieldAuthorizer, args: FieldAuthorizeArgs): boolean {
+    try {
+      return authorize(args) === true;
+    } catch {
+      return false;
+    }
   }
 
   private encode(ext: Ext, entry: PiiFieldPolicyEntry): void {
@@ -148,14 +186,10 @@ export class EncryptTransformService {
     };
   }
 
-  private setPlain(ext: Ext, plain: string): void {
+  /** 就地把 ext 設為單一明文/遮罩值（移除任何子 extension 信封）。 */
+  private setValue(ext: Ext, valueString: string): void {
     delete ext.extension;
-    ext.valueString = plain;
-  }
-
-  private setMask(ext: Ext, entry: PiiFieldPolicyEntry): void {
-    delete ext.extension;
-    ext.valueString = entry.maskTag ?? DEFAULT_MASK_TAG;
+    ext.valueString = valueString;
   }
 
   private subValue(ext: Ext, subUrl: string): unknown {
@@ -171,22 +205,32 @@ export class EncryptTransformService {
     return m;
   }
 
-  /** 遞迴蒐集 resource 內所有 url 命中 policy 的 extension 物件（就地參照，供後續原地改寫）。 */
-  private collectExtensions(resource: unknown, byUrl: Map<string, PiiFieldPolicyEntry>): Ext[] {
-    const out: Ext[] = [];
-    const walk = (node: unknown): void => {
-      if (!node || typeof node !== 'object') return;
+  /**
+   * 遞迴蒐集 resource 內所有 url 命中 policy 的 extension（就地參照＋最近所屬 resource）。
+   * 🔴 F6：命中節點 push 後不再遞迴進其子樹（return）；WeakSet 防環、深度上限防爆堆疊。
+   */
+  private collectMatches(resource: unknown, byUrl: Map<string, PiiFieldPolicyEntry>): Match[] {
+    const out: Match[] = [];
+    const visited = new WeakSet<object>();
+    const walk = (node: unknown, owner: unknown, depth: number): void => {
+      if (!node || typeof node !== 'object' || depth > MAX_WALK_DEPTH) return;
+      if (visited.has(node as object)) return;
+      visited.add(node as object);
       if (Array.isArray(node)) {
-        node.forEach(walk);
+        node.forEach((n) => walk(n, owner, depth + 1));
         return;
       }
       const obj = node as Ext;
-      if (typeof obj.url === 'string' && byUrl.has(obj.url)) out.push(obj);
+      const curOwner = typeof obj.resourceType === 'string' ? obj : owner;
+      if (typeof obj.url === 'string' && byUrl.has(obj.url)) {
+        out.push({ ext: obj, owner: curOwner });
+        return; // 命中後不遞迴進子樹（含密文子 ext）
+      }
       for (const v of Object.values(obj)) {
-        if (v && typeof v === 'object') walk(v);
+        if (v && typeof v === 'object') walk(v, curOwner, depth + 1);
       }
     };
-    walk(resource);
+    walk(resource, undefined, 0);
     return out;
   }
 }

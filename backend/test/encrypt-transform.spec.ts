@@ -103,16 +103,19 @@ describe('EncryptTransformService — CR-18 PII 加密/解密/遮罩 transform',
       expect(JSON.stringify(denied)).not.toContain(FAKE_ID);
     });
 
-    it('授權回呼帶正確 field 標籤（供讀路徑綁 patient+field 問授權）', () => {
+    it('授權回呼帶 field 標籤＋ownerResource（供讀路徑逐資源綁 patient+field 問授權）', () => {
       const s = svc();
       const r = relatedPerson();
       s.encryptResourcePii(r, POLICY);
-      const seen: string[] = [];
-      s.decryptResourcePii(r, POLICY, (field) => {
-        seen.push(field);
+      const seenFields: string[] = [];
+      let seenOwnerType: unknown;
+      s.decryptResourcePii(r, POLICY, (args) => {
+        seenFields.push(args.field);
+        seenOwnerType = (args.ownerResource as Record<string, unknown>)?.resourceType;
         return true;
       });
-      expect(seen).toEqual(['national-id']);
+      expect(seenFields).toEqual(['national-id']);
+      expect(seenOwnerType).toBe('RelatedPerson'); // F3：攜帶所屬資源供逐住民綁定
     });
 
     it('mutation：竄改 ciphertext 子值 → 授權解密拋（GCM 驗證失敗）', () => {
@@ -166,6 +169,70 @@ describe('EncryptTransformService — CR-18 PII 加密/解密/遮罩 transform',
       const rp = (bundle.entry[0].resource as Record<string, unknown>);
       expect(s.isEncrypted(nidExt(rp))).toBe(true);
       expect(JSON.stringify(bundle)).not.toContain(FAKE_ID);
+    });
+  });
+
+  describe('退修（對抗審 F1/F3/F4/F6）', () => {
+    it('F1：policy 欄位為「明文未加密」→ maskResourcePii 仍遮成 maskTag（命中即遮；陰性對照）', () => {
+      const s = svc();
+      const r = relatedPerson(); // 明文 valueString、未加密
+      expect(JSON.stringify(r)).toContain(FAKE_ID); // 遮前有明文
+      s.maskResourcePii(r, POLICY);
+      expect(nidExt(r).valueString).toBe('[REDACTED-ID]');
+      expect(JSON.stringify(r)).not.toContain(FAKE_ID); // 遮後無明文
+    });
+
+    it('F4：authorize 擲例外 → 遮罩、不留明文（兜底總函式）', () => {
+      const s = svc();
+      const r = relatedPerson();
+      s.encryptResourcePii(r, POLICY);
+      s.decryptResourcePii(r, POLICY, () => {
+        throw new Error('boom');
+      });
+      expect(nidExt(r).valueString).toBe('[REDACTED-ID]');
+      expect(JSON.stringify(r)).not.toContain(FAKE_ID);
+    });
+
+    it('F3：Bundle 多住民——authorize 依 ownerResource 區分 → 只解本住民、他住民遮罩', () => {
+      const s = svc();
+      const mk = (id: string, patientRef: string): Record<string, unknown> => ({
+        resourceType: 'RelatedPerson',
+        patient: { reference: patientRef },
+        extension: [{ url: NID_EXT, valueString: id }],
+      });
+      const bundle = {
+        resourceType: 'Bundle',
+        type: 'collection',
+        entry: [
+          { resource: mk('A111111111', 'Patient/pat-A1') },
+          { resource: mk('B222222222', 'Patient/pat-OTHER') },
+        ],
+      };
+      s.encryptResourcePii(bundle, POLICY);
+      // 只授權 pat-A1（逐資源依 ownerResource 的 patient 判定）。
+      s.decryptResourcePii(bundle, POLICY, (args) => {
+        const owner = args.ownerResource as Record<string, unknown>;
+        return (owner?.patient as Record<string, unknown>)?.reference === 'Patient/pat-A1';
+      });
+      const rpA = bundle.entry[0].resource as Record<string, unknown>;
+      const rpB = bundle.entry[1].resource as Record<string, unknown>;
+      expect(nidExt(rpA).valueString).toBe('A111111111'); // 本住民解密
+      expect(nidExt(rpB).valueString).toBe('[REDACTED-ID]'); // 他住民遮罩
+      expect(JSON.stringify(rpB)).not.toContain('B222222222');
+    });
+
+    it('mutation：竄改 iv 或 authTag → 授權解密拋（非只 ciphertext）；拋後資源原封（無半解密）', () => {
+      for (const sub of ['iv', 'authTag']) {
+        const s = svc();
+        const r = relatedPerson();
+        s.encryptResourcePii(r, POLICY);
+        const target = (nidExt(r).extension as Array<Record<string, unknown>>).find((e) => e.url === sub)!;
+        const buf = Buffer.from(target.valueString as string, 'base64');
+        buf[0] = buf[0] ^ 0xff;
+        target.valueString = buf.toString('base64');
+        expect(() => s.decryptResourcePii(r, POLICY, () => true)).toThrow();
+        expect(s.isEncrypted(nidExt(r))).toBe(true); // 拋在套用前 → 仍加密、無半解密
+      }
     });
   });
 });
