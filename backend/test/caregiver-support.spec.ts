@@ -63,7 +63,10 @@ describe('Caregiver support record skeleton', () => {
 
   // ── 跨租戶 leaky 攻防：下游 compartment 外洩含 B 租戶紀錄 → 伺服器端逐物件授權 403 ──
   it('列表租戶隔離：leaky 下游含 B 租戶照顧者紀錄 → 403 CROSS-TENANT', async () => {
-    const leaky = new FakeFhirStore(true, [...SEED, careObs('cs-b1', 'pat-B1', TENANT_B)]);
+    // 威脅模型修正：leaky 下游把「本病人查詢(pat-A1)」卻混入他租戶(B)同 subject 的紀錄；
+    // subject 須＝查詢的 pat-A1 才會通過 subject 過濾、抵達伺服器端逐物件授權(enforce)被擋 403。
+    // （原種 pat-B1 會先被 subject 過濾剔除、根本測不到 guard＝假測，baseline 診斷 A 類。）
+    const leaky = new FakeFhirStore(true, [...SEED, careObs('cs-b1', 'pat-A1', TENANT_B)]);
     const ref = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(FHIR_CLIENT).useValue(leaky).compile();
     const localApp = ref.createNestApplication(); await localApp.init();
     try {

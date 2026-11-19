@@ -185,7 +185,9 @@ describe('Activity record skeleton', () => {
 
   // ── 跨租戶 leaky 攻防：下游 compartment 外洩含 B 租戶紀錄 → 伺服器端逐物件授權 403 ──
   it('list 租戶隔離：leaky 下游含 B 租戶活動 → 403 CROSS-TENANT', async () => {
-    const localApp = await boot(new FakeFhirStore(true, [...SEED, activityObs('act-b1', 'pat-B1', TENANT_B)]));
+    // 威脅模型修正：leaky 下游把「本病人查詢(pat-A1)」卻混入他租戶(B)同 subject 的紀錄；
+    // subject 須＝pat-A1 才會通過 subject 過濾、抵達 enforce 被擋 403（原種 pat-B1 會先被 subject 剔除＝假測）。
+    const localApp = await boot(new FakeFhirStore(true, [...SEED, activityObs('act-b1', 'pat-A1', TENANT_B)]));
     try {
       const r = await request(localApp.getHttpServer()).get('/activities/active?patientId=pat-A1').set({ Authorization: auth });
       expect(r.status).toBe(403); expect(JSON.stringify(r.body)).toContain('CROSS-TENANT');

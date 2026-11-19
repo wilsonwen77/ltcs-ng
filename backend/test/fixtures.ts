@@ -370,8 +370,10 @@ export class FakeFhirStore implements IFhirClient {
     if (patientRef || subjectRef) {
       const expected = patientRef ?? subjectRef;
       out = out.filter((r) => {
-        const ref = (r as { subject?: { reference?: unknown }; patient?: { reference?: unknown } }).subject?.reference
-          ?? (r as { patient?: { reference?: unknown } }).patient?.reference;
+        // 真 HAPI 的 patient/subject 搜尋參數對 Task 對應 Task.for；替身一併比對 for.reference，
+        // 否則以 Task 為載體的模組（申訴 complaint、交班 handover）清單會查無（baseline 診斷 B 類）。
+        const rr = r as { subject?: { reference?: unknown }; patient?: { reference?: unknown }; for?: { reference?: unknown } };
+        const ref = rr.subject?.reference ?? rr.patient?.reference ?? rr.for?.reference;
         return ref === expected;
       });
     }
