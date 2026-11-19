@@ -171,4 +171,45 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
       expect(deny).toMatchObject({ who: 'stranger', patient: PAT, field: 'national-id', reason: 'not-assigned' });
     });
   });
+
+  describe('退修（對抗審 F1/F2/F7）', () => {
+    it('F1：patient-scope 省略 target patient → 拒 missing-patient-context（修 fail-open；附陰性對照）', () => {
+      const s = new PiiUnmaskService();
+      s.assign(adminCtx(), NURSE);
+      // 省略 target patient：以前 fail-open 誤准，修後應拒。
+      const d = s.authorizeUnmask(patientReaderCtx(PAT), { field: 'national-id' });
+      expect(d.allowed).toBe(false);
+      expect(d.reason).toBe('missing-patient-context');
+      // 陰性對照：帶對的住民 → 准（鑑別力）。
+      expect(s.authorizeUnmask(patientReaderCtx(PAT), { patient: PAT, field: 'national-id' }).allowed).toBe(true);
+    });
+
+    it('F2：patient 層/萬用 token 不得冒充機構管理人（scope 升級旁路被擋；附陰性對照）', () => {
+      const s = new PiiUnmaskService();
+      const patientAdmin = ctx({ tenant: TENANT_A, subject: 'x', scope: `patient/${PII_ADMIN_SCOPE_RESOURCE}.c` });
+      const userWildcard = ctx({ tenant: TENANT_A, subject: 'x', scope: 'user/*.c' });
+      const systemWildcard = ctx({ tenant: TENANT_A, subject: 'x', scope: 'system/*.c' });
+      expect(() => s.assign(patientAdmin, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      expect(() => s.assign(userWildcard, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      expect(() => s.assign(systemWildcard, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      // 陰性對照：user 層明確能力位（既有 adminCtx）＋system 層明確能力位 → 准。
+      expect(() => s.assign(adminCtx(), NURSE)).not.toThrow();
+      const systemAdmin = ctx({ tenant: TENANT_A, subject: 'x', scope: `system/${PII_ADMIN_SCOPE_RESOURCE}.c` });
+      expect(() => s.assign(systemAdmin, NURSE)).not.toThrow();
+    });
+
+    it('F7：requireUnmask 依 reason 回專屬穩定碼', () => {
+      const s = new PiiUnmaskService();
+      s.assign(adminCtx(), NURSE);
+      // not-assigned → INSUFFICIENT_SCOPE(010)
+      expect(() => s.requireUnmask(ctx({ tenant: TENANT_A, subject: 'stranger', scope: 'user/Patient.r' }), { patient: PAT }))
+        .toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      // cross-patient → CROSS_PATIENT(014)
+      expect(() => s.requireUnmask(patientReaderCtx(PAT), { patient: 'pat-OTHER' }))
+        .toThrow(/LTCS-AUTHZ-014-CROSS-PATIENT/);
+      // missing-patient-context（patient-scope 省略 target）→ MISSING_PATIENT_CONTEXT(008)
+      expect(() => s.requireUnmask(patientReaderCtx(PAT), { field: 'national-id' }))
+        .toThrow(/LTCS-AUTHZ-008-MISSING-PATIENT-CONTEXT/);
+    });
+  });
 });

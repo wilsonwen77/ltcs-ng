@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SmartContext } from '../auth/smart-context';
-import { scopesAllow, hasPatientScope } from '../auth/scope';
+import { hasPatientScope } from '../auth/scope';
 import { AuthzCode, AuthzForbiddenException } from '../common/authz-error';
 
 /**
@@ -123,11 +123,23 @@ export class PiiUnmaskService {
     return decision;
   }
 
-  /** 顯式要求解密但未授權 → 403（供「故意違規被擋」實證；穩定碼 INSUFFICIENT_SCOPE）。 */
+  /** 顯式要求解密但未授權 → 403（供「故意違規被擋」實證；穩定碼依 reason 對應）。 */
   requireUnmask(ctx: SmartContext, opts: { patient?: string; field?: string } = {}): void {
     const decision = this.authorizeUnmask(ctx, opts);
     if (!decision.allowed) {
-      throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, `pii-unmask 未授權(${decision.reason})`);
+      throw new AuthzForbiddenException(this.reasonToCode(decision.reason), `pii-unmask 未授權(${decision.reason})`);
+    }
+  }
+
+  /** 🔴 F7 修：deny reason → 專屬穩定碼（利 QF-08 稽核/前端分流；複用既有 enum，不加域外碼）。 */
+  private reasonToCode(reason?: UnmaskDenyReason): AuthzCode {
+    switch (reason) {
+      case 'cross-patient':
+        return AuthzCode.CROSS_PATIENT;
+      case 'missing-patient-context':
+        return AuthzCode.MISSING_PATIENT_CONTEXT;
+      default: // not-assigned / no-principal
+        return AuthzCode.INSUFFICIENT_SCOPE;
     }
   }
 
@@ -141,17 +153,32 @@ export class PiiUnmaskService {
     if (!who) return { allowed: false, reason: 'no-principal' }; // fail-closed：無可辨識請求者
     if (!this.isAssigned(ctx.tenant, who)) return { allowed: false, reason: 'not-assigned' };
     // patient-scope：patient-level token 僅能解密「本 launch patient」的 PII。
+    // 🔴 F1 修（對抗審 Critical）：移除原 `patient !== undefined` 放行護欄——patient-scope 下必須「證明」是本住民；
+    //   缺 launch patient（ctx.patient）或呼叫端未綁資源住民（target undefined）皆無法證明→拒，不符→跨住民拒。
     if (hasPatientScope(ctx.scopes)) {
       if (!ctx.patient) return { allowed: false, reason: 'missing-patient-context' };
-      if (patient !== undefined && patient !== ctx.patient) return { allowed: false, reason: 'cross-patient' };
+      if (patient === undefined) return { allowed: false, reason: 'missing-patient-context' };
+      if (patient !== ctx.patient) return { allowed: false, reason: 'cross-patient' };
     }
     return { allowed: true };
   }
 
-  /** 機構管理人以 scope 標示（機構 IdP 後台發，資料驅動）；缺 → 403 INSUFFICIENT_SCOPE。 */
+  /**
+   * 機構管理人以 scope 標示（機構 IdP 後台發，資料驅動）；缺 → 403 INSUFFICIENT_SCOPE。
+   * 🔴 F2 修（對抗審 Major）：機構管理人能力位不得被 scope 升級旁路——不用 scopesAllow（其不看 level 且吃 '*'）；
+   *   只認 user/system 層、「明確」命名 PiiUnmaskAssignment 的 .c（禁 '*' 萬用、禁 patient 層冒充管理人）。
+   */
   private requireAdmin(ctx: SmartContext): void {
-    if (!ctx || !scopesAllow(ctx.scopes, PII_ADMIN_SCOPE_RESOURCE, 'c')) {
-      throw new AuthzForbiddenException(AuthzCode.INSUFFICIENT_SCOPE, '需機構管理人權限方可指派/撤銷 pii-unmask');
+    const isAdmin = !!ctx && ctx.scopes.some(
+      (s) => (s.level === 'user' || s.level === 'system')
+        && s.resourceType === PII_ADMIN_SCOPE_RESOURCE
+        && s.ops.has('c'),
+    );
+    if (!isAdmin) {
+      throw new AuthzForbiddenException(
+        AuthzCode.INSUFFICIENT_SCOPE,
+        '需機構管理人權限方可指派/撤銷 pii-unmask（限 user/system 層明確能力位，禁萬用/病人層升級）',
+      );
     }
   }
 
