@@ -54,7 +54,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
       // 陰性對照：未指派 → 拒
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT, field: 'national-id' }).allowed).toBe(false);
       s.assign(adminCtx(), NURSE);
-      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT); // F6：user-level 需在案服務關係（Major-2：link 經管理員守門）
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT, field: 'national-id' }).allowed).toBe(true);
     });
 
@@ -82,7 +82,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('被指派後解密仍走 decision；授權者不丟（陰性對照）', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
-      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT); // F6：user-level 需在案服務關係（Major-2：link 經管理員守門）
       expect(() => s.requireUnmask(readerCtx(), { patient: PAT, field: 'national-id' })).not.toThrow();
     });
   });
@@ -131,7 +131,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('F6：user-level 僅能解「有在案服務關係」的住民（收斂、非全租戶）', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
-      s.linkServiceRelationship(TENANT_A, NURSE, PAT);
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT);
       // 有服務關係 → 准
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(true);
       // 無服務關係的他住民 → 拒（no-service-relationship）
@@ -146,7 +146,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(TENANT_A), NURSE);
       s.assign(adminCtx(TENANT_B, 'admin-B'), NURSE);
-      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // 只在 A 建立關係
+      s.linkServiceRelationship(adminCtx(TENANT_A), NURSE, PAT); // 只在 A 建立關係
       expect(s.authorizeUnmask(readerCtx(TENANT_A, NURSE), { patient: PAT }).allowed).toBe(true);
       // B 租戶：有指派但無服務關係 → 拒
       expect(s.authorizeUnmask(readerCtx(TENANT_B, NURSE), { patient: PAT }).reason).toBe('no-service-relationship');
@@ -166,7 +166,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('撤銷後 → 由准轉拒（狀態變更鑑別力）', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
-      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT); // F6：user-level 需在案服務關係（Major-2：link 經管理員守門）
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(true);
       s.revoke(adminCtx(), NURSE);
       expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(false);
@@ -177,7 +177,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('指派與解密各留稽核條目，含 who/tenant/時戳，解密含欄位與住民', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
-      s.linkServiceRelationship(TENANT_A, NURSE, PAT); // F6：user-level 需在案服務關係
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT); // F6：user-level 需在案服務關係（Major-2：link 經管理員守門）
       s.authorizeUnmask(readerCtx(), { patient: PAT, field: 'national-id' }); // allow
       s.authorizeUnmask(ctx({ tenant: TENANT_A, subject: 'stranger', scope: 'user/Patient.r' }), { patient: PAT, field: 'national-id' }); // deny
 
@@ -214,10 +214,11 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
       expect(() => s.assign(patientAdmin, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
       expect(() => s.assign(userWildcard, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
       expect(() => s.assign(systemWildcard, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
-      // 陰性對照：user 層明確能力位（既有 adminCtx）＋system 層明確能力位 → 准。
-      expect(() => s.assign(adminCtx(), NURSE)).not.toThrow();
+      // 🔴 Major-1：system 層「明確」能力位亦擋（紅線預設：system/client-credentials 不得自助指派）。
       const systemAdmin = ctx({ tenant: TENANT_A, subject: 'x', scope: `system/${PII_ADMIN_SCOPE_RESOURCE}.c` });
-      expect(() => s.assign(systemAdmin, NURSE)).not.toThrow();
+      expect(() => s.assign(systemAdmin, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      // 陰性對照：user 層明確能力位（既有 adminCtx，subject 非空）→ 准。
+      expect(() => s.assign(adminCtx(), NURSE)).not.toThrow();
     });
 
     it('F7：requireUnmask 依 reason 回專屬穩定碼', () => {
@@ -247,7 +248,7 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
     it('F6：user-level requireUnmask——省略 patient→403(008)、無服務關係→403(010)', () => {
       const s = new PiiUnmaskService();
       s.assign(adminCtx(), NURSE);
-      s.linkServiceRelationship(TENANT_A, NURSE, PAT);
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT);
       // 省略 target patient → missing-patient-context → 403
       expect(() => s.requireUnmask(readerCtx(), { field: 'national-id' }))
         .toThrow(/LTCS-AUTHZ-008-MISSING-PATIENT-CONTEXT/);
@@ -256,6 +257,46 @@ describe('PiiUnmaskService — CR-18 解密授權模型', () => {
         .toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
       // 陰性對照：有服務關係的本住民 → 不丟
       expect(() => s.requireUnmask(readerCtx(), { patient: PAT, field: 'national-id' })).not.toThrow();
+    });
+  });
+
+  describe('R2.1b 退修（對抗審 Major-1/2/3）', () => {
+    it('Major-1：無 subject（system/無 sub token）→ 不得指派（可歸屬＋F3 不被空值短路）；留 assign-deny 痕', () => {
+      const s = new PiiUnmaskService();
+      const noSubAdmin = ctx({ tenant: TENANT_A, subject: undefined, scope: `user/${PII_ADMIN_SCOPE_RESOURCE}.c` });
+      expect(() => s.assign(noSubAdmin, NURSE)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      expect(s.auditEntries().some((e) => e.event === 'assign-deny' && e.reason === 'no-subject')).toBe(true);
+    });
+
+    it('Major-2：非管理人 link→擋、跨租戶 link→擋、正當 link 留痕', () => {
+      const s = new PiiUnmaskService();
+      // 非管理人 link → 擋 + 留痕
+      expect(() => s.linkServiceRelationship(readerCtx(), NURSE, PAT)).toThrow(/LTCS-AUTHZ-010-INSUFFICIENT-SCOPE/);
+      expect(s.auditEntries().some((e) => e.event === 'link-deny' && e.reason === 'not-admin')).toBe(true);
+      // 跨租戶 link → 擋 + 留痕
+      expect(() => s.linkServiceRelationship(adminCtx(TENANT_A), NURSE, PAT, TENANT_B)).toThrow(/LTCS-AUTHZ-011-CROSS-TENANT/);
+      expect(s.auditEntries().some((e) => e.event === 'link-deny' && e.reason === 'cross-tenant')).toBe(true);
+      // 正當 link → 成功 + 留痕
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT);
+      expect(s.auditEntries().some((e) => e.event === 'link' && e.target === NURSE && e.patient === PAT)).toBe(true);
+    });
+
+    it('Major-2：unlink（管理員守門）後 user-level 由准轉拒＋unlink 留痕', () => {
+      const s = new PiiUnmaskService();
+      s.assign(adminCtx(), NURSE);
+      s.linkServiceRelationship(adminCtx(), NURSE, PAT);
+      expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(true);
+      s.unlinkServiceRelationship(adminCtx(), NURSE, PAT);
+      expect(s.authorizeUnmask(readerCtx(), { patient: PAT }).allowed).toBe(false);
+      expect(s.auditEntries().some((e) => e.event === 'unlink' && e.target === NURSE && e.patient === PAT)).toBe(true);
+    });
+
+    it('Major-3：被擋的提權企圖留痕——自派→assign-deny(self-sod)、非管理人→assign-deny(not-admin)', () => {
+      const s = new PiiUnmaskService();
+      expect(() => s.assign(adminCtx(TENANT_A, ADMIN_A), ADMIN_A)).toThrow();
+      expect(s.auditEntries().some((e) => e.event === 'assign-deny' && e.reason === 'self-sod')).toBe(true);
+      expect(() => s.assign(readerCtx(), NURSE)).toThrow();
+      expect(s.auditEntries().some((e) => e.event === 'assign-deny' && e.reason === 'not-admin')).toBe(true);
     });
   });
 });
