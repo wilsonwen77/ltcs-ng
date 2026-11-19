@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app-setup';
 
@@ -28,4 +29,16 @@ describe('bootstrap 冒煙 (正式裝配路徑不崩)', () => {
     ).resolves.toBeUndefined();
     expect(app).toBeDefined();
   }, 30000);
+
+  // 接線守門：phrase/announcement/estamp/classspace 四模組已掛載。
+  // 用各 controller 真實的 GET 路由（class-space/e-stamp 的 GET 在 /active 子路徑）；
+  // 無 token→SmartAuthGuard 回 401（非 404＝路由已掛載）。
+  it.each(['/phrases', '/announcements', '/class-spaces/active', '/e-stamps/active'])(
+    '路由 %s 已掛載（非 404）',
+    async (path) => {
+      expect(app).toBeDefined();
+      const r = await request(app!.getHttpServer()).get(path);
+      expect(r.status).not.toBe(404);
+    },
+  );
 });
