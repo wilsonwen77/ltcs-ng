@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-cr09-g",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-cr09-assessment-scales-g",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "cr09-phase-20261119",
+  "controller": { "id": "ltcs-ng-root-controller", "rootSessionId": "wilson-root", "commandChannel": "controller-to-child" },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-g",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "a3edbfcd7b395d65ba1e79a3b26c33d01dca2c28",
+    "intent": { "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5" },
+    "policy": { "path": "AGENTS.md", "sha256": "8d986ffde25ef731cb75269e92d7b3d4da392a5d93910a608464aa5f6c8c2f3f" }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "CR-09 評估量表（scoped A）：把 esis 標準量表改逐題 Questionnaire/QuestionnaireResponse 並補分級。(1) BSRS-5：逐題(5題+附加★自殺題)＋總分＋官方分級帶(0-5良/6-9輕/10-14中/≥15重)＋★自殺旗標，完整計分。(2) SPMSQ：逐題(10題)＋錯題總分(0-10)＋另存教育程度；分級＝residual、不實作切點。(3) AD8：逐題(8題)＋總分(0-8)；分級＝residual、不實作切點。(4) 官方 CMS A–K：獨立 Questionnaire 結構骨架(六大面向)，不判級。沿用既有 FhirController 承載 QuestionnaireResponse，延伸 backend/src/assessment/** 既有函式庫(assessment-codes.ts/assessment-validation.ts)。",
+    "nonGoals": [
+      "不實作 SPMSQ 教育程度調整切點(官方 PDF 未下載＝residual)",
+      "不實作 AD8 臨床切點(非 CMS 正本、須援原著、未下載＝residual)",
+      "不實作 CMS A–K 判級演算法(不在表單內、綁給付額度＝紅線)",
+      "不把官方 CMS A–K 與 esis 量表混為一表(研究 §3.3：分兩族獨立 Questionnaire)",
+      "不自造任何臨床門檻/切點/題目用語(查不到即標待補)",
+      "不碰前端(本輪只 backend 資源層＋測試)"
+    ],
+    "prohibitions": [
+      "不改架構北極星",
+      "不碰已驗收安全模組：backend/src/tenant/**、backend/src/deid/**(含 pii-unmask)、backend/src/fhir/write-pipeline.service.ts",
+      "量表 PII 走既有 CR-18 讀路徑閘，不另造一套去識別/遮罩",
+      "不碰正式資料/金流/對外；量表測試用假資料",
+      "碰 schema/migration 先回報控制台再動"
+    ],
+    "stopConditions": [
+      "同一根因連卡三輪",
+      "需改意圖、碰紅線、或需要真人個案資料才能驗",
+      "發現任何量表官方門檻缺漏而被要求臆造"
+    ]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": ["backend/src/assessment/**", "backend/test/**"],
+    "forbiddenTargets": [".env", "infra/production/**", "backend/src/tenant/**", "backend/src/deid/**", "backend/src/fhir/write-pipeline.service.ts", "frontend/**", "reliability/**"],
+    "parentAllowedTargets": ["AGENTS.md","CLAUDE.md","backend/src/**","backend/test/**","backend/package.json","backend/package-lock.json","frontend/src/**","frontend/test/**","frontend/package.json","frontend/package-lock.json","reliability/**","packages/**","infra/**","prisma/schema.prisma","prisma/migrations/**","scripts/**","tests/**","docs/**","package.json","package-lock.json","acceptance.*.manifest.json"],
+    "writer": "ltcs-ng-worker-g",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    { "id": "CR09-G1", "behavior": "BSRS-5 逐題 Questionnaire/QR＋計分＋官方分級帶(0-5良/6-9輕/10-14中/≥15重)＋★自殺旗標；計分函式純函式可測", "evidence": "jest 計分單元測 + 檔案清單" },
+    { "id": "CR09-G2", "behavior": "BSRS-5 臨床敏感測試：allow 正確分級 / 邊界值(5↔6、9↔10、14↔15、★旗標觸發) / deny 錯誤輸入(越界/非整數/缺題)", "evidence": "jest allow+邊界+DENY 全綠" },
+    { "id": "CR09-G3", "behavior": "SPMSQ(10題0-10+教育程度)、AD8(8題0-8) 逐題+總分；值域 allow/deny/邊界", "evidence": "jest 值域測全綠" },
+    { "id": "CR09-G4", "behavior": "SPMSQ/AD8『分級待補』顯式測試：系統對這兩表不輸出任何臨床分級判讀(臨床安全護欄，必測，證明不亂判級)", "evidence": "jest 斷言無分級輸出/擲 residual 標記" },
+    { "id": "CR09-G5", "behavior": "官方 CMS A–K 與 esis 量表為兩族獨立 Questionnaire(研究 §3.3)；CMS 只建結構骨架、不判級", "evidence": "資源分族設計說明 + 無判級碼" },
+    { "id": "CR09-G6", "behavior": "量表 PII(若有)走既有 CR-18 讀路徑閘，未新造去識別；未碰安全模組", "evidence": "git scope 僅 assessment/**＋test；diff 無 tenant/deid/write-pipeline" }
+  ],
+  "state": {
+    "completed": [],
+    "incomplete": ["BSRS-5 逐題+計分+分級+★旗標", "SPMSQ 逐題+總分+教育程度", "AD8 逐題+總分", "CMS A–K 結構骨架", "臨床敏感測試集"],
+    "blockers": [],
+    "dependencies": ["既有 backend/src/assessment/assessment-codes.ts、assessment-validation.ts(結構值域，重用延伸)", "docs/research/gov-public/GOV-SOURCES-EXTRACT-20261118.md 與 GOV-SOURCES-TRACKING-20261118.md(官方門檻/結構來源)", "既有 FhirController(承載 QuestionnaireResponse)"],
+    "nextAction": "讀既有 assessment 函式庫＋gov-public 研究檔，建 BSRS-5 完整計分(含分級帶/★旗標)＋SPMSQ/AD8 逐題總分(分級 residual)＋CMS A–K 骨架＋臨床敏感測試"
+  },
+  "decisions": [
+    { "id": "D-CR09-A", "status": "approved", "summary": "scoped A：BSRS-5 完整計分；SPMSQ/AD8 結構+總分、分級列 residual、零臆造切點；CMS 不判級（Wilson 2026-11-19 經 NG0 轉達核定）" },
+    { "id": "D-CR09-WRITER", "status": "approved", "summary": "單一寫者 Lane-G 序列做整個量表集，共用 scaffold＋共享檔、不拆子包（NG0 2026-11-19 唯讀查 git 確認寫者互斥）" }
+  ],
+  "residuals": [
+    "SPMSQ 教育程度調整切點：官方量表 PDF 未下載，待補(mohw 或 Wilson)",
+    "AD8 官方臨床切點：非 CMS 正本、須援量表原著，未下載，待補",
+    "CMS A–K 判級演算法：不在表單內、綁給付額度(紅線)，待補",
+    "官方量表逐題精確用語/選項分數正本：部分待補(以已下載研究骨架先建，缺處標待補)"
+  ],
+  "sources": [
+    { "id": "intent", "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5", "required": true, "access": "local" },
+    { "id": "policy", "path": "AGENTS.md", "sha256": "8d986ffde25ef731cb75269e92d7b3d4da392a5d93910a608464aa5f6c8c2f3f", "required": true, "access": "local" }
+  ],
+  "resources": { "tools": ["node"], "concurrencyLimit": 6, "retryLimit": 2, "cancellationRoute": "Return to ltcs-ng-root-controller" }
+}
