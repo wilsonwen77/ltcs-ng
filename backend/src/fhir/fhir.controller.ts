@@ -21,6 +21,9 @@ import { FhirResource } from '../tenant/tenant-authz.service';
 import { TenantAuthzService } from '../tenant/tenant-authz.service';
 import { WritePipelineService } from './write-pipeline.service';
 import { FHIR_CLIENT, FhirQuery, IFhirClient } from './fhir-client.service';
+import { EncryptTransformService } from '../deid/encrypt-transform.service';
+import { PiiUnmaskService } from '../deid/pii-unmask.service';
+import { PII_FIELD_POLICY } from '../deid/pii-policy';
 
 /**
  * HAPI FHIR 代理控制器 (示範 C-01)。
@@ -34,6 +37,8 @@ export class FhirController {
     @Inject(FHIR_CLIENT) private readonly fhir: IFhirClient,
     private readonly tenantAuthz: TenantAuthzService,
     private readonly writePipeline: WritePipelineService,
+    private readonly encryptTransform: EncryptTransformService,
+    private readonly piiUnmask: PiiUnmaskService,
   ) {}
 
   private ctx(req: Request): SmartContext {
@@ -66,6 +71,61 @@ export class FhirController {
       return this.tenantAuthz.enforcePatientScope(out, ctx.patient);
     }
     return out;
+  }
+
+  /**
+   * 🔴 CR-18 讀路徑解密閘：read/search/history 回應，逐 PII 欄位問 pii-unmask 授權——
+   * 授權（被指派＋本租戶＋(patient-scope 本住民 / user-level 服務關係)）→ 解密見原值，否則遮罩（預設）。
+   * F2：先 deep clone，絕不就地改寫持久化/快取物件（防回寫明文/毀密文）。
+   * F3：逐資源帶「該資源所屬住民」問授權（Bundle 內不同住民各自判定）。
+   * F4：authorize 不拋（EncryptTransformService 內部另有兜底總函式）。
+   * 只用於讀出口（GET read/search/history）；create/update 回應不解密（保持密文）。
+   */
+  private decryptForRead(ctx: SmartContext, payload: FhirResource): FhirResource {
+    const clone = JSON.parse(JSON.stringify(payload)) as FhirResource;
+    this.encryptTransform.decryptResourcePii(clone, PII_FIELD_POLICY, (args) =>
+      this.piiUnmask.authorizeUnmask(ctx, {
+        patient: this.resolvePatientId(args.ownerResource),
+        field: args.field,
+      }).allowed,
+    );
+    return clone;
+  }
+
+  /** 取某資源所屬住民 id（Patient→自身 id；否則 patient/subject/for 參照尾段）。無法解析→undefined（→遮罩，fail-closed）。 */
+  private resolvePatientId(resource: unknown): string | undefined {
+    if (!resource || typeof resource !== 'object') return undefined;
+    const r = resource as Record<string, { reference?: unknown } | unknown>;
+    if ((r as { resourceType?: unknown }).resourceType === 'Patient' && typeof (r as { id?: unknown }).id === 'string') {
+      return (r as { id: string }).id;
+    }
+    const refOf = (v: unknown): string | undefined =>
+      v && typeof v === 'object' && typeof (v as { reference?: unknown }).reference === 'string'
+        ? ((v as { reference: string }).reference)
+        : undefined;
+    const ref = refOf(r.patient) ?? refOf((r as { subject?: unknown }).subject) ?? refOf((r as { for?: unknown }).for);
+    if (!ref) return undefined;
+    const m = ref.match(/Patient\/([^/?#]+)$/);
+    return m ? m[1] : undefined;
+  }
+
+  /** 🔴 CR-18 匯出遮罩：對每行 NDJSON 資源套 maskResourcePii（policy 命中即遮、不解密、不暴露明文）。 */
+  private maskNdjson(ndjson: string): string {
+    return ndjson
+      .split('\n')
+      .map((line) => {
+        const t = line.trim();
+        if (!t) return line;
+        let resource: unknown;
+        try {
+          resource = JSON.parse(t);
+        } catch {
+          return line;
+        }
+        this.encryptTransform.maskResourcePii(resource, PII_FIELD_POLICY);
+        return JSON.stringify(resource);
+      })
+      .join('\n');
   }
 
   // ⚠️ 路由宣告順序 = Express 比對順序。2-segment 的字面量路由 ($export)
@@ -110,7 +170,8 @@ export class FhirController {
     }
     const injected = this.withTenantFilter(query, ctx, scopeResource);
     const ndjson = await this.fhir.exportNdjson(ctx.tenant, exportPath, injected);
-    return this.tenantAuthz.enforceNdjson(ndjson, ctx.tenant);
+    // 🔴 CR-18：匯出一律遮罩 PII（policy 命中即遮、不解密、不暴露明文）；租戶 enforce 仍為權威。
+    return this.maskNdjson(this.tenantAuthz.enforceNdjson(ndjson, ctx.tenant));
   }
 
   /** history：GET /fhir/:resourceType/:id/_history */
@@ -123,7 +184,7 @@ export class FhirController {
     const ctx = this.ctx(req);
     this.requireScope(ctx, resourceType, 'r');
     const bundle = await this.fhir.history(ctx.tenant, resourceType, id);
-    return this.enforce(ctx, bundle);
+    return this.decryptForRead(ctx, this.enforce(ctx, bundle));
   }
 
   /** read：GET /fhir/:resourceType/:id */
@@ -136,7 +197,7 @@ export class FhirController {
     const ctx = this.ctx(req);
     this.requireScope(ctx, resourceType, 'r');
     const resource = await this.fhir.read(ctx.tenant, resourceType, id);
-    return this.enforce(ctx, resource);
+    return this.decryptForRead(ctx, this.enforce(ctx, resource));
   }
 
   /**
@@ -153,7 +214,7 @@ export class FhirController {
     this.requireScope(ctx, resourceType, 's');
     const injected = this.withTenantFilter(query, ctx, resourceType);
     const bundle = await this.fhir.search(ctx.tenant, resourceType, injected);
-    return this.enforce(ctx, bundle);
+    return this.decryptForRead(ctx, this.enforce(ctx, bundle));
   }
 
   /** create：POST /fhir/:resourceType (Gate#4 寫入端租戶強制) */
