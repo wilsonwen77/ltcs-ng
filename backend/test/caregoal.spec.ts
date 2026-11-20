@@ -53,9 +53,9 @@ describe('CR-10 G1/G4 care-goal 主檔結構＋既有碼表引用＋零金額（
   });
 
   it('G4 合法碼驗證＝只讀引用既有 CHARGE_CODE_PRICES（不複製碼表）', () => {
-    // 集合大小＝既有碼表碼數（證明由既有 66 碼衍生、非自建碼表）。
+    // 集合大小＝既有碼表碼數（證明由既有碼表衍生、非自建碼表）。
     expect(VALID_BENEFIT_CODES.size).toBe(CHARGE_CODE_PRICES.length);
-    expect(VALID_BENEFIT_CODES.size).toBe(66);
+    expect(VALID_BENEFIT_CODES.size).toBe(69); // CR-10 B：擴碼 66→69（append CA07/CB02/CC01）
     expect(isValidBenefitCode('BA01')).toBe(true);
     expect(isValidBenefitCode('AA01')).toBe(true);
     expect(isValidBenefitCode('ZZ99')).toBe(false); // 不在既有碼表

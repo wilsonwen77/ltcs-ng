@@ -37,7 +37,7 @@ describe('ChargeReference（規範即時查詢，唯讀）endpoint', () => {
     const r = await getCodes();
     expect(r.status).toBe(200);
     expect(r.body.total).toBe(CHARGE_CODE_PRICES.length);
-    expect(r.body.total).toBe(66); // 原 60 ＋ 異質審補錄 6
+    expect(r.body.total).toBe(69); // 原 60 ＋ 異質審補錄 6 ＋ CR-10 B C系新碼 3（CA07/CB02/CC01）
     expect(r.body.source).toContain('官方參考值');
     expect(r.body.source).toContain('L0070059');
     expect(r.body.source).toContain('待'); // 待逐格視覺核對

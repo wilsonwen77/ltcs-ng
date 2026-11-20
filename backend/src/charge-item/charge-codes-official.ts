@@ -324,7 +324,12 @@ export const CHARGE_CODE_PRICES: ChargeCodePrice[] = [
   { "code": "BA09a", "unitPrice": 2500, "remoteIslandPrice": 3000 }, // line645
   { "code": "BB02", "unitPrice": 340, "remoteIslandPrice": 405 }, // 日照半日第1型
   { "code": "BB03", "unitPrice": 840, "remoteIslandPrice": 1005 }, // 日照全日第2型
-  { "code": "BA17d2", "unitPrice": 50, "remoteIslandPrice": 60 }
+  { "code": "BA17d2", "unitPrice": 50, "remoteIslandPrice": 60 },
+  // ── CR-10 B 擴碼（C 系專業服務碼；控制中樞附表四 PDF＋PyMuPDF＋異質審子代理＋NG0 四方交叉逐值零不符，2026-11-20）──
+  //   ⚠️ 既存 5 碼（CA08/CB01a/CB03/CB04/CD02）已在上方原始主體、值與 verified 完全相符，**不重加**（避免重複碼）；本批只 append 3 真新碼。
+  { "code": "CA07", "unitPrice": 4500, "remoteIslandPrice": 5400 },
+  { "code": "CB02", "unitPrice": 9000, "remoteIslandPrice": 10800 },
+  { "code": "CC01", "unitPrice": 2000, "remoteIslandPrice": 2400 }
 ];
 
 /**
