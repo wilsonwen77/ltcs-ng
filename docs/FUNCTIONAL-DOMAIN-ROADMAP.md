@@ -31,7 +31,7 @@
 | 4 | 評鑑自評 | Measure／DocumentReference | 🟡 骨架可做 | 官方配分資料到位後驗收 |
 | 4 | CSV 受控匯入匯出 | 各功能域 adapter | 🟡 基礎已備 | schema、預覽、逐列驗證、審計 |
 | 5 | 請款與費率 | ChargeItem／Claim／Invoice | 🔴 待官方規格 | 官方碼表與費率、金流驗收 |
-| 5 | 政府申報與上傳 | Bundle／Task／外部 API | 🔴 待官方規格 | 現行版 API、重送冪等、對外審查 |
+| 5 | 政府申報與上傳 | Bundle／Task／外部 API | 🔴 官方規格已到位(MOHW API 2.2.1)、待 Wilson 逐案凍結 | 現行版 API、重送冪等、對外審查；介面解析見 `AUTO-DEV-BLUEPRINT-20261117.md §3.1` |
 | 5 | 薪資與抽成 | PayrollRun | 🔴 待裁定 | 計算規則、個資、金流驗證 |
 | 5 | 意外通報與法定告警 | Incident／Notification | 🔴 待裁定 | 法定期限、outbox、告警升級 |
 
