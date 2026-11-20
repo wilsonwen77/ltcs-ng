@@ -18,7 +18,7 @@
   },
   "deliveryTarget": "artifact",
   "goal": {
-    "outcome": "CR-10 B：擴充既有給付碼表（charge-item/charge-codes-official.ts 之 CHARGE_CODE_PRICES）補入 8 個官方 verified C 系專業服務碼（控制中樞下載附表四 PDF＋PyMuPDF 抽＋獨立異質審子代理＋NG0 抽查，四方交叉逐值零不符 2026-11-20）。僅擴碼清單 append、**不改計價邏輯**。實際只補到 66→74（**非 193**：DA 交通地方核定無全國單價、E 系補助上限非單價欄＝如實 residual，別假裝補滿）。",
+    "outcome": "CR-10 B：擴充既有給付碼表（charge-item/charge-codes-official.ts 之 CHARGE_CODE_PRICES）。**更正（2026-11-20 Lane-G 開工前比對現檔揪出、控制中樞親核）**：8 個 verified C 系碼中，**5 碼已存在且值與 verified 完全相符**（CA08/CB01a/CB03/CB04/CD02，原始 66 碼主體內），**僅 3 碼真新**（CA07/CB02/CC01）。故本輪只 append 3 新碼＝**66→69**（非 74）；5 既存碼 verified 相符、不動（零改值）。僅擴碼清單 append、**不改計價邏輯**。DA 交通地方核定無全國單價、E 系補助上限非單價欄＝如實 residual，不湊 193。",
     "verifiedCodes": [
       { "code": "CA07", "unitPrice": 4500, "remoteIslandPrice": 5400 },
       { "code": "CA08", "unitPrice": 6000, "remoteIslandPrice": 7200 },
@@ -30,6 +30,8 @@
       { "code": "CD02", "unitPrice": 6000, "remoteIslandPrice": 7200 }
     ],
     "nonGoals": [
+      "不重複 append 已存在的 5 碼（CA08/CB01a/CB03/CB04/CD02 已在表且值與 verified 相符）——只 append 3 新碼 CA07/CB02/CC01",
+      "不改既存 5 碼的任何值（已 verified 相符、零改動）",
       "不改 pricing-engine.ts/charge-estimate.ts/official-rates.ts/pricing.contract.ts/charge-item.controller.ts 的任何計價邏輯（只 append CHARGE_CODE_PRICES 陣列）",
       "不補 DA 交通碼單價（地方核定無全國表＝residual）、不補 E 系輔具單價（租賃/購置給付上限+年限非單價欄＝residual）、不湊滿 193",
       "不臆造任何查無的碼值；來源只限本 packet verifiedCodes（已四方交叉）",
@@ -59,18 +61,18 @@
     "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
   },
   "acceptance": [
-    { "id": "CR10B-G1", "behavior": "CHARGE_CODE_PRICES append 8 碼（CA07/CA08/CB01a/CB02/CB03/CB04/CC01/CD02），值完全等於 packet verifiedCodes；陣列 66→74；無重複碼", "evidence": "jest 斷言 8 碼存在且值相符 + length===74" },
+    { "id": "CR10B-G1", "behavior": "CHARGE_CODE_PRICES append 3 新碼（CA07 4500/5400、CB02 9000/10800、CC01 2000/2400），值等於 verifiedCodes；陣列 66→74→**69**；**無重複碼**（既存 CA08/CB01a/CB03/CB04/CD02 不重加）；既存 5 碼值不動且本就與 verified 相符", "evidence": "jest 斷言 3 新碼存在且值相符 + 既存 5 碼仍存在值不變 + length===69 + 無重複" },
     { "id": "CR10B-G2", "behavior": "合理性自檢：每新碼 remoteIslandPrice >= unitPrice 且 1<=值<=99999（同 11/3 自檢）", "evidence": "jest 邊界斷言全綠" },
-    { "id": "CR10B-G3", "behavior": "跨模組回歸修正：caregoal.spec.ts:58 硬編 `toBe(66)` → `toBe(74)`（保留 line 57 動態 `toBe(CHARGE_CODE_PRICES.length)`）；caregoal 9/9 仍綠", "evidence": "jest caregoal 9/9" },
+    { "id": "CR10B-G3", "behavior": "跨模組回歸修正：caregoal.spec.ts:58 硬編 `toBe(66)` → `toBe(69)`（保留 line 57 動態 `toBe(CHARGE_CODE_PRICES.length)`）；caregoal 9/9 仍綠", "evidence": "jest caregoal 9/9" },
     { "id": "CR10B-G4", "behavior": "未改計價邏輯：git diff 僅 charge-codes-official.ts（碼清單 append）＋測試；不含 official-rates/pricing-engine/charge-estimate/pricing.contract/charge-item.controller", "evidence": "git diff-tree scope 清單" },
     { "id": "CR10B-G5", "behavior": "回歸零破壞：charge-item/charge-reference/charge-estimate（若有）既有測試全綠（新碼不破既有試算，因 estimate 以 code 查表、查無才 pending）", "evidence": "jest charge-item charge-reference 全綠" }
   ],
   "state": {
     "completed": [],
-    "incomplete": ["append 8 verified 碼", "合理性自檢測試", "caregoal.spec 66→74 修正", "回歸驗證"],
+    "incomplete": ["append 3 新碼（CA07/CB02/CC01）", "合理性自檢測試", "caregoal.spec 66→69 修正", "回歸驗證"],
     "blockers": [],
-    "dependencies": ["本 packet verifiedCodes（source，已四方交叉 verified）", "docs/research/gov-public/GOV-SOURCES-EXTRACT-20261118.md §2.4（碼名，唯讀參考）", "既有 charge-codes-official.ts（append 目標）", "既有 caregoal.spec.ts:58（跨模組硬編碼數，需同步改）"],
-    "nextAction": "append 8 碼到 CHARGE_CODE_PRICES（值照 verifiedCodes）＋加 extend 測試（值相符+合理性）＋修 caregoal.spec:58 為 74＋跑 charge-item/charge-reference/caregoal 回歸全綠＋git scope 乾淨"
+    "dependencies": ["本 packet verifiedCodes（source，已四/五方交叉 verified；其中 5 碼已在現檔相符、3 碼真新）", "docs/research/gov-public/GOV-SOURCES-EXTRACT-20261118.md §2.4（碼名，唯讀參考）", "既有 charge-codes-official.ts（append 目標；現檔已含 CA08/CB01a/CB03/CB04/CD02）", "既有 caregoal.spec.ts:58（跨模組硬編碼數，需同步改 69）"],
+    "nextAction": "append 3 新碼 CA07/CB02/CC01 到 CHARGE_CODE_PRICES（值照 verifiedCodes、既存 5 碼不動）＋加 extend 測試（3 新碼值相符+無重複+合理性）＋修 caregoal.spec:58 為 69＋跑 charge-item/charge-reference/caregoal 回歸全綠＋git scope 乾淨"
   },
   "decisions": [
     { "id": "D-CR10B-SOURCE", "status": "approved", "summary": "8 碼 source＝控制中樞下載附表四 PDF＋PyMuPDF 抽＋異質審子代理＋NG0 抽查四方交叉零不符（2026-11-20）；查無之 DA/E 系如實 residual、不湊 193" },
