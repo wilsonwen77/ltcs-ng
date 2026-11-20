@@ -68,7 +68,7 @@ describe('CR-10 G1/G4 care-goal 主檔結構＋既有碼表引用＋零金額（
     expect(built).not.toHaveProperty('amount');
     // 整份序列化不得出現金額/費率/額度欄位或原民離島價鍵（不複製既有碼表金額欄）。
     const json = JSON.stringify(built);
-    expect(json).not.toMatch(/unitPrice|remoteIslandPrice|priceOverride|費率|額度|部分負擔/);
+    expect(json).not.toMatch(/unitPrice|remoteIslandPrice|amount|priceOverride|費率|額度|部分負擔/);
   });
 });
 
@@ -129,9 +129,12 @@ describe('CR-10 G2/G3 care-goal 主檔端點（allow/deny/冪等/readback）', (
   it('🔴 G4 allow 回應零金額：建立的主檔不含任何金額欄位', async () => {
     const r = await submit();
     expect(r.status).toBe(201);
+    // 實測斷言：回應物件不含任一金額欄位（unitPrice/remoteIslandPrice/amount/priceOverride）。
     expect(r.body.resource.unitPrice).toBeUndefined();
+    expect(r.body.resource.remoteIslandPrice).toBeUndefined();
+    expect(r.body.resource.amount).toBeUndefined();
     expect(r.body.resource.priceOverride).toBeUndefined();
-    expect(JSON.stringify(r.body.resource)).not.toMatch(/unitPrice|remoteIslandPrice|priceOverride|費率|額度/);
+    expect(JSON.stringify(r.body.resource)).not.toMatch(/unitPrice|remoteIslandPrice|amount|priceOverride|費率|額度/);
   });
 
   it('G3 deny：非法碼（不在既有碼表）→400；格式非法碼→400；空碼→400', async () => {
