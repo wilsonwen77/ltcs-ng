@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-cr10b-g",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-cr10b-codes-extend-g",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "cr10b-phase-20261120",
+  "controller": { "id": "ltcs-ng-root-controller", "rootSessionId": "wilson-root", "commandChannel": "controller-to-child" },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-g",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "797187206141b29c42c9bff1384a2fe84721b815",
+    "intent": { "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5" },
+    "policy": { "path": "AGENTS.md", "sha256": "8d986ffde25ef731cb75269e92d7b3d4da392a5d93910a608464aa5f6c8c2f3f" }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "CR-10 B：擴充既有給付碼表（charge-item/charge-codes-official.ts 之 CHARGE_CODE_PRICES）補入 8 個官方 verified C 系專業服務碼（控制中樞下載附表四 PDF＋PyMuPDF 抽＋獨立異質審子代理＋NG0 抽查，四方交叉逐值零不符 2026-11-20）。僅擴碼清單 append、**不改計價邏輯**。實際只補到 66→74（**非 193**：DA 交通地方核定無全國單價、E 系補助上限非單價欄＝如實 residual，別假裝補滿）。",
+    "verifiedCodes": [
+      { "code": "CA07", "unitPrice": 4500, "remoteIslandPrice": 5400 },
+      { "code": "CA08", "unitPrice": 6000, "remoteIslandPrice": 7200 },
+      { "code": "CB01a", "unitPrice": 4500, "remoteIslandPrice": 5400 },
+      { "code": "CB02", "unitPrice": 9000, "remoteIslandPrice": 10800 },
+      { "code": "CB03", "unitPrice": 4500, "remoteIslandPrice": 5400 },
+      { "code": "CB04", "unitPrice": 9000, "remoteIslandPrice": 10800 },
+      { "code": "CC01", "unitPrice": 2000, "remoteIslandPrice": 2400 },
+      { "code": "CD02", "unitPrice": 6000, "remoteIslandPrice": 7200 }
+    ],
+    "nonGoals": [
+      "不改 pricing-engine.ts/charge-estimate.ts/official-rates.ts/pricing.contract.ts/charge-item.controller.ts 的任何計價邏輯（只 append CHARGE_CODE_PRICES 陣列）",
+      "不補 DA 交通碼單價（地方核定無全國表＝residual）、不補 E 系輔具單價（租賃/購置給付上限+年限非單價欄＝residual）、不湊滿 193",
+      "不臆造任何查無的碼值；來源只限本 packet verifiedCodes（已四方交叉）",
+      "不碰 care-goal 模組程式（caregoal.definition/controller/module）——僅修其測試硬編碼數（見下）",
+      "不碰前端、不碰 tenant/deid/write-pipeline"
+    ],
+    "prohibitions": [
+      "不改架構北極星",
+      "不碰安全模組 tenant/**、deid/**、fhir/write-pipeline.service.ts",
+      "不改既有 charge-item 計價邏輯檔（official-rates/pricing-engine/charge-estimate/pricing.contract/charge-item.controller）——只動 charge-codes-official.ts 的碼清單",
+      "碼值一律照 verifiedCodes 原值（別四捨五入、別改欄序：unitPrice=一般價、remoteIslandPrice=原民離島價）",
+      "碰正式資料/金流對外＝禁；本輪只擴唯讀碼表"
+    ],
+    "stopConditions": [
+      "同一根因連卡三輪",
+      "verifiedCodes 任一值與你自行開 PDF 複看不符（停回報控制中樞，別自行改值）",
+      "需改計價邏輯才能過＝超出本包範圍，停回報"
+    ]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": ["backend/src/charge-item/charge-codes-official.ts", "backend/test/**"],
+    "forbiddenTargets": [".env", "infra/production/**", "backend/src/charge-item/official-rates.ts", "backend/src/charge-item/pricing-engine.ts", "backend/src/charge-item/charge-estimate.ts", "backend/src/charge-item/pricing.contract.ts", "backend/src/charge-item/charge-item.controller.ts", "backend/src/care-goal/**", "backend/src/tenant/**", "backend/src/deid/**", "backend/src/fhir/write-pipeline.service.ts", "frontend/**", "reliability/**"],
+    "parentAllowedTargets": ["AGENTS.md","CLAUDE.md","backend/src/**","backend/test/**","backend/package.json","backend/package-lock.json","frontend/src/**","frontend/test/**","frontend/package.json","frontend/package-lock.json","reliability/**","packages/**","infra/**","prisma/schema.prisma","prisma/migrations/**","scripts/**","tests/**","docs/**","package.json","package-lock.json","acceptance.*.manifest.json"],
+    "writer": "ltcs-ng-worker-g",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    { "id": "CR10B-G1", "behavior": "CHARGE_CODE_PRICES append 8 碼（CA07/CA08/CB01a/CB02/CB03/CB04/CC01/CD02），值完全等於 packet verifiedCodes；陣列 66→74；無重複碼", "evidence": "jest 斷言 8 碼存在且值相符 + length===74" },
+    { "id": "CR10B-G2", "behavior": "合理性自檢：每新碼 remoteIslandPrice >= unitPrice 且 1<=值<=99999（同 11/3 自檢）", "evidence": "jest 邊界斷言全綠" },
+    { "id": "CR10B-G3", "behavior": "跨模組回歸修正：caregoal.spec.ts:58 硬編 `toBe(66)` → `toBe(74)`（保留 line 57 動態 `toBe(CHARGE_CODE_PRICES.length)`）；caregoal 9/9 仍綠", "evidence": "jest caregoal 9/9" },
+    { "id": "CR10B-G4", "behavior": "未改計價邏輯：git diff 僅 charge-codes-official.ts（碼清單 append）＋測試；不含 official-rates/pricing-engine/charge-estimate/pricing.contract/charge-item.controller", "evidence": "git diff-tree scope 清單" },
+    { "id": "CR10B-G5", "behavior": "回歸零破壞：charge-item/charge-reference/charge-estimate（若有）既有測試全綠（新碼不破既有試算，因 estimate 以 code 查表、查無才 pending）", "evidence": "jest charge-item charge-reference 全綠" }
+  ],
+  "state": {
+    "completed": [],
+    "incomplete": ["append 8 verified 碼", "合理性自檢測試", "caregoal.spec 66→74 修正", "回歸驗證"],
+    "blockers": [],
+    "dependencies": ["本 packet verifiedCodes（source，已四方交叉 verified）", "docs/research/gov-public/GOV-SOURCES-EXTRACT-20261118.md §2.4（碼名，唯讀參考）", "既有 charge-codes-official.ts（append 目標）", "既有 caregoal.spec.ts:58（跨模組硬編碼數，需同步改）"],
+    "nextAction": "append 8 碼到 CHARGE_CODE_PRICES（值照 verifiedCodes）＋加 extend 測試（值相符+合理性）＋修 caregoal.spec:58 為 74＋跑 charge-item/charge-reference/caregoal 回歸全綠＋git scope 乾淨"
+  },
+  "decisions": [
+    { "id": "D-CR10B-SOURCE", "status": "approved", "summary": "8 碼 source＝控制中樞下載附表四 PDF＋PyMuPDF 抽＋異質審子代理＋NG0 抽查四方交叉零不符（2026-11-20）；查無之 DA/E 系如實 residual、不湊 193" },
+    { "id": "D-CR10B-SERIAL", "status": "approved", "summary": "序列在 CR-10 A（care-goal）之後、單一寫者 Lane-G；charge-codes-official.ts 全程唯一寫者（NG0 2026-11-20 放行）" }
+  ],
+  "residuals": [
+    "DA 交通接送逐碼單價：地方主管機關核定、無全國統一表＝residual",
+    "E 系輔具（EA/EB/EC/ED/EE/EF）：附表四為租賃/購置給付上限+年限三欄、非單價欄＝不納入單價碼表 residual",
+    "AA12 逐字碼名、GA 其餘逐碼、附表四之一 EI02+ ＝官方逐字另待（不影響本 8 碼）",
+    "碼表距 193 全碼仍有差：本輪只補官方單價欄確有之 C 系 8 碼，其餘受官方格式限制 residual"
+  ],
+  "sources": [
+    { "id": "intent", "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5", "required": true, "access": "local" },
+    { "id": "policy", "path": "AGENTS.md", "sha256": "8d986ffde25ef731cb75269e92d7b3d4da392a5d93910a608464aa5f6c8c2f3f", "required": true, "access": "local" }
+  ],
+  "resources": { "tools": ["node"], "concurrencyLimit": 6, "retryLimit": 2, "cancellationRoute": "Return to ltcs-ng-root-controller" }
+}
