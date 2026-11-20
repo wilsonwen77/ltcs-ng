@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "qf-cross-session-task-packet.v1",
+  "packetId": "ltcs-ng-cr10-g",
+  "rootTaskId": "ltcs-ng-program-continuous-20261023",
+  "taskId": "ltcs-ng-cr10-care-goal-master-g",
+  "parentTaskId": "ltcs-ng-program-continuous-20261023",
+  "runId": "cr10-phase-20261120",
+  "controller": { "id": "ltcs-ng-root-controller", "rootSessionId": "wilson-root", "commandChannel": "controller-to-child" },
+  "sender": "ltcs-ng-root-controller",
+  "receiver": "ltcs-ng-worker-g",
+  "returnTo": "ltcs-ng-root-controller",
+  "project": {
+    "projectId": "ltcs-ng",
+    "canonicalRoot": "D:/life/ltcs-ng",
+    "sourceRevision": "71eae8e21bd690f8f1792f853d0a771e53996826",
+    "intent": { "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5" },
+    "policy": { "path": "AGENTS.md", "sha256": "8d986ffde25ef731cb75269e92d7b3d4da392a5d93910a608464aa5f6c8c2f3f" }
+  },
+  "deliveryTarget": "artifact",
+  "goal": {
+    "outcome": "CR-10 re-scope（Wilson 2026-11-20 拍板 A，經 NG0 轉達）：只建 care-goal 主檔。建新模組 backend/src/care-goal，承載『服務給付碼 → 照顧目標/照護服務執行計劃/評值』三段預設值關聯結構（研究 parity §7.8『照顧服務計畫預設值』、§7.1 服務項目主檔）。FHIR 對映：ActivityDefinition（服務項目定義，承載碼＋三段預設文字欄位）＋ CarePlan.activity 藍本。**復用既有 66 碼當 reference**（import charge-item/charge-codes-official.ts 之 CHARGE_CODE_PRICES 碼值做合法碼驗證，只讀、不複製碼表、不取其金額欄）。租戶隔離＋Idempotency conditionalCreate＋readback 比照既有模組慣例。三段文字＝機構可填預設值欄位；官方逐字預設內容未爬正本＝residual、不臆造。",
+    "nonGoals": [
+      "不新增任何金額/單價/費率/額度/部分負擔（care-goal 零金額欄位）",
+      "不動既有 charge-item/**（charge-codes-official/official-rates/pricing-engine/charge-estimate/charge-item.controller）——那些 Wilson 2026-11-03 已驗收，碰了即回歸風險",
+      "不動既有 activity/**（照護團康活動記錄，非本主檔）與既有 careplan/**（per-patient CarePlan，非預設值主檔）",
+      "不臆造官方逐碼『照顧目標/執行計劃/評值』逐字預設文字（LTCItemDefault.html 逐字未爬＝residual；碼→三段為可填結構，機構自填或留空）",
+      "不擴充碼表到 193（本輪只復用既有 66 碼當 reference；CA/DA/EA/GA 逐碼擴充＝另議 residual）",
+      "不碰 CMS 判級/給付額度/支審計算/對外申報（紅線）",
+      "不碰前端（本輪只 backend 資源層＋測試）"
+    ],
+    "prohibitions": [
+      "不改架構北極星",
+      "不碰已驗收安全模組：backend/src/tenant/**、backend/src/deid/**（含 pii-unmask）、backend/src/fhir/write-pipeline.service.ts",
+      "不碰已驗收金流/計價：backend/src/charge-item/**、backend/src/charge-reference/**（只讀 import 碼值允許，改檔禁止）",
+      "care-goal 之 PII（若有）走既有 CR-18 讀路徑閘，不另造去識別/遮罩",
+      "不碰正式資料/金流/對外；測試用假資料",
+      "碰 schema/migration 先回報控制台再動"
+    ],
+    "stopConditions": [
+      "同一根因連卡三輪",
+      "需改意圖、碰紅線、或需要真人個案資料才能驗",
+      "發現任何需臆造官方逐碼預設文字才能完成的要求"
+    ]
+  },
+  "assignment": {
+    "role": "builder",
+    "allowedTargets": ["backend/src/care-goal/**", "backend/test/**"],
+    "forbiddenTargets": [".env", "infra/production/**", "backend/src/charge-item/**", "backend/src/charge-reference/**", "backend/src/activity/**", "backend/src/careplan/**", "backend/src/tenant/**", "backend/src/deid/**", "backend/src/fhir/write-pipeline.service.ts", "frontend/**", "reliability/**"],
+    "readOnlyRefs": ["backend/src/charge-item/charge-codes-official.ts"],
+    "parentAllowedTargets": ["AGENTS.md","CLAUDE.md","backend/src/**","backend/test/**","backend/package.json","backend/package-lock.json","frontend/src/**","frontend/test/**","frontend/package.json","frontend/package-lock.json","reliability/**","packages/**","infra/**","prisma/schema.prisma","prisma/migrations/**","scripts/**","tests/**","docs/**","package.json","package-lock.json","acceptance.*.manifest.json"],
+    "writer": "ltcs-ng-worker-g",
+    "integrationOwner": "ltcs-ng-root-controller",
+    "authorityRef": ".claude/intent/ACTIVE.md#exact-targets"
+  },
+  "acceptance": [
+    { "id": "CR10-G1", "behavior": "care-goal 主檔結構：服務碼 → {照顧目標, 執行計劃, 評值} 三段關聯；FHIR ActivityDefinition 外形（碼＋三段預設文字欄位）；資源建構純函式可測", "evidence": "jest 結構單元測 + 檔案清單" },
+    { "id": "CR10-G2", "behavior": "allow：以既有合法碼（charge-codes-official 之 CHARGE_CODE_PRICES 碼，如 BA01/BA02）建立『碼→目標/計劃/評值』關聯；租戶隔離＋Idempotency 重放＋readback", "evidence": "jest allow + readback 全綠" },
+    { "id": "CR10-G3", "behavior": "deny：非法碼（不在既有碼表）→ 400；缺必填（照顧目標為空）→ 400；邊界", "evidence": "jest DENY（非法碼/缺必填）全綠" },
+    { "id": "CR10-G4", "behavior": "復用既有 66 碼當 reference：import CHARGE_CODE_PRICES 碼值做合法碼驗證（只讀，不複製碼表、不取金額欄）；care-goal 回應零金額欄位", "evidence": "jest 斷言碼驗證引用既有碼表 + 回應無 unitPrice/amount 欄" },
+    { "id": "CR10-G5", "behavior": "未動既有 charge-item/pricing/activity/careplan：git scope 僅 backend/src/care-goal/**＋backend/test；diff 不含 charge-item/official-rates/pricing-engine/charge-estimate/activity/careplan", "evidence": "git diff-tree scope 清單" }
+  ],
+  "state": {
+    "completed": [],
+    "incomplete": ["care-goal 資源結構（碼→三段）", "ActivityDefinition 外形建構", "allow/deny/邊界/readback 測試", "既有碼表只讀引用驗證", "零金額護欄測試"],
+    "blockers": [],
+    "dependencies": ["既有 backend/src/charge-item/charge-codes-official.ts（CHARGE_CODE_PRICES 碼值，只讀 reference）", "docs/research/REAL-SYSTEM-PARITY-dayCare-20261118.md §7.1/§7.8（主檔結構來源）", "既有模組慣例（assessment/careplan 之租戶隔離/Idempotency/readback 寫法，只讀參考）"],
+    "nextAction": "建 backend/src/care-goal 模組：ScaleDef 式碼→三段定義＋ActivityDefinition 建構＋controller（allow 建立/readback、deny 非法碼/缺必填）＋租戶隔離＋Idempotency；import 既有碼表做碼驗證（只讀）；測試集含零金額護欄＋git scope 乾淨"
+  },
+  "decisions": [
+    { "id": "D-CR10-A", "status": "approved", "summary": "CR-10 re-scope＝只建 care-goal 主檔（碼→照顧目標/執行計劃/評值）；碼目錄＋金額試算已於 11/3 Wilson 驗收，本輪復用不重建、不碰金額（Wilson 2026-11-20 經 NG0 轉達核定 A）" },
+    { "id": "D-CR10-WRITER", "status": "approved", "summary": "單一寫者 Lane-G 序列做 care-goal 主檔；writer 域 backend/src/care-goal＋backend/test，與在途互斥（NG0 2026-11-20）" }
+  ],
+  "residuals": [
+    "官方逐碼『照顧目標/照護服務執行計劃/評值』逐字預設文字：LTCItemDefault.html 逐字未爬正本＝residual，本輪只建可填結構、不臆造",
+    "碼表擴充 66→193（CA/DA/EA/GA 逐碼名稱）：官方逐字未下載＝residual，本輪只復用既有 66 碼",
+    "care-goal → per-patient CarePlan.activity 實際落地接線：本輪只建預設值主檔，接線另批次"
+  ],
+  "sources": [
+    { "id": "intent", "path": ".claude/intent/ACTIVE.md", "sha256": "13d7f5df989b819080ce1a14bf5f2dbc86dd07fc81e115dbb7cb0622eb7f5dc5", "required": true, "access": "local" },
+    { "id": "policy", "path": "AGENTS.md", "sha256": "8d986ffde25ef731cb75269e92d7b3d4da392a5d93910a608464aa5f6c8c2f3f", "required": true, "access": "local" }
+  ],
+  "resources": { "tools": ["node"], "concurrencyLimit": 6, "retryLimit": 2, "cancellationRoute": "Return to ltcs-ng-root-controller" }
+}
