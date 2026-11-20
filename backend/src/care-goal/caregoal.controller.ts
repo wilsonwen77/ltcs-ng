@@ -45,7 +45,7 @@ interface SubmitCareGoalBody {
  * 🟠 官方逐碼逐字預設文字＝residual：三段為可填結構，機構自填或留空。
  *
  * ℹ️ 本模組未接入 AppModule（主線接線＝integrationOwner/root-controller 範圍，不在本 writer allowedTargets）；
- *    行為以自組 TestingModule 驗證（見 backend/test/caregoal-master.spec.ts）。
+ *    行為以自組 TestingModule 驗證（見 backend/test/caregoal.spec.ts）。
  */
 @Controller('care-goals')
 @UseGuards(SmartAuthGuard)
