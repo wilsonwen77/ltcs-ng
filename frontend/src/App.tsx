@@ -75,10 +75,14 @@ function RequireAuth({ children }: { children: ReactElement }) {
 }
 
 export default function App() {
-  // Keep the browser tab title locale-aware (switches with the language toggle).
+  // Keep the browser tab title + <html lang> locale-aware (switch with the language
+  // toggle), so both the demo (EN) and the real product (zh) are correct at runtime
+  // regardless of the static index.html shell. Demo builds append a "(Demo)" marker.
   const { t, i18n } = useTranslation();
   useEffect(() => {
-    document.title = t('app.docTitle');
+    const isDemo = import.meta.env.VITE_DEMO_BANNER === '1';
+    document.title = t('app.docTitle') + (isDemo ? ' (Demo)' : '');
+    document.documentElement.lang = i18n.language;
   }, [t, i18n.language]);
   return (
     <>
