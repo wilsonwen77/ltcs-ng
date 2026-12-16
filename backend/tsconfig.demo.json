@@ -1,0 +1,5 @@
+{
+  "//": "🔵 DEMO-ONLY：供 ts-node 跑 demo/main-demo.ts（含 src + test fixtures + demo）。不影響正式 build。",
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*", "test/**/*", "demo/**/*"]
+}
