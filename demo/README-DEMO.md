@@ -69,5 +69,26 @@ backend/demo/main-demo.ts        # demo 啟動器：覆寫 FHIR_CLIENT 為記憶
 backend/tsconfig.demo.json       # 供 ts-node 跑 demo（含 src+test+demo）
 demo/start-backend.ps1           # 後端啟動腳本（埠 3011）
 demo/start-frontend.ps1          # 前端啟動腳本（埠 5173，proxy→3011）
+demo/start-demo-serve.ps1        # 單一來源 LAN 啟動：前端 build + 後端同源服務、綁 0.0.0.0（內網可達）
+backend/demo/serve-routing.ts    # serve 模式 SPA fallback 路由判斷（純函式，有測試）
 demo/README-DEMO.md              # 本檔
 ```
+
+---
+
+## 五、單一來源 LAN 試用（同一網址出 SPA + API，內網可達）
+
+> 給「要在本機或同網段其他機器用瀏覽器打開」的情境。非公網：不接 Cloudflare、不動 DNS、不要 TLS 憑證、不連任何外部服務；仍為純假資料。
+
+**一個終端機（repo 根目錄）：**
+```powershell
+.\demo\start-demo-serve.ps1            # 預設埠 4173；dist 不存在時自動 build
+# .\demo\start-demo-serve.ps1 -Build    # 強制重新 build 前端
+# .\demo\start-demo-serve.ps1 -Port 8080
+```
+啟動後腳本會印出可開的網址（本機 `http://127.0.0.1:<port>/` 與各 LAN IP）。健康點：`GET /api/health` 回 200。
+
+做法：前端出 production build（非 PROD 建置，保留 dev-token 登入；`VITE_DEFAULT_LANG=en` 預設英文、`VITE_DEMO_BANNER=1` 顯示 DEMO 橫幅）；後端 `main-demo.ts` 在 `DEMO_SERVE_DIST` 設定時 `setGlobalPrefix('api')`＋靜態服務 `frontend/dist`＋SPA fallback，綁 `0.0.0.0`。`CORS_ALLOWED_ORIGINS` 由腳本自動帶入 localhost／各 LAN IP（session 端點 CSRF 防護只收清單內 Origin）。
+
+> ⚠️ 同網段「其他機器」要連，可能需在 Windows 防火牆對該埠開一條 inbound allow（屬系統/資安設定，請自行評估後開）。
+> ⚠️ 開機自動續跑（Windows 排程）未內建於本腳本；需要可另行加（可逆、僅本機、非對外）。
