@@ -21,6 +21,7 @@ export const en = {
   app: {
     brand: 'LTCS-NG',
     brandHomeAria: 'Back to LTCS-NG home',
+    docTitle: 'LTCS-NG Long-Term Care Platform',
     navMain: 'Main navigation',
     navHome: 'Home',
     navCases: 'Cases',
@@ -50,6 +51,9 @@ export const en = {
     subsystemSwitchAria: 'Switch subsystem (home / day / residential care)',
     langSwitchAria: 'Language switch',
     lang: { 'zh-Hant': '中文', en: 'EN' },
+  },
+  demo: {
+    bannerText: 'DEMO · Sample data, not real patients',
   },
   roles: {
     caregiver: 'Caregiver',

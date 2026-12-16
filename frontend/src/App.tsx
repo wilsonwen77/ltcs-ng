@@ -1,8 +1,10 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApp } from './state/AppState';
 import AppShell from './components/AppShell';
+import DemoBanner from './components/DemoBanner';
 import LoginPage from './pages/LoginPage';
 import HomePage from './pages/HomePage';
 import DashboardPage from './pages/DashboardPage';
@@ -73,8 +75,15 @@ function RequireAuth({ children }: { children: ReactElement }) {
 }
 
 export default function App() {
+  // Keep the browser tab title locale-aware (switches with the language toggle).
+  const { t, i18n } = useTranslation();
+  useEffect(() => {
+    document.title = t('app.docTitle');
+  }, [t, i18n.language]);
   return (
-    <Routes>
+    <>
+      <DemoBanner />
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route
         path="/*"
@@ -144,6 +153,7 @@ export default function App() {
           </RequireAuth>
         }
       />
-    </Routes>
+      </Routes>
+    </>
   );
 }

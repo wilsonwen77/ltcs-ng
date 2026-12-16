@@ -142,11 +142,11 @@ export default function ChargeEstimatePage() {
             <select value={selectedCode} onChange={(e) => setSelectedCode(e.target.value)} aria-label={t('chargeEstimate.codeLabel')}>
               {codes.map((r) => (
                 <option key={r.code} value={r.code}>
-                  {r.code}（{money(remoteIsland ? r.remoteIslandPrice : r.unitPrice, pending)}）
+                  {r.code} ({money(remoteIsland ? r.remoteIslandPrice : r.unitPrice, pending)})
                 </option>
               ))}
               {pendingCodes.map((c) => (
-                <option key={c} value={c}>{c}（{pending}）</option>
+                <option key={c} value={c}>{c} ({pending})</option>
               ))}
             </select>
           </label>

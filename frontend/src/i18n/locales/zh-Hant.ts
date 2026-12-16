@@ -19,6 +19,7 @@ export const zhHant = {
   app: {
     brand: 'LTCS-NG',
     brandHomeAria: '回首頁 LTCS-NG',
+    docTitle: 'LTCS-NG 長照平台',
     navMain: '主導覽',
     navHome: '首頁',
     navCases: '個案',
@@ -48,6 +49,9 @@ export const zhHant = {
     subsystemSwitchAria: '子系統切換（居家/日照/住宿）',
     langSwitchAria: '語言切換',
     lang: { 'zh-Hant': '中文', en: 'EN' },
+  },
+  demo: {
+    bannerText: 'DEMO · 示範資料，非真實住民',
   },
   roles: {
     caregiver: '照服員',

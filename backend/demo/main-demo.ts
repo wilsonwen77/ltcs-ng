@@ -13,6 +13,7 @@
  *   見 `demo/README-DEMO.md` 或 repo 根 `demo/` 的啟動腳本。
  */
 import 'reflect-metadata';
+import * as path from 'path';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
@@ -20,9 +21,19 @@ import { configureApp } from '../src/app-setup';
 import { FHIR_CLIENT } from '../src/fhir/fhir-client.service';
 import { DemoFhirStore } from './demo-fhir-store';
 import { DEMO_SEED } from './demo-seed';
+import { NON_API_PATH } from './serve-routing';
 
 async function bootstrap(): Promise<void> {
   const log = new Logger('DemoBootstrap');
+
+  // 🔵 DEMO serve 模式（對外本機長駐用）：設 DEMO_SERVE_DIST=<frontend/dist 路徑> 時，
+  //   後端以「同一 origin」同時靜態服務前端 production build（+SPA fallback），並把 Nest
+  //   控制器掛 /api 前綴（對齊正式 build 的 API_BASE=/api），可綁 127.0.0.1 長駐。
+  //   未設此環境變數＝維持原本 dev 兩服務行為（埠 3011 + vite 5173），行為不變。
+  const serveDist = process.env.DEMO_SERVE_DIST ? path.resolve(process.env.DEMO_SERVE_DIST) : '';
+  const serveMode = serveDist.length > 0;
+  const apiBase = serveMode ? '/api' : '';
+  const bindHost = process.env.DEMO_BIND_HOST ?? '127.0.0.1';
 
   // leaky=false：模擬正常 HAPI（依 _security 過濾）。seed=純假 demo 資料。
   // DemoFhirStore：延用 FakeFhirStore，只把新建 id 改純數字（對齊真 HAPI、通過前端 id 守衛）。
@@ -46,7 +57,16 @@ async function bootstrap(): Promise<void> {
   const express = require('express');
   const jsonParser = express.json();
   const httpInstance = app.getHttpAdapter().getInstance();
-  httpInstance.use('/auth/dev-token', (req: any, res: any, next: () => void) => {
+
+  if (serveMode) {
+    // 全域 /api 前綴（只影響 Nest 控制器路由；下方 raw express 中介層自行帶前綴）。
+    app.setGlobalPrefix('api');
+    // 靜態服務前端 production build（index:false，交給下方 SPA fallback 回 index.html）。
+    httpInstance.use(express.static(serveDist, { index: false, maxAge: '1h' }));
+    log.log(`🔵 DEMO serve：同源靜態前端 = ${serveDist}（API 掛 /api 前綴）`);
+  }
+
+  httpInstance.use(`${apiBase}/auth/dev-token`, (req: any, res: any, next: () => void) => {
     jsonParser(req, res, () => {
       try {
         const sc = req.body?.scope;
@@ -73,7 +93,7 @@ async function bootstrap(): Promise<void> {
   const { loadConfig } = require('../src/config/configuration');
   const cfg = loadConfig(process.env);
   const TENANT_SYSTEM = cfg.tenant.securitySystem;
-  httpInstance.post('/schedule', (req: any, res: any) => {
+  httpInstance.post(`${apiBase}/schedule`, (req: any, res: any) => {
     jsonParser(req, res, () => {
       void (async () => {
         try {
@@ -107,10 +127,24 @@ async function bootstrap(): Promise<void> {
     });
   });
 
+  if (serveMode) {
+    // SPA fallback：非 /api 的 GET 一律回 index.html（前端路由由瀏覽器端處理）。
+    // 靜態資產已由上方 express.static 先行回應；此處只接未命中的前端路由。
+    httpInstance.get(NON_API_PATH, (_req: any, res: any) =>
+      res.sendFile(path.join(serveDist, 'index.html')),
+    );
+  }
+
   const port = parseInt(process.env.PORT ?? '3001', 10);
-  await app.listen(port);
-  log.log(`🔵 LTCS-NG DEMO BFF（記憶體 FHIR，純假資料）listening on :${port}`);
-  log.log(`   dev 登入：前端走 POST /auth/dev-token → /auth/session（僅本機 loopback）`);
+  if (serveMode) {
+    await app.listen(port, bindHost);
+    log.log(`🔵 LTCS-NG DEMO（同源 SPA+API，記憶體 FHIR，純假資料）listening on http://${bindHost}:${port}`);
+    log.log(`   健康點：GET http://${bindHost}:${port}/api/health`);
+  } else {
+    await app.listen(port);
+    log.log(`🔵 LTCS-NG DEMO BFF（記憶體 FHIR，純假資料）listening on :${port}`);
+    log.log(`   dev 登入：前端走 POST /auth/dev-token → /auth/session（僅本機 loopback）`);
+  }
 }
 
 void bootstrap().catch((e) => {

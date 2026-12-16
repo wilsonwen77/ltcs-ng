@@ -278,3 +278,18 @@ describe('i18n Wave2-F：驗證訊息 error-key 重構（邏輯不動＋顯示�
     expect(validateSchedule(vS({ tasks: [{ key: 't', text: 'do', assigneeId: 'bad' }] })).tasks?.t?.assignee).toBe('errors.schedule.assignee');
   });
 });
+
+// task-linked：英文 demo 收尾新增的顯示 key（DEMO 橫幅、locale-aware 分頁標題）雙語到位、不漏字。
+describe('demo 收尾 i18n（banner / docTitle）', () => {
+  it('en：橫幅與分頁標題為英文（非回退 zh）', async () => {
+    await i18n.changeLanguage('en');
+    expect(i18n.t('demo.bannerText')).toBe('DEMO · Sample data, not real patients');
+    expect(i18n.t('app.docTitle')).toBe('LTCS-NG Long-Term Care Platform');
+  });
+
+  it('zh-Hant：橫幅與分頁標題為中文', async () => {
+    await i18n.changeLanguage('zh-Hant');
+    expect(i18n.t('demo.bannerText')).toBe('DEMO · 示範資料，非真實住民');
+    expect(i18n.t('app.docTitle')).toBe('LTCS-NG 長照平台');
+  });
+});
