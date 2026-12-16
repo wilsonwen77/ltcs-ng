@@ -16,6 +16,7 @@ export const en = {
     genderMale: 'Male',
     dash: '—',
     selectPlaceholder: 'Please select',
+    money: 'NT${{value}}',
   },
   app: {
     brand: 'LTCS-NG',
@@ -85,6 +86,9 @@ export const en = {
   home: {
     greeting: 'Hello, {{role}}',
     tileSoonAria: '{{title}} ({{soon}})',
+    sectionWork: 'Common functions',
+    sectionFocus: "Today's highlights",
+    focusNote: "Today's tasks and handover reminders will appear once data is connected.",
     tiles: {
       cases: { title: 'Case list', descCaregiver: 'View assigned residents, jump to details', descSupervisor: 'All cases and status facility-wide', descFamily: 'Real-time care and medication updates', descSystem: 'Data view (de-identified)' },
       intake: { title: 'New case', desc: 'Fill once; auto-create record and dispatch' },
@@ -1667,5 +1671,6 @@ export const en = {
       其他親屬: 'Other relative',
       無: 'None',
     },
+    caseStatus: { 服務中: 'In service', 已結案: 'Discharged' },
   },
 };

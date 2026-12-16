@@ -14,6 +14,7 @@ export const zhHant = {
     genderMale: '男',
     dash: '—',
     selectPlaceholder: '請選擇',
+    money: '{{value}} 元', // 金額顯示後綴（locale-aware；英文版改 NT$ 前綴）
   },
   app: {
     brand: 'LTCS-NG',
@@ -83,6 +84,9 @@ export const zhHant = {
   home: {
     greeting: '{{role}}，您好',
     tileSoonAria: '{{title}}（{{soon}}）', // 規劃中入口的無障礙標籤模板（含標點，供各語系覆寫）
+    sectionWork: '常用功能',
+    sectionFocus: '今日重點',
+    focusNote: '今日待辦與交班提醒將在資料連線後顯示。',
     tiles: {
       cases: { title: '個案清單', descCaregiver: '查看負責住民、快速進入詳情', descSupervisor: '全機構個案與狀態', descFamily: '照護與用藥即時更新', descSystem: '資料檢視（去敏）' },
       intake: { title: '新增個案', desc: '一次填完、自動建檔與派工' },
@@ -1673,6 +1677,7 @@ export const zhHant = {
       其他親屬: '其他親屬',
       無: '無',
     },
+    caseStatus: { 服務中: '服務中', 已結案: '已結案' },
   },
 } as const;
 

@@ -14,12 +14,13 @@ import {
   type HouseholdType,
 } from '../api/chargeEstimate';
 import Icon from '../components/Icon';
+import i18n from '../i18n';
 
 const CMS_LEVELS = [2, 3, 4, 5, 6, 7, 8];
 
-/** 金額純格式化：數字→「1,700 元」；null→待核對。 */
+/** 金額純格式化（locale-aware）：數字→「1,700 元」/「NT$1,700」；null→待核對。 */
 function money(n: number | null | undefined, pending: string): string {
-  return typeof n === 'number' ? `${n.toLocaleString('en-US')} 元` : pending;
+  return typeof n === 'number' ? i18n.t('common.money', { value: n.toLocaleString('en-US') }) : pending;
 }
 function pct(r: number | null | undefined, pending: string): string {
   return typeof r === 'number' ? `${Math.round(r * 100)}%` : pending;

@@ -106,8 +106,8 @@ export default function PatientListPage() {
                 onClick={() => safe && navigate(`/cases/${encodeURIComponent(c.id)}`)}
                 aria-label={t('cases.cardAria', {
                   name: c.displayName,
-                  cms: c.cmsLevel ?? t('cases.ungraded'),
-                  status: c.statusLabel,
+                  cms: c.cmsLevel ? t(`enums.cms.${c.cmsLevel}` as never, { defaultValue: c.cmsLevel }) : t('cases.ungraded'),
+                  status: t(`enums.caseStatus.${c.statusLabel}` as never, { defaultValue: c.statusLabel }),
                 })}
               >
                 <span className="case-avatar" aria-hidden="true"><Icon name="residents" size={22} /></span>
@@ -120,8 +120,8 @@ export default function PatientListPage() {
                   </span>
                 </div>
                 <div className="case-card-tags">
-                  {c.cmsLevel && <span className="tag tag-cms">CMS {c.cmsLevel}</span>}
-                  <span className={`tag ${STATUS_CLASS[c.status]}`}>{c.statusLabel}</span>
+                  {c.cmsLevel && <span className="tag tag-cms">CMS {t(`enums.cms.${c.cmsLevel}` as never, { defaultValue: c.cmsLevel })}</span>}
+                  <span className={`tag ${STATUS_CLASS[c.status]}`}>{t(`enums.caseStatus.${c.statusLabel}` as never, { defaultValue: c.statusLabel })}</span>
                 </div>
               </button>
             </li>

@@ -12,12 +12,13 @@ import {
   type OfficialRates,
 } from '../api/chargeReference';
 import Icon from '../components/Icon';
+import i18n from '../i18n';
 
 type Tab = 'codes' | 'rates';
 
-/** 金額顯示（純格式化，非計算）：數字→「1,700 元」；null→待核對。 */
+/** 金額顯示（locale-aware，純格式化非計算）：數字→「1,700 元」/「NT$1,700」；null→待核對。 */
 function money(n: number | null | undefined, pending: string): string {
-  return typeof n === 'number' ? `${n.toLocaleString('en-US')} 元` : pending;
+  return typeof n === 'number' ? i18n.t('common.money', { value: n.toLocaleString('en-US') }) : pending;
 }
 /** 比率顯示（純格式化）：0.16→「16%」；null→待核對。 */
 function pct(r: number | null | undefined, pending: string): string {

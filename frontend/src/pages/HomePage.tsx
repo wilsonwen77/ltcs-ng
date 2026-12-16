@@ -66,7 +66,7 @@ export default function HomePage() {
 
       {/* 上半部：常用功能（工作項） */}
       <section className="home-section" aria-labelledby="home-work">
-        <h2 id="home-work" className="home-section-title">常用功能</h2>
+        <h2 id="home-work" className="home-section-title">{t('home.sectionWork')}</h2>
         <div className="tile-grid">
           {tiles.map((tile) => {
             const title = t(tile.titleKey);
@@ -90,7 +90,7 @@ export default function HomePage() {
 
       {/* 下半部：今日重點（快速入口） */}
       <section className="home-section" aria-labelledby="home-focus">
-        <h2 id="home-focus" className="home-section-title">今日重點</h2>
+        <h2 id="home-focus" className="home-section-title">{t('home.sectionFocus')}</h2>
         <div className="quick-grid">
           {QUICK_ACTIONS.map((q) => (
             <button key={q.to} className="quick-card" onClick={() => navigate(q.to)} aria-label={t(q.labelKey)}>
@@ -99,8 +99,8 @@ export default function HomePage() {
             </button>
           ))}
         </div>
-        {/* i18n：先用白話字串，另案補 key（不影響功能）。資料層接上後此處顯示今日待辦/交班提醒。 */}
-        <p className="home-focus-note muted">今日待辦與交班提醒將在資料連線後顯示。</p>
+        {/* i18n：已外部化（home.focusNote）。資料層接上後此處改顯示今日待辦/交班提醒。 */}
+        <p className="home-focus-note muted">{t('home.focusNote')}</p>
       </section>
     </div>
   );
