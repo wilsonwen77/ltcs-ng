@@ -1,13 +1,16 @@
-# 🔵 LTCS-NG DEMO 前端啟動器（Vite dev，mock-first）
-# 於 repo 根目錄執行：  .\demo\start-frontend.ps1
-# 先確認後端已起（.\demo\start-backend.ps1），本機登入才會成功。
+# LTCS-NG DEMO frontend launcher (Vite dev, mock-first).
+# Run from the repo root:  .\demo\start-frontend.ps1
+# Start the backend first (.\demo\start-backend.ps1); login needs it.
+# NOTE: ASCII-only on purpose (see start-backend.ps1 for why).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location (Join-Path $root 'frontend')
 
-# /api 代理到 DEMO 後端（埠 3011）。後端未起時前端部分頁仍有 mock fallback，但登入需後端。
+# Proxy /api to the DEMO backend (port 3011). Without the backend some pages still
+# have a mock fallback, but login requires the backend. Must NOT fall back to 3000.
 $env:VITE_PROXY_TARGET = 'http://localhost:3011'
 
-Write-Host '🔵 啟動 LTCS-NG DEMO 前端 (http://localhost:5173) …' -ForegroundColor Cyan
-Write-Host '   瀏覽器開 http://localhost:5173 → 選租戶 tenant-A → 登入 → 點核心流程' -ForegroundColor DarkCyan
+Write-Host 'Starting LTCS-NG DEMO frontend (http://localhost:5173) ...' -ForegroundColor Cyan
+Write-Host '  Open http://localhost:5173 -> pick tenant-A -> log in -> click the core flows' -ForegroundColor DarkCyan
+Write-Host '  Proxy target: ' -NoNewline; Write-Host $env:VITE_PROXY_TARGET -ForegroundColor Yellow
 npx vite --port 5173 --strictPort
