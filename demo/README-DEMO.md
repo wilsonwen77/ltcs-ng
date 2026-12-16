@@ -69,7 +69,7 @@ backend/demo/main-demo.ts        # demo 啟動器：覆寫 FHIR_CLIENT 為記憶
 backend/tsconfig.demo.json       # 供 ts-node 跑 demo（含 src+test+demo）
 demo/start-backend.ps1           # 後端啟動腳本（埠 3011）
 demo/start-frontend.ps1          # 前端啟動腳本（埠 5173，proxy→3011）
-demo/start-demo-serve.ps1        # 單一來源 LAN 啟動：前端 build + 後端同源服務、綁 0.0.0.0（內網可達）
+demo/start-demo-serve.ps1        # 單一來源 LAN 啟動：前端 build + 後端同源服務、綁 0.0.0.0（內網可達）；-Watchdog 模式供排程自檢重拉
 backend/demo/serve-routing.ts    # serve 模式 SPA fallback 路由判斷（純函式，有測試）
 demo/README-DEMO.md              # 本檔
 ```
@@ -90,5 +90,23 @@ demo/README-DEMO.md              # 本檔
 
 做法：前端出 production build（非 PROD 建置，保留 dev-token 登入；`VITE_DEFAULT_LANG=en` 預設英文、`VITE_DEMO_BANNER=1` 顯示 DEMO 橫幅）；後端 `main-demo.ts` 在 `DEMO_SERVE_DIST` 設定時 `setGlobalPrefix('api')`＋靜態服務 `frontend/dist`＋SPA fallback，綁 `0.0.0.0`。`CORS_ALLOWED_ORIGINS` 由腳本自動帶入 localhost／各 LAN IP（session 端點 CSRF 防護只收清單內 Origin）。
 
-> ⚠️ 同網段「其他機器」要連，可能需在 Windows 防火牆對該埠開一條 inbound allow（屬系統/資安設定，請自行評估後開）。
-> ⚠️ 開機自動續跑（Windows 排程）未內建於本腳本；需要可另行加（可逆、僅本機、非對外）。
+---
+
+## 六、開機保活 ＋ 防火牆（內網，已建置、可逆）
+
+> Wilson 2026-12-17 本人授權「A」後建置。皆為**本機／內網**設定，**不碰公網／DNS／憑證**，可一鍵還原。
+
+**① 開機自動保活（Windows 排程 `LTCS-NG-Demo-Serve`）**
+- 觸發：登入時啟動 ＋ 每 3 分鐘自檢；呼叫 `start-demo-serve.ps1 -Watchdog -Port 4173`。
+- `-Watchdog`：若 4173 已在聽就什麼都不做；沒在聽才以隱藏視窗、脫離本工作階段的方式重新拉起 serve。所以**重開機登入後自動起、服務掛掉幾分鐘內自動重拉**。
+- 以目前使用者（互動權杖、最低權限）執行，不需密碼、不以 SYSTEM 常駐。
+- ⚠️ 限制：是「**登入後**」自動起（非登入前的無人值守開機）；無人登入時不會對外聽埠，較安全。
+- 查詢：`schtasks /query /tn LTCS-NG-Demo-Serve /v /fo LIST`
+- **還原（移除保活）**：`Unregister-ScheduledTask -TaskName 'LTCS-NG-Demo-Serve' -Confirm:$false`
+
+**② 防火牆 inbound（規則 `LTCS-NG Demo 4173 (LAN only)`）**
+- TCP 4173、Inbound、Allow、**Profile=Private,Domain（絕不 Public）**；供同網段手機/別台開那些 LAN 網址。
+- 查詢：`Get-NetFirewallRule -DisplayName 'LTCS-NG Demo 4173 (LAN only)' | Get-NetFirewallPortFilter`
+- **還原（關埠）**：`Remove-NetFirewallRule -DisplayName 'LTCS-NG Demo 4173 (LAN only)'`
+
+> 建立指令本身需系統管理員權限（已於授權後執行）。移除同理。兩者移除後即回到「只手動前景跑、僅本機可連」的狀態。

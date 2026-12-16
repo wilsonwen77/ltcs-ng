@@ -3,18 +3,41 @@
 # 0.0.0.0 so same-LAN machines can open it in a browser. NOT a public/internet deploy:
 # no Cloudflare, no DNS, no TLS cert, no external service. Fake data only.
 #
-# Run from the repo root:  .\demo\start-demo-serve.ps1  [-Port 4173] [-Build]
-#   -Build : force a fresh demo frontend build before serving (otherwise builds only
-#            when frontend/dist is missing).
+# Run from the repo root:  .\demo\start-demo-serve.ps1  [-Port 4173] [-Build] [-Watchdog]
+#   -Build    : force a fresh demo frontend build before serving (otherwise builds only
+#               when frontend/dist is missing).
+#   -Watchdog : do NOT serve in this process; instead check whether the port is already
+#               listening and, if not, (re)launch this script detached + hidden, then
+#               exit. Used by the LTCS-NG-Demo-Serve scheduled task (AtLogOn + repeat)
+#               so the demo returns after a reboot/login and self-heals if it dies.
+#               Local/LAN only; no public exposure.
 #
 # NOTE: ASCII-only on purpose. Windows PowerShell 5.1 reads a script file using the
 #       system ANSI codepage; non-ASCII bytes (emoji / CJK) inside a string can break
 #       the string terminator and abort parsing. Keep this file ASCII-only.
 param(
   [int]$Port = 4173,
-  [switch]$Build
+  [switch]$Build,
+  [switch]$Watchdog
 )
 $ErrorActionPreference = 'Stop'
+
+# Watchdog mode: used by the scheduled task. Never serve in-process here; just ensure a
+# server is up. If the port is already listening, do nothing; otherwise relaunch this
+# script (serve mode) hidden + detached and return immediately.
+if ($Watchdog) {
+  $listening = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
+  if ($listening) {
+    Write-Output ("OK: demo already listening on port {0}." -f $Port)
+    exit 0
+  }
+  Write-Output ("START: port {0} not listening; launching demo serve (hidden, detached)." -f $Port)
+  Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Port', "$Port"
+  )
+  exit 0
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root 'frontend/dist'
 
