@@ -1,4 +1,5 @@
 # LTCS-NG — 第二代長照平台（P0 PoC）
+> English: [README.en.md](README.en.md)
 
 長照三合一（居家/日照/住宿）次世代平台。**全面 FHIR-native、企業級、資安升級**。
 本階段為 **P0 技術驗證(PoC)**（Codex 第二輪：可 PoC、未凍結規格）。依據見 `SPEC-BASELINE.md`、`PROJECT-NORTHSTAR.md`。
